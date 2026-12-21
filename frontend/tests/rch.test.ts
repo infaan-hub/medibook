@@ -223,6 +223,26 @@ function recordRow(overrides: Record<string, unknown> = {}) {
     danger_fetal_movement: true,
     danger_fluid_leak: false,
     health_education_notes: "Counselled on nutrition and danger signs.",
+    residential_address: "Kivunge Mjini, Kaskazini A",
+    pulse: 82,
+    muac: 24.5,
+    general_findings: "Healthy, no oedema, no pallor",
+    haemoglobin_status: "done",
+    blood_group_status: "done",
+    hiv_status: "done",
+    syphilis_status: "done",
+    hepatitis_b_status: "done",
+    malaria_status: "done",
+    urine_status: "done",
+    blood_glucose_status: "done",
+    doctor_assessment: "Normal pregnancy, second trimester",
+    advice_health_education: "Balanced diet and danger signs",
+    referral_required: false,
+    referral_details: null,
+    next_anc_date: new Date("2026-12-26T00:00:00.000Z"),
+    healthcare_worker_name: "Nurse Fatma Said",
+    professional_registration_number: "ZN-12345",
+    clinical_notes: "Healthy mother, no complications.",
     visits: [],
     created_at: T0,
     updated_at: T0,
@@ -369,6 +389,159 @@ describe("createRchRequest — patient MCH Clinic request", () => {
     );
     expect(error.message).toMatch(/preferred date/i);
     expect(db.$transaction).not.toHaveBeenCalled();
+  });
+});
+
+/* ======================== ANC-RCH4 registration ========================== */
+
+describe("registerRchPatient — the /rch/new wizard", () => {
+  const REGISTRATION = {
+    patient_id: 7,
+    anc_number: "ANC-2026-00042",
+    visit_number: "2",
+    visit_date: "2026-12-01",
+    clinic_facility: "Kivunge MCH Clinic",
+    full_name: "Salma Juma",
+    date_of_birth: "1996-04-11",
+    age: "30",
+    phone: "+255777000111",
+    marital_status: "married",
+    residential_address: "Kivunge Mjini",
+    gravida: "2",
+    para: "1",
+    abortions: "0",
+    living_children: "1",
+    lmp: "2026-09-20",
+    last_delivery_date: "2023-06-18",
+    previous_complications: "None",
+    gestational_age_weeks: "14",
+    trimester: "second",
+    edd: "2027-06-27",
+    pregnancy_type: "singleton",
+    blood_pressure: "112/70",
+    weight_kg: "61.5",
+    height_cm: "162",
+    temperature: "36.7",
+    pulse: "82",
+    muac: "24.5",
+    general_findings: "Healthy",
+  };
+
+  function setupRegistration(actorRow: any = DOCTOR_ACTOR) {
+    db.user.findUnique.mockResolvedValue({ id: 7, role: "patient" });
+    if (actorRow.role === "doctor") db.doctor.findUnique.mockResolvedValue(DOCTOR_ROW);
+    db.tx.rchRequest.findFirst.mockResolvedValue(null);
+    db.tx.rchRequest.create.mockResolvedValue({ id: 7 });
+    db.tx.rchRecord.create.mockResolvedValue({ id: 31, request_id: 7 });
+    db.tx.rchVisit.create.mockResolvedValue({ id: 11 });
+    db.tx.rchRequest.findUniqueOrThrow.mockResolvedValue(requestRow({ status: "accepted" }));
+  }
+
+  it("opens an accepted request, creates the RCH4 record and seeds the registration visit", async () => {
+    setupRegistration();
+
+    const result = await rch.registerRchPatient(DOCTOR_ACTOR, REGISTRATION);
+
+    expect(db.tx.rchRequest.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        patient_id: 7,
+        doctor_id: 3,
+        preferred_clinic: "Kivunge MCH Clinic",
+        preferred_date: new Date("2026-12-01T00:00:00.000Z"),
+        phone: "+255777000111",
+        status: "accepted",
+        accepted_by_name: "Amina Hassan",
+        accepted_by_role: "doctor",
+        accepted_at: expect.any(Date),
+      }),
+    });
+    expect(db.tx.rchRecord.create).toHaveBeenCalledWith({
+      data: {
+        request_id: 7,
+        anc_number: "ANC-2026-00042",
+        full_name: "Salma Juma",
+        date_of_birth: new Date("1996-04-11T00:00:00.000Z"),
+        age: 30,
+        phone: "+255777000111",
+        marital_status: "married",
+        residential_address: "Kivunge Mjini",
+        gravida: 2,
+        para: 1,
+        abortions: 0,
+        living_children: 1,
+        lmp: new Date("2026-09-20T00:00:00.000Z"),
+        last_delivery_date: new Date("2023-06-18T00:00:00.000Z"),
+        previous_complications: "None",
+        gestational_age_weeks: 14,
+        trimester: "second",
+        edd: new Date("2027-06-27T00:00:00.000Z"),
+        pregnancy_type: "singleton",
+        blood_pressure: "112/70",
+        weight_kg: 61.5,
+        height_cm: 162,
+        bmi: 23.4,
+        temperature: 36.7,
+        pulse: 82,
+        muac: 24.5,
+        general_findings: "Healthy",
+        clinic_facility: "Kivunge MCH Clinic",
+      },
+    });
+    expect(db.tx.rchVisit.create).toHaveBeenCalledWith({
+      data: {
+        record_id: 31,
+        visit_number: 2,
+        visit_date: new Date("2026-12-01T00:00:00.000Z"),
+        clinical_observations: "Registration and initial assessment information",
+      },
+    });
+    expect(broadcastPlatformDataUpdated).toHaveBeenCalledWith("rch");
+    expect(result.status).toBe("accepted");
+  });
+
+  it("leaves the doctor unassigned when a coordinator registers", async () => {
+    setupRegistration(COORDINATOR_ACTOR);
+
+    await rch.registerRchPatient(COORDINATOR_ACTOR, REGISTRATION);
+
+    expect(db.doctor.findUnique).not.toHaveBeenCalled();
+    expect(db.tx.rchRequest.create.mock.calls[0][0].data.doctor_id).toBeNull();
+    expect(db.tx.rchRequest.create.mock.calls[0][0].data.accepted_by_role).toBe("coordinator");
+  });
+
+  it("defaults the registration visit to ANC 1", async () => {
+    setupRegistration();
+
+    await rch.registerRchPatient(DOCTOR_ACTOR, { ...REGISTRATION, visit_number: "" });
+
+    expect(db.tx.rchVisit.create.mock.calls[0][0].data.visit_number).toBe(1);
+  });
+
+  it("refuses non-staff, a missing or invalid patient, and missing required registration data", async () => {
+    await expectStatus(rch.registerRchPatient(PATIENT_ACTOR, REGISTRATION), 403);
+
+    await expectStatus(rch.registerRchPatient(COORDINATOR_ACTOR, { ...REGISTRATION, patient_id: "" }), 400);
+    db.user.findUnique.mockResolvedValue(null);
+    await expectStatus(rch.registerRchPatient(COORDINATOR_ACTOR, REGISTRATION), 404);
+    db.user.findUnique.mockResolvedValue({ id: 3, role: "doctor" });
+    await expectStatus(rch.registerRchPatient(COORDINATOR_ACTOR, REGISTRATION), 400);
+
+    db.user.findUnique.mockResolvedValue({ id: 7, role: "patient" });
+    await expectStatus(rch.registerRchPatient(COORDINATOR_ACTOR, { ...REGISTRATION, anc_number: "" }), 400);
+    await expectStatus(rch.registerRchPatient(COORDINATOR_ACTOR, { ...REGISTRATION, full_name: "" }), 400);
+    await expectStatus(rch.registerRchPatient(COORDINATOR_ACTOR, { ...REGISTRATION, phone: "" }), 400);
+    await expectStatus(rch.registerRchPatient(COORDINATOR_ACTOR, { ...REGISTRATION, visit_date: "" }), 400);
+    expect(db.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("refuses a patient who already has an active request", async () => {
+    setupRegistration();
+    db.tx.rchRequest.findFirst.mockResolvedValue({ id: 9 });
+
+    const error = await expectStatus(rch.registerRchPatient(DOCTOR_ACTOR, REGISTRATION), 409);
+
+    expect(error.message).toMatch(/active Maternal and Child Health/i);
+    expect(db.tx.rchRecord.create).not.toHaveBeenCalled();
   });
 });
 
@@ -1363,6 +1536,7 @@ describe("collectRchReport — authorization and auto-filled RCH4 card", () => {
         district: "Kaskazini A",
         ward: "Kivunge",
         village: "Kivunge Mjini",
+        residentialAddress: "Kivunge Mjini, Kaskazini A",
         education: "Secondary",
         occupation: "Farmer",
         maritalStatus: "Married",
@@ -1399,6 +1573,9 @@ describe("collectRchReport — authorization and auto-filled RCH4 card", () => {
         heightCm: "162",
         bmi: "23.4",
         temperature: "36.7",
+        pulse: "82",
+        muac: "24.5",
+        generalFindings: "Healthy, no oedema, no pallor",
         haemoglobin: "11.8",
         urineExam: "Protein negative, glucose negative",
         oedema: "None",
@@ -1406,14 +1583,22 @@ describe("collectRchReport — authorization and auto-filled RCH4 card", () => {
       },
       e: {
         hiv: "Negative (tested 28 Nov 2026)",
+        hivStatus: "Result recorded",
         syphilis: "Negative",
+        syphilisStatus: "Result recorded",
         hepatitisB: "Negative",
+        hepatitisBStatus: "Result recorded",
         bloodGroup: "O",
+        bloodGroupStatus: "Result recorded",
         rhesusFactor: "Positive",
         haemoglobin: "11.8",
+        haemoglobinStatus: "Result recorded",
         malariaRdt: "Negative",
+        malariaStatus: "Result recorded",
         urinalysis: "Normal",
+        urineStatus: "Result recorded",
         bloodGlucose: "4.6",
+        bloodGlucoseStatus: "Result recorded",
         ultrasound: "Single live fetus, GA 14w2d",
       },
       f: {
@@ -1444,6 +1629,18 @@ describe("collectRchReport — authorization and auto-filled RCH4 card", () => {
         fetalMovement: true,
         fluidLeak: false,
         notes: "Counselled on nutrition and danger signs.",
+      },
+      j: {
+        assessment: "Normal pregnancy, second trimester",
+        advice: "Balanced diet and danger signs",
+        referralRequired: "No",
+        referralDetails: "",
+        nextAncDate: "2026-12-26",
+      },
+      k: {
+        workerName: "Nurse Fatma Said",
+        registrationNumber: "ZN-12345",
+        clinicalNotes: "Healthy mother, no complications.",
       },
     });
 
@@ -1619,6 +1816,7 @@ function pdfFixture(visitCount: number): RchReportData {
         district: "Kaskazini A",
         ward: "Kivunge",
         village: "Kivunge Mjini",
+        residentialAddress: "Kivunge Mjini, Kaskazini A",
         education: "Secondary",
         occupation: "Farmer",
         maritalStatus: "Married",
@@ -1655,6 +1853,9 @@ function pdfFixture(visitCount: number): RchReportData {
         heightCm: "162",
         bmi: "23.4",
         temperature: "36.7",
+        pulse: "82",
+        muac: "24.5",
+        generalFindings: "Healthy, no oedema, no pallor",
         haemoglobin: "11.8",
         urineExam: "Protein negative, glucose negative",
         oedema: "None",
@@ -1662,14 +1863,22 @@ function pdfFixture(visitCount: number): RchReportData {
       },
       e: {
         hiv: "Negative (tested 28 Nov 2026)",
+        hivStatus: "Result recorded",
         syphilis: "Negative",
+        syphilisStatus: "Result recorded",
         hepatitisB: "Negative",
+        hepatitisBStatus: "Result recorded",
         bloodGroup: "O",
+        bloodGroupStatus: "Result recorded",
         rhesusFactor: "Positive",
         haemoglobin: "11.8",
+        haemoglobinStatus: "Result recorded",
         malariaRdt: "Negative",
+        malariaStatus: "Result recorded",
         urinalysis: "Normal",
+        urineStatus: "Result recorded",
         bloodGlucose: "4.6",
+        bloodGlucoseStatus: "Result recorded",
         ultrasound: "Single live fetus, GA 14w2d, normal anatomy so far",
       },
       f: {
@@ -1700,6 +1909,18 @@ function pdfFixture(visitCount: number): RchReportData {
         fetalMovement: true,
         fluidLeak: false,
         notes: "Counselled on nutrition and danger signs.",
+      },
+      j: {
+        assessment: "Normal pregnancy, second trimester",
+        advice: "Balanced diet and danger signs",
+        referralRequired: "No",
+        referralDetails: "",
+        nextAncDate: "2026-12-26",
+      },
+      k: {
+        workerName: "Nurse Fatma Said",
+        registrationNumber: "ZN-12345",
+        clinicalNotes: "Healthy mother, no complications.",
       },
     },
     visits: Array.from({ length: visitCount }, (_, index) => pdfVisit(index + 1)),
@@ -1734,10 +1955,10 @@ function expectPdfText(copy: string, needles: string[]): void {
 }
 
 describe("renderRch4Card — Zanzibar Ministry of Health RCH4 PDF", () => {
-  it("prints the official masthead, sections A–I and auto-filled record values", async () => {
+  it("prints the official masthead, sections A–K and auto-filled record values", async () => {
     const { text: copy, pages } = await extractPdf(await renderRch4Card(pdfFixture(2), PDF_GENERATED_AT));
 
-    expect(pages).toBe(2);
+    expect(pages).toBe(3);
     expectPdfText(copy, [
       RCH4_CARD_TITLE,
       "JAMHURI YA MUUNGANO WA TANZANIA",
@@ -1788,6 +2009,20 @@ describe("renderRch4Card — Zanzibar Ministry of Health RCH4 PDF", () => {
       "Mtoto kuchangamka kidogo au kutokuchangamka",
       "Maji kuvuja kabla ya uchungu",
       "Counselled on nutrition and danger signs.",
+      // Registration extras and laboratory tracking statuses.
+      "Kivunge Mjini, Kaskazini A",
+      "82",
+      "24.5",
+      "Healthy, no oedema, no pallor",
+      "Result recorded",
+      // Sections J (plan) and K (healthcare worker confirmation).
+      "TATHMINI YA KLINIKI NA MPANGO",
+      "Normal pregnancy, second trimester",
+      "Balanced diet and danger signs",
+      "2026-12-26",
+      "UTHIBITISHO WA MHUDUMU WA AFYA",
+      "ZN-12345",
+      "Healthy mother, no complications.",
       // First ANC visit values and grid labels.
       "KIPIMO / PARAMETER",
       "111/70",
@@ -1801,16 +2036,16 @@ describe("renderRch4Card — Zanzibar Ministry of Health RCH4 PDF", () => {
   it("fits ANC 1–6 on the main grid without a continuation page", async () => {
     const { text: copy, pages } = await extractPdf(await renderRch4Card(pdfFixture(6), PDF_GENERATED_AT));
 
-    expect(pages).toBe(2);
+    expect(pages).toBe(3);
     expectPdfText(copy, ["ANC 1", "ANC 2", "ANC 3", "ANC 4", "ANC 5", "ANC 6+", "IMEJAZWA / FILLED"]);
     expect(pdfContains(copy, "FACILITY STAMP")).toBe(false);
-    expect(copy.match(/Page \d+ of \d+/g) ?? []).toEqual(["Page 1 of 2", "Page 2 of 2"]);
+    expect(copy.match(/Page \d+ of \d+/g) ?? []).toEqual(["Page 1 of 3", "Page 2 of 3", "Page 3 of 3"]);
   });
 
   it("adds a continuation page with stamp, signature and notes for ANC visit 7+", async () => {
     const { text: copy, pages } = await extractPdf(await renderRch4Card(pdfFixture(7), PDF_GENERATED_AT));
 
-    expect(pages).toBe(3);
+    expect(pages).toBe(4);
     expectPdfText(copy, [
       "ANC 6+ (7)",
       "MAHUDHURIO YA KLINIKI (ENDELEA 1) — ANC 6+",
@@ -1819,17 +2054,18 @@ describe("renderRch4Card — Zanzibar Ministry of Health RCH4 PDF", () => {
       "First pregnancy, referred from Unguja Ukuu health post.",
     ]);
     expect(copy.match(/Page \d+ of \d+/g) ?? []).toEqual([
-      "Page 1 of 3",
-      "Page 2 of 3",
-      "Page 3 of 3",
+      "Page 1 of 4",
+      "Page 2 of 4",
+      "Page 3 of 4",
+      "Page 4 of 4",
     ]);
   });
 
   it("leaves all six ANC columns blank when no visits have been recorded", async () => {
     const { text: copy, pages } = await extractPdf(await renderRch4Card(pdfFixture(0), PDF_GENERATED_AT));
 
-    expect(pages).toBe(2);
-    expectPdfText(copy, ["ANC 1", "ANC 6+", "Wazi / Blank", "Ukurasa / Page 2 of 2"]);
+    expect(pages).toBe(3);
+    expectPdfText(copy, ["ANC 1", "ANC 6+", "Wazi / Blank", "Ukurasa / Page 2 of 3"]);
     expect(pdfContains(copy, "FACILITY STAMP")).toBe(false);
     expect(copy.match(/Wazi \/ Blank/g) ?? []).toHaveLength(6);
   });

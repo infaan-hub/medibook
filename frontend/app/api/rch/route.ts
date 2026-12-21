@@ -45,6 +45,9 @@ export const POST = handler(async ({ req, user }) => {
   if (action === "create") {
     return created(await rch.createRchRequest(user, body));
   }
+  if (action === "register") {
+    return created(await rch.registerRchPatient(user, body));
+  }
   if (action === "accept" || action === "assign") {
     const id = parseId(body?.id ?? body?.request_id);
     if (id === null) throw badRequest("Missing RCH request id.");

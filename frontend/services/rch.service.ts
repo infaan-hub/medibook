@@ -168,6 +168,20 @@ function optEnum(obj: AnyRecord, key: string, allowed: string[], label = key): s
 const TRIMESTERS = ["first", "second", "third"];
 const PREGNANCY_TYPES = ["singleton", "multiple"];
 
+/** Laboratory test tracking: a result exists only when the test was done. */
+export const LAB_STATUSES = ["not_done", "pending", "done"] as const;
+
+const LAB_STATUS_FIELDS = [
+  "haemoglobin_status",
+  "blood_group_status",
+  "hiv_status",
+  "syphilis_status",
+  "hepatitis_b_status",
+  "malaria_status",
+  "urine_status",
+  "blood_glucose_status",
+] as const;
+
 /* --------------------------- record field mapping ------------------------- */
 
 const TEXT_FIELDS: Array<[string, number]> = [
@@ -179,6 +193,7 @@ const TEXT_FIELDS: Array<[string, number]> = [
   ["district", 120],
   ["ward", 120],
   ["village", 120],
+  ["residential_address", 500],
   ["education", 120],
   ["occupation", 120],
   ["marital_status", 80],
@@ -199,6 +214,7 @@ const TEXT_FIELDS: Array<[string, number]> = [
   ["blood_pressure", 50],
   ["urine_exam", 1000],
   ["oedema", 200],
+  ["general_findings", 4000],
   ["abdominal_exam", 2000],
   // E
   ["hiv", 500],
@@ -226,6 +242,14 @@ const TEXT_FIELDS: Array<[string, number]> = [
   ["referral_facility", 200],
   // I
   ["health_education_notes", 2000],
+  // J
+  ["doctor_assessment", 4000],
+  ["advice_health_education", 4000],
+  ["referral_details", 2000],
+  // K
+  ["healthcare_worker_name", 200],
+  ["professional_registration_number", 100],
+  ["clinical_notes", 4000],
 ];
 
 const DANGER_FIELDS = [
@@ -246,13 +270,15 @@ const INT_FIELDS: Array<[string, { min: number; max: number; label: string }]> =
   ["abortions", { min: 0, max: 30, label: "abortions" }],
   ["living_children", { min: 0, max: 30, label: "living children" }],
   ["gestational_age_weeks", { min: 0, max: 60, label: "gestational age" }],
+  ["pulse", { min: 20, max: 250, label: "pulse" }],
 ];
 
 const FLOAT_FIELDS: Array<[string, { min: number; max: number; label: string }]> = [
   ["weight_kg", { min: 1, max: 400, label: "weight" }],
   ["height_cm", { min: 30, max: 250, label: "height" }],
   ["bmi", { min: 5, max: 100, label: "BMI" }],
-  ["temperature", { min: 25, max: 45, label: "temperature" }],
+  ["temperature", { min: 20, max: 45, label: "temperature" }],
+  ["muac", { min: 5, max: 50, label: "MUAC" }],
   ["haemoglobin", { min: 1, max: 25, label: "haemoglobin" }],
   ["lab_haemoglobin", { min: 1, max: 25, label: "laboratory haemoglobin" }],
   ["blood_glucose", { min: 0.5, max: 50, label: "blood glucose" }],
@@ -263,6 +289,7 @@ const DATE_FIELDS: Array<[string, string]> = [
   ["last_delivery_date", "last delivery date"],
   ["lmp", "last menstrual period"],
   ["edd", "expected delivery date"],
+  ["next_anc_date", "next ANC visit date"],
 ];
 
 function recordUpdateData(rawBody: AnyRecord): Record<string, any> {
@@ -292,6 +319,12 @@ function recordUpdateData(rawBody: AnyRecord): Record<string, any> {
     const value = optBool(body, key);
     if (value !== undefined) data[key] = value;
   }
+  for (const key of LAB_STATUS_FIELDS) {
+    const value = optEnum(body, key, [...LAB_STATUSES], "laboratory status");
+    if (value !== undefined) data[key] = value;
+  }
+  const referralRequired = optBool(body, "referral_required");
+  if (referralRequired !== undefined) data.referral_required = referralRequired;
   return data;
 }
 
@@ -392,6 +425,78 @@ export async function createRchRequest(actor: AuthUser, body: any) {
       },
       include: includeFull(),
     });
+  });
+  broadcastPlatformDataUpdated("rch");
+  return serializeRequest(request, actor);
+}
+
+/* --------------------------- ANC-RCH4 registration ----------------------- */
+
+/**
+ * Register a pregnant mother into the ANC / RCH4 clinic (the /rch/new
+ * wizard): opens the RCH request in `accepted` state (staff is registering her
+ * in person), creates her RCH4 record from the registration steps, and seeds
+ * the registration ANC visit with the initial-assessment note.
+ */
+export async function registerRchPatient(actor: AuthUser, body: any) {
+  assertStaff(actor);
+  const input = body ?? {};
+  const patientId = optInt(input, "patient_id", { min: 1, label: "patient" });
+  if (!patientId) throw badRequest("Choose the patient to register.");
+  const patient = await prisma.user.findUnique({ where: { id: patientId }, select: { id: true, role: true } });
+  if (!patient) throw notFound("Patient not found.");
+  if (patient.role !== "patient") throw badRequest("Choose a valid patient.");
+
+  const data = recordUpdateData(input);
+  if (!data.anc_number) throw badRequest("Enter the ANC registration number.");
+  if (!data.full_name) throw badRequest("Enter the mother's full name.");
+  if (!data.phone) throw badRequest("Enter the mother's phone number.");
+  const visitDate = optDate(input, "visit_date", "visit date");
+  if (!visitDate) throw badRequest("Enter the registration visit date.");
+  let visitNumber = optInt(input, "visit_number", { min: 1, max: 99, label: "ANC visit number" });
+  if (visitNumber === undefined || visitNumber === null) visitNumber = 1;
+  autoBmi(data);
+
+  let doctorId: number | null = null;
+  if (actor.role === "doctor") {
+    const own = await doctorsRepo.findDoctorByUserId(actor.id);
+    if (!own) throw forbidden("Your doctor profile could not be found.");
+    doctorId = own.id;
+  }
+  const acceptedByName = `${actor.first_name ?? ""} ${actor.last_name ?? ""}`.trim() || actor.username;
+
+  const request = await prisma.$transaction(async (tx: any) => {
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`medibook:rch-patient:${patientId}`}))`;
+    const active = await tx.rchRequest.findFirst({
+      where: { patient_id: patientId, status: { in: ACTIVE_STATUSES } },
+      select: { id: true },
+    });
+    if (active) throw conflict("This patient already has an active Maternal and Child Health (MCH) Clinic request. Complete it before registering another.");
+    const created = await tx.rchRequest.create({
+      data: {
+        patient_id: patientId,
+        doctor_id: doctorId,
+        preferred_clinic: data.clinic_facility ?? null,
+        preferred_date: visitDate,
+        phone: data.phone ?? null,
+        status: "accepted",
+        accepted_by_name: acceptedByName,
+        accepted_by_role: actor.role,
+        accepted_at: new Date(),
+      },
+    });
+    const record = await tx.rchRecord.create({
+      data: { request_id: created.id, ...data },
+    });
+    await tx.rchVisit.create({
+      data: {
+        record_id: record.id,
+        visit_number: visitNumber,
+        visit_date: visitDate,
+        clinical_observations: ANC1_REGISTRATION_NOTE,
+      },
+    });
+    return tx.rchRequest.findUniqueOrThrow({ where: { id: created.id }, include: includeFull() });
   });
   broadcastPlatformDataUpdated("rch");
   return serializeRequest(request, actor);

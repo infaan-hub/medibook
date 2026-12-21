@@ -75,6 +75,7 @@ const SECTION_FIELDS: Record<string, FieldDef[]> = {
     { key: "district" },
     { key: "ward" },
     { key: "village" },
+    { key: "residential_address", wide: true },
     { key: "education" },
     { key: "occupation" },
     { key: "marital_status" },
@@ -111,21 +112,32 @@ const SECTION_FIELDS: Record<string, FieldDef[]> = {
     { key: "height_cm", kind: "number", step: "0.1" },
     { key: "bmi", kind: "number", step: "0.1" },
     { key: "temperature", kind: "number", step: "0.1" },
+    { key: "pulse", kind: "number", step: "1" },
+    { key: "muac", kind: "number", step: "0.1" },
     { key: "haemoglobin", kind: "number", step: "0.1" },
     { key: "urine_exam", kind: "textarea", wide: true },
     { key: "oedema" },
+    { key: "general_findings", kind: "textarea", wide: true },
     { key: "abdominal_exam", kind: "textarea", wide: true },
   ],
   e: [
     { key: "hiv" },
+    { key: "hiv_status", kind: "select" },
     { key: "syphilis" },
+    { key: "syphilis_status", kind: "select" },
     { key: "hepatitis_b" },
+    { key: "hepatitis_b_status", kind: "select" },
     { key: "blood_group" },
+    { key: "blood_group_status", kind: "select" },
     { key: "rhesus_factor" },
     { key: "lab_haemoglobin", kind: "number", step: "0.1" },
+    { key: "haemoglobin_status", kind: "select" },
     { key: "malaria_rdt" },
+    { key: "malaria_status", kind: "select" },
     { key: "urinalysis", kind: "textarea", wide: true },
+    { key: "urine_status", kind: "select" },
     { key: "blood_glucose", kind: "number", step: "0.1" },
+    { key: "blood_glucose_status", kind: "select" },
     { key: "lab_ultrasound", kind: "textarea", wide: true },
   ],
   f: [
@@ -176,6 +188,23 @@ const VISIT_FIELDS: FieldDef[] = [
   { key: "next_appointment_date", kind: "date" },
 ];
 
+const LAB_STATUS_OPTIONS = [
+  { value: "not_done", labelKey: "rch.options.labNotDone" },
+  { value: "pending", labelKey: "rch.options.labPending" },
+  { value: "done", labelKey: "rch.options.labDone" },
+];
+
+const LAB_STATUS_KEYS = [
+  "haemoglobin_status",
+  "blood_group_status",
+  "hiv_status",
+  "syphilis_status",
+  "hepatitis_b_status",
+  "malaria_status",
+  "urine_status",
+  "blood_glucose_status",
+];
+
 const SELECT_OPTIONS: Record<string, Array<{ value: string; labelKey: string }>> = {
   trimester: [
     { value: "first", labelKey: "rch.options.trimesterFirst" },
@@ -186,6 +215,7 @@ const SELECT_OPTIONS: Record<string, Array<{ value: string; labelKey: string }>>
     { value: "singleton", labelKey: "rch.options.singleton" },
     { value: "multiple", labelKey: "rch.options.multiple" },
   ],
+  ...Object.fromEntries(LAB_STATUS_KEYS.map((key) => [key, LAB_STATUS_OPTIONS])),
 };
 
 const ENUM_LABEL_KEYS: Record<string, string> = {
@@ -194,6 +224,9 @@ const ENUM_LABEL_KEYS: Record<string, string> = {
   "trimester:third": "rch.options.trimesterThird",
   "pregnancy_type:singleton": "rch.options.singleton",
   "pregnancy_type:multiple": "rch.options.multiple",
+  ...Object.fromEntries(
+    LAB_STATUS_KEYS.flatMap((key) => LAB_STATUS_OPTIONS.map((option) => [`${key}:${option.value}`, option.labelKey]))
+  ),
 };
 
 const TAB_IDS = ["a", "b", "c", "d", "e", "f", "g", "h", "i"] as const;
@@ -214,10 +247,8 @@ function displayValue(field: FieldDef, value: unknown, t: RchTranslate): string 
   if (value === null || value === undefined) return t("rch.notRecorded");
   const text = String(value).trim();
   if (!text) return t("rch.notRecorded");
-  if (field.key === "trimester" || field.key === "pregnancy_type") {
-    const key = ENUM_LABEL_KEYS[`${field.key}:${text}`];
-    return key ? t(key) : text;
-  }
+  const enumKey = ENUM_LABEL_KEYS[`${field.key}:${text}`];
+  if (enumKey) return t(enumKey);
   if (field.kind === "date") return rchDay(value) || text;
   return text;
 }

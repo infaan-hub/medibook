@@ -147,6 +147,7 @@ const CoordinatorRchScreen = lazyWithRetry(() => import("./screens/rch-staff").t
 const AdminRchScreen = lazyWithRetry(() => import("./screens/rch-staff").then((m) => ({ default: m.AdminRchScreen })));
 const RchHomeRedirect = lazyWithRetry(() => import("./screens/rch-register").then((m) => ({ default: m.RchHomeRedirect })));
 const RchRegisterScreen = lazyWithRetry(() => import("./screens/rch-register").then((m) => ({ default: m.RchRegisterScreen })));
+const RchRecordScreen = lazyWithRetry(() => import("./screens/rch-record").then((m) => ({ default: m.RchRecordScreen })));
 const SpecialtyListPage = lazyWithRetry(() => import("./screens").then((m) => ({ default: m.SpecialtyListPage })));
 const SpecialtyDetailPage = lazyWithRetry(() => import("./screens").then((m) => ({ default: m.SpecialtyDetailPage })));
 const HospitalListPage = lazyWithRetry(() => import("./screens").then((m) => ({ default: m.HospitalListPage })));
@@ -337,9 +338,12 @@ export default function App() {
 <Route path="/mch-clinic" element={<MchClinicScreen />} />
 <Route path="/mch-clinic/request" element={<MchClinicRequestScreen />} />
 <Route path="/mch-clinic/success" element={<MchClinicSuccessScreen />} />
-{/* /rch → the user's RCH home; /rch/new → staff registration form. */}
+{/* /rch → the user's RCH home; /rch/new/* → the 5-step ANC-RCH4
+    registration wizard; /rch/:id/* → one mother's record (lab, med, plan,
+    healthcare worker confirmation). */}
 <Route path="/rch" element={<RchHomeRedirect />} />
-<Route path="/rch/new" element={<RchRegisterScreen />} />
+<Route path="/rch/new/*" element={<RchRegisterScreen />} />
+<Route path="/rch/:id/*" element={<RchRecordScreen />} />
                 <Route path="/appointments/:id" element={<AppointmentDetailScreen />} />
                 <Route path="/appointments/:id/reschedule" element={<RequirePatient><RescheduleScreen /></RequirePatient>} />
                 {/* First-login setup: gates every other /doctor/* route until

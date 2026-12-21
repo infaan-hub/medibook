@@ -44,6 +44,7 @@ export interface RchCardData {
     district: string;
     ward: string;
     village: string;
+    residentialAddress: string;
     education: string;
     occupation: string;
     maritalStatus: string;
@@ -80,6 +81,9 @@ export interface RchCardData {
     heightCm: string;
     bmi: string;
     temperature: string;
+    pulse: string;
+    muac: string;
+    generalFindings: string;
     haemoglobin: string;
     urineExam: string;
     oedema: string;
@@ -87,14 +91,22 @@ export interface RchCardData {
   };
   e: {
     hiv: string;
+    hivStatus: string;
     syphilis: string;
+    syphilisStatus: string;
     hepatitisB: string;
+    hepatitisBStatus: string;
     bloodGroup: string;
+    bloodGroupStatus: string;
     rhesusFactor: string;
     haemoglobin: string;
+    haemoglobinStatus: string;
     malariaRdt: string;
+    malariaStatus: string;
     urinalysis: string;
+    urineStatus: string;
     bloodGlucose: string;
+    bloodGlucoseStatus: string;
     ultrasound: string;
   };
   f: {
@@ -125,6 +137,20 @@ export interface RchCardData {
     fetalMovement: boolean;
     fluidLeak: boolean;
     notes: string;
+  };
+  /** J. Clinical assessment and plan. */
+  j: {
+    assessment: string;
+    advice: string;
+    referralRequired: string;
+    referralDetails: string;
+    nextAncDate: string;
+  };
+  /** K. Healthcare worker confirmation. */
+  k: {
+    workerName: string;
+    registrationNumber: string;
+    clinicalNotes: string;
   };
 }
 
@@ -179,6 +205,15 @@ const title = (value: unknown): string => {
   if (!text) return "";
   return text.charAt(0).toUpperCase() + text.slice(1);
 };
+
+/** Laboratory status codes → card labels. An unperformed test is never a result. */
+const LAB_STATUS_LABELS: Record<string, string> = {
+  not_done: "Not done",
+  pending: "Pending",
+  done: "Result recorded",
+};
+
+const labStatus = (value: unknown): string => LAB_STATUS_LABELS[str(value)] ?? "";
 
 function ageFromDob(value: unknown): string {
   const iso = isoDate(value);
@@ -246,6 +281,7 @@ export async function collectRchReport(actor: AuthUser, requestId: number): Prom
       district: str(record.district),
       ward: str(record.ward),
       village: str(record.village),
+      residentialAddress: str(record.residential_address),
       education: str(record.education),
       occupation: str(record.occupation),
       maritalStatus: str(record.marital_status),
@@ -282,6 +318,9 @@ export async function collectRchReport(actor: AuthUser, requestId: number): Prom
       heightCm: num(record.height_cm),
       bmi: num(record.bmi),
       temperature: num(record.temperature),
+      pulse: num(record.pulse),
+      muac: num(record.muac),
+      generalFindings: str(record.general_findings),
       haemoglobin: num(record.haemoglobin),
       urineExam: str(record.urine_exam),
       oedema: str(record.oedema),
@@ -289,14 +328,22 @@ export async function collectRchReport(actor: AuthUser, requestId: number): Prom
     },
     e: {
       hiv: str(record.hiv),
+      hivStatus: labStatus(record.hiv_status),
       syphilis: str(record.syphilis),
+      syphilisStatus: labStatus(record.syphilis_status),
       hepatitisB: str(record.hepatitis_b),
+      hepatitisBStatus: labStatus(record.hepatitis_b_status),
       bloodGroup,
+      bloodGroupStatus: labStatus(record.blood_group_status),
       rhesusFactor: str(record.rhesus_factor),
       haemoglobin: num(record.lab_haemoglobin),
+      haemoglobinStatus: labStatus(record.haemoglobin_status),
       malariaRdt: str(record.malaria_rdt),
+      malariaStatus: labStatus(record.malaria_status),
       urinalysis: str(record.urinalysis),
+      urineStatus: labStatus(record.urine_status),
       bloodGlucose: num(record.blood_glucose),
+      bloodGlucoseStatus: labStatus(record.blood_glucose_status),
       ultrasound: str(record.lab_ultrasound),
     },
     f: {
@@ -327,6 +374,18 @@ export async function collectRchReport(actor: AuthUser, requestId: number): Prom
       fetalMovement: Boolean(record.danger_fetal_movement),
       fluidLeak: Boolean(record.danger_fluid_leak),
       notes: str(record.health_education_notes),
+    },
+    j: {
+      assessment: str(record.doctor_assessment),
+      advice: str(record.advice_health_education),
+      referralRequired: record.referral_required ? "Yes" : "No",
+      referralDetails: str(record.referral_details),
+      nextAncDate: isoDate(record.next_anc_date),
+    },
+    k: {
+      workerName: str(record.healthcare_worker_name) || str(req.accepted_by_name) || doctor?.name || "",
+      registrationNumber: str(record.professional_registration_number),
+      clinicalNotes: str(record.clinical_notes),
     },
   };
 

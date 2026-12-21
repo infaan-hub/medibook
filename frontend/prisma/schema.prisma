@@ -1067,6 +1067,7 @@ model RchRecord {
   district                     String?
   ward                         String?
   village                      String?
+  residential_address          String?
   education                    String?
   occupation                   String?
   marital_status               String?
@@ -1102,6 +1103,9 @@ model RchRecord {
   height_cm                    Float?
   bmi                          Float?
   temperature                  Float?
+  pulse                        Int?
+  muac                         Float?
+  general_findings             String?
   haemoglobin                  Float?
   urine_exam                   String?
   oedema                       String?
@@ -1118,6 +1122,16 @@ model RchRecord {
   urinalysis                   String?
   blood_glucose                Float?
   lab_ultrasound               String?
+  // Per-test status: not_done | pending | done. Results are only recorded
+  // when the test was performed; unperformed tests are never assumed negative.
+  haemoglobin_status           String?
+  blood_group_status           String?
+  hiv_status                   String?
+  syphilis_status              String?
+  hepatitis_b_status           String?
+  malaria_status               String?
+  urine_status                 String?
+  blood_glucose_status         String?
 
   // F. Medication and preventive services
   iron_supplements             String?
@@ -1146,6 +1160,18 @@ model RchRecord {
   danger_fetal_movement        Boolean    @default(false)
   danger_fluid_leak            Boolean    @default(false)
   health_education_notes       String?
+
+  // J. Clinical assessment and plan
+  doctor_assessment            String?
+  advice_health_education      String?
+  referral_required            Boolean    @default(false)
+  referral_details             String?
+  next_anc_date                DateTime?  @db.Date
+
+  // K. Healthcare worker confirmation
+  healthcare_worker_name       String?
+  professional_registration_number String?
+  clinical_notes               String?
 
   visits                       RchVisit[]
   created_at                   DateTime   @default(now())

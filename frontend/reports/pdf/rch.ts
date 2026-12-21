@@ -350,6 +350,14 @@ function field(label: string, value: string, span?: number): FieldSpec {
   return { label, value, span };
 }
 
+/** Combine a result with its tracking status ("Negative · Result recorded"). */
+function joined(...parts: string[]): string {
+  return parts
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .join(" · ");
+}
+
 /* ---------------------------------- pages --------------------------------- */
 
 function drawPageOne(d: ReportDoc, data: RchReportData): void {
@@ -370,6 +378,7 @@ function drawPageOne(d: ReportDoc, data: RchReportData): void {
       field("Wilaya / District", a.district),
       field("Kata / Ward", a.ward),
       field("Kijiji / Mtaa / Village", a.village),
+      field("Anuani ya makazi / Residential address", a.residentialAddress),
       field("Elimu / Education", a.education),
       field("Kazi / Occupation", a.occupation),
       field("Hali ya ndoa / Marital status", a.maritalStatus),
@@ -428,15 +437,15 @@ function drawPageOne(d: ReportDoc, data: RchReportData): void {
     d,
     y,
     [
-      field("VVU / HIV (ushauri, idhini, matokeo)", e.hiv),
-      field("Kaswende / Syphilis", e.syphilis),
-      field("Hepatitis B / Hepatitis B", e.hepatitisB),
-      field("Kundi la damu / Blood group (ABO)", e.bloodGroup),
+      field("VVU / HIV (ushauri, idhini, matokeo)", joined(e.hiv, e.hivStatus)),
+      field("Kaswende / Syphilis", joined(e.syphilis, e.syphilisStatus)),
+      field("Hepatitis B / Hepatitis B", joined(e.hepatitisB, e.hepatitisBStatus)),
+      field("Kundi la damu / Blood group (ABO)", joined(e.bloodGroup, e.bloodGroupStatus)),
       field("Rh factor / Rhesus factor", e.rhesusFactor),
-      field("Damu / Haemoglobin (Hb)", e.haemoglobin),
-      field("Malaria RDT / Malaria RDT", e.malariaRdt),
-      field("Mkojo / Urinalysis", e.urinalysis),
-      field("Sukari damu / Blood glucose", e.bloodGlucose),
+      field("Damu / Haemoglobin (Hb)", joined(e.haemoglobin, e.haemoglobinStatus)),
+      field("Malaria RDT / Malaria RDT", joined(e.malariaRdt, e.malariaStatus)),
+      field("Mkojo / Urinalysis", joined(e.urinalysis, e.urineStatus)),
+      field("Sukari damu / Blood glucose", joined(e.bloodGlucose, e.bloodGlucoseStatus)),
       field("Ultrasound / Findings & GA", e.ultrasound),
     ],
     2,
@@ -645,6 +654,8 @@ function drawPageTwo(d: ReportDoc, data: RchReportData): void {
       field("Kimo (cm) / Height", exam.heightCm),
       field("BMI / Body mass index", exam.bmi),
       field("Joto la mwili (°C) / Temperature", exam.temperature),
+      field("Mapigo ya moyo (bpm) / Pulse", exam.pulse),
+      field("MUAC (cm) / MUAC", exam.muac),
       field("Haemoglobin (Hb) / Haemoglobin", exam.haemoglobin),
       field("Mkojo / Urine examination", exam.urineExam),
       field("Kuvimba / Oedema", exam.oedema),
@@ -652,6 +663,13 @@ function drawPageTwo(d: ReportDoc, data: RchReportData): void {
     ],
     3,
     { rowHeight: 25, valueSize: 6.6 }
+  );
+  y = drawParagraphField(
+    d,
+    y,
+    "Matokeo ya jumla ya uchunguzi / General clinical findings",
+    exam.generalFindings,
+    { height: 26 }
   );
   y += 6;
 
@@ -679,6 +697,41 @@ function drawPageTwo(d: ReportDoc, data: RchReportData): void {
 
   y = sectionBar(d, y, "I", "ELIMU YA AFYA NA DALILI ZA HATARI", "HEALTH EDUCATION & DANGER SIGNS");
   drawDangerSigns(d, y, i);
+}
+
+function drawPageThree(d: ReportDoc, data: RchReportData): void {
+  const { j, k } = data.card;
+  let y = BODY_TOP + 2;
+
+  y = sectionBar(d, y, "J", "TATHMINI YA KLINIKI NA MPANGO", "CLINICAL ASSESSMENT & PLAN");
+  y = drawFieldGrid(
+    d,
+    y,
+    [
+      field("Tathmini ya daktari / Doctor's assessment", j.assessment, 3),
+      field("Ushauri na elimu ya afya / Advice & health education", j.advice, 3),
+      field("Rufaa inahitajika? / Referral required", j.referralRequired),
+      field("Tarehe ya ANC ijayo / Next ANC visit", j.nextAncDate),
+      field("Maelezo ya rufaa / Referral details", j.referralDetails, 3),
+    ],
+    3,
+    { rowHeight: 36, valueSize: 6.6 }
+  );
+  y += 8;
+
+  y = sectionBar(d, y, "K", "UTHIBITISHO WA MHUDUMU WA AFYA", "HEALTHCARE WORKER CONFIRMATION");
+  y = drawFieldGrid(
+    d,
+    y,
+    [
+      field("Daktari / mkunga / Doctor / midwife", k.workerName),
+      field("Namba ya usajili / Registration number", k.registrationNumber),
+    ],
+    2,
+    { rowHeight: 28, valueSize: 6.6 }
+  );
+  y += 6;
+  drawParagraphField(d, y, "Maelezo ya kliniki / Clinical notes", k.clinicalNotes, { height: 60 });
 }
 
 function drawContinuationPage(d: ReportDoc, data: RchReportData, batchIndex: number, startIndex: number): void {
@@ -741,6 +794,8 @@ export async function renderRch4Card(data: RchReportData, generatedAt: Date = ne
   drawPageOne(doc, data);
   doc.addPage();
   drawPageTwo(doc, data);
+  doc.addPage();
+  drawPageThree(doc, data);
 
   const totalVisits = data.visits.length;
   let startIndex = 6;

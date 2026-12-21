@@ -1839,7 +1839,20 @@
       "trimesterSecond": "Zweites Trimester",
       "trimesterThird": "Drittes Trimester",
       "singleton": "Einlingsschwangerschaft",
-      "multiple": "Mehrlingsschwangerschaft"
+      "multiple": "Mehrlingsschwangerschaft",
+      "labNotDone": "Nicht durchgeführt",
+      "labPending": "Ausstehend",
+      "labDone": "Ergebnis erfasst",
+      "labStatus": {
+        "not_done": "Nicht durchgeführt",
+        "pending": "Ausstehend",
+        "done": "Ergebnis erfasst"
+      },
+      "maritalSingle": "Ledig",
+      "maritalMarried": "Verheiratet",
+      "maritalDivorced": "Geschieden",
+      "maritalWidowed": "Verwitwet",
+      "maritalSeparated": "Getrennt"
     },
     "fields": {
       "anc_number": "ANC-Nummer",
@@ -1922,7 +1935,67 @@
       "clinical_observations": "Klinische Beobachtungen",
       "healthcare_worker_name": "Name der Gesundheitsfachkraft",
       "healthcare_worker_signature": "Unterschrift der Gesundheitsfachkraft",
-      "next_appointment_date": "Datum des nächsten Termins"
+      "next_appointment_date": "Datum des nächsten Termins",
+      "residential_address": "Wohnadresse",
+      "pulse": "Puls (bpm)",
+      "muac": "MUAC (cm)",
+      "general_findings": "Allgemeiner klinischer Befund",
+      "haemoglobin_status": "Hämoglobin-Status",
+      "blood_group_status": "Blutgruppen-Status",
+      "hiv_status": "HIV-Status",
+      "syphilis_status": "Syphilis-Status",
+      "hepatitis_b_status": "Hepatitis-B-Status",
+      "malaria_status": "Malaria-Teststatus",
+      "urine_status": "Urinuntersuchungsstatus",
+      "blood_glucose_status": "Blutzuckerstatus",
+      "doctor_assessment": "Beurteilung / Diagnose des Arztes",
+      "advice_health_education": "Beratung und Gesundheitserziehung",
+      "referral_details": "Überweisungsdetails",
+      "next_anc_date": "Nächster ANC-Besuch",
+      "professional_registration_number": "Berufliche Registriernummer",
+      "clinical_notes": "Klinische Notizen",
+      "visit_number": "Besuchsnummer"
+    },
+    "recordLoadError": "Die RCH4-Akte konnte nicht geladen werden.",
+    "recordSections": "RCH4-Abschnitte",
+    "recordSection": {
+      "lab": "6 · Labor",
+      "med": "7 · Medikamente",
+      "plan": "8 · Plan",
+      "doc": "9 · Bestätigung des Personals"
+    },
+    "motherInformation": "Angaben zur Mutter",
+    "editMotherInformation": "Angaben zur Mutter bearbeiten",
+    "closeEditor": "Editor schließen",
+    "labTitle": "Laboruntersuchungen",
+    "labHint": "Ergebnisse nur eintragen, wenn Tests durchgeführt wurden. Nicht durchgeführte Tests sind nicht als negativ anzunehmen.",
+    "status": "Status",
+    "medTitle": "Medikamente und Vorsorgeleistungen",
+    "medHint": "Antippen, was bei diesem Besuch gegeben oder geplant wurde.",
+    "planTitle": "Klinische Beurteilung und Plan",
+    "referralRequired": "Überweisung erforderlich?",
+    "docTitle": "Bestätigung des Gesundheitspersonals",
+    "docHint": "Bestätigen Sie, wer die Mutter untersucht hat. Der Name wird aus Ihrem Konto übernommen und kann bearbeitet werden.",
+    "openRecord": "Akte öffnen",
+    "med": {
+      "ironFolic": "Eisen und Folsäure",
+      "iptp": "IPTp-SP Malaria-Vorsorge",
+      "tt": "Tetanus-Impfstatus"
+    },
+    "wizard": {
+      "title": "RCH-Patient registrieren",
+      "subtitle": "Füllen Sie die ANC-RCH4-Registrierungskarte Schritt für Schritt aus. Jeder Schritt geht automatisch weiter, sobald die Pflichtfelder vollständig sind.",
+      "progressLabel": "Registrierungsschritte",
+      "step1": "Klinikregistrierung",
+      "step2": "Angaben zur Mutter",
+      "step3": "Geburtsgeschichte",
+      "step4": "Aktuelle Schwangerschaft",
+      "step5": "Körperliche Untersuchung",
+      "missingRequired": "Füllen Sie die mit * markierten Pflichtfelder aus, bevor Sie fortfahren.",
+      "back": "Zurück",
+      "continue": "Weiter",
+      "register": "Registrieren & RCH öffnen",
+      "registered": "RCH-Anfrage #{{id}} registriert."
     }
   }
 }

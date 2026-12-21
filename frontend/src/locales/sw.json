@@ -1839,7 +1839,20 @@
       "trimesterSecond": "Robo ya pili",
       "trimesterThird": "Robo ya tatu",
       "singleton": "Mimba moja",
-      "multiple": "Mimba zaidi ya moja"
+      "multiple": "Mimba zaidi ya moja",
+      "labNotDone": "Haijafanyika",
+      "labPending": "Inasubiri",
+      "labDone": "Matokeo yamerekodiwa",
+      "labStatus": {
+        "not_done": "Haijafanyika",
+        "pending": "Inasubiri",
+        "done": "Matokeo yamerekodiwa"
+      },
+      "maritalSingle": "Hana mwenzi",
+      "maritalMarried": "Ameolewa",
+      "maritalDivorced": "Ameachana",
+      "maritalWidowed": "Mjane",
+      "maritalSeparated": "Wametengana"
     },
     "fields": {
       "anc_number": "Namba ya ANC",
@@ -1922,7 +1935,67 @@
       "clinical_observations": "Uchunguzi wa kliniki",
       "healthcare_worker_name": "Jina la mhudumu wa afya",
       "healthcare_worker_signature": "Sahihi ya mhudumu wa afya",
-      "next_appointment_date": "Tarehe ya miadi ijayo"
+      "next_appointment_date": "Tarehe ya miadi ijayo",
+      "residential_address": "Anuani ya makazi",
+      "pulse": "Mapigo ya moyo (bpm)",
+      "muac": "MUAC (cm)",
+      "general_findings": "Matokeo ya jumla ya uchunguzi",
+      "haemoglobin_status": "Hali ya haemoglobini",
+      "blood_group_status": "Hali ya kundi la damu",
+      "hiv_status": "Hali ya VVU",
+      "syphilis_status": "Hali ya kaswende",
+      "hepatitis_b_status": "Hali ya hepatitis B",
+      "malaria_status": "Hali ya kipimo cha malaria",
+      "urine_status": "Hali ya kipimo cha mkojo",
+      "blood_glucose_status": "Hali ya sukari damu",
+      "doctor_assessment": "Tathmini ya daktari / utambuzi",
+      "advice_health_education": "Ushauri na elimu ya afya",
+      "referral_details": "Maelezo ya rufaa",
+      "next_anc_date": "Tarehe ya ANC ijayo",
+      "professional_registration_number": "Namba ya usajili wa taaluma",
+      "clinical_notes": "Maelezo ya kliniki",
+      "visit_number": "Namba ya ziara"
+    },
+    "recordLoadError": "Imeshindikana kupakia taarifa za RCH4.",
+    "recordSections": "Sehemu za taarifa za RCH4",
+    "recordSection": {
+      "lab": "6 · Maabara",
+      "med": "7 · Dawa",
+      "plan": "8 · Mpango",
+      "doc": "9 · Uthibitisho wa mhudumu"
+    },
+    "motherInformation": "Taarifa za mama",
+    "editMotherInformation": "Hariri taarifa za mama",
+    "closeEditor": "Funga kihariri",
+    "labTitle": "Vipimo vya maabara",
+    "labHint": "Rekodi matokeo vipimo vinapofanyika. Usidhani vipimo visivyofanyika ni hasi.",
+    "status": "Hali",
+    "medTitle": "Dawa na huduma za kinga",
+    "medHint": "Weka tiki kwa kila kitu kilichotolewa au kilichopangwa katika ziara hii.",
+    "planTitle": "Tathmini ya kliniki na mpango",
+    "referralRequired": "Rufaa inahitajika?",
+    "docTitle": "Uthibitisho wa mhudumu wa afya",
+    "docHint": "Thibitisha aliyemchunguza mama. Jina hujazwa kutoka akaunti yako na linaweza kuhaririwa.",
+    "openRecord": "Fungua taarifa",
+    "med": {
+      "ironFolic": "Chuma na asidi ya foliki",
+      "iptp": "Kinga ya malaria IPTp-SP",
+      "tt": "Hali ya chanjo ya pepopunda"
+    },
+    "wizard": {
+      "title": "Sajili mhusika wa RCH",
+      "subtitle": "Jaza kadi ya usajili ya ANC-RCH4 hatua kwa hatua. Kila hatua inaendelea yenyewe mara sehemu zinazohitajika zikijazwa.",
+      "progressLabel": "Hatua za usajili",
+      "step1": "Usajili wa kliniki",
+      "step2": "Taarifa za mama",
+      "step3": "Historia ya uzazi",
+      "step4": "Mimba ya sasa",
+      "step5": "Uchunguzi wa mwili",
+      "missingRequired": "Jaza sehemu zinazohitajika zilizo na * kabla ya kuendelea.",
+      "back": "Rudi",
+      "continue": "Endelea",
+      "register": "Sajili na ufungue RCH",
+      "registered": "Ombi la RCH #{{id}} limesajiliwa."
     }
   }
 }

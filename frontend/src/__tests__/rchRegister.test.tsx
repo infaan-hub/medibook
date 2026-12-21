@@ -1,7 +1,8 @@
 /**
- * /rch and /rch/new:
+ * /rch and the /rch/new ANC-RCH4 registration wizard:
  *  - /rch routes each role to its RCH home (patients to the MCH Clinic);
- *  - /rch/new registers an MCH Clinic request for the chosen patient;
+ *  - the wizard auto-advances once a step's required fields are filled;
+ *  - the final step registers the request + record and opens /rch/:id/lab;
  *  - patients are redirected from the staff register form.
  */
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
@@ -12,7 +13,7 @@ const mocks = vi.hoisted(() => ({
   apiGet: vi.fn(),
   apiPost: vi.fn(),
   notify: vi.fn(),
-  user: { current: { id: 5, role: "doctor" } as { id: number; role: string } },
+  user: { current: { id: 5, role: "doctor", first_name: "Amina", last_name: "Hassan" } as Record<string, unknown> },
 }));
 
 vi.mock("../api/client", () => ({ apiGet: mocks.apiGet, apiPost: mocks.apiPost }));
@@ -24,16 +25,26 @@ vi.mock("../state/app-context", () => ({
 import { RchHomeRedirect, RchRegisterScreen } from "../screens/rch-register";
 
 const PATIENTS = [
-  { id: 7, username: "salma", first_name: "Salma", last_name: "Juma", phone: "+255777000111" },
-  { id: 8, username: "zainab", first_name: "Zainab", last_name: "Ali", phone: null },
+  {
+    id: 7,
+    username: "salma",
+    first_name: "Salma",
+    last_name: "Juma",
+    phone: "+255777000111",
+    profile: { date_of_birth: "1996-04-11" },
+  },
+  { id: 8, username: "zainab", first_name: "Zainab", last_name: "Ali", phone: null, profile: null },
 ];
+
+const STORAGE_KEY = "medibook:rch-register:5";
 
 function renderAt(path: string) {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route path="/rch" element={<RchHomeRedirect />} />
-        <Route path="/rch/new" element={<RchRegisterScreen />} />
+        <Route path="/rch/new/*" element={<RchRegisterScreen />} />
+        <Route path="/rch/:id/*" element={<p>record page</p>} />
         <Route path="/doctor/rch" element={<p>doctor rch home</p>} />
         <Route path="/coordinator/rch" element={<p>coordinator rch home</p>} />
         <Route path="/admin/rch" element={<p>admin rch home</p>} />
@@ -46,7 +57,8 @@ function renderAt(path: string) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.user.current = { id: 5, role: "doctor" };
+  sessionStorage.clear();
+  mocks.user.current = { id: 5, role: "doctor", first_name: "Amina", last_name: "Hassan" };
   mocks.apiGet.mockResolvedValue({ data: PATIENTS });
   mocks.apiPost.mockResolvedValue({ data: { id: 42 } });
 });
@@ -74,41 +86,73 @@ describe("/rch entry", () => {
   });
 });
 
-describe("/rch/new register form", () => {
-  it("registers a request for the chosen patient", async () => {
+describe("/rch/new registration wizard", () => {
+  it("starts with clinic registration and prefills the mother from the chosen patient", async () => {
     renderAt("/rch/new");
 
-    const option = await screen.findByRole("option", { name: /Salma Juma/ });
-    fireEvent.change(screen.getByLabelText("Patient"), { target: { value: "7" } });
-    expect(option).toBeInTheDocument();
-    // Choosing a patient offers their on-file phone number.
-    expect(screen.getByLabelText("Phone")).toHaveValue("+255777000111");
+    await screen.findByRole("option", { name: /Salma Juma/ });
+    expect(screen.getByLabelText(/ANC number/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Visit date/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Clinic \/ facility/)).toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText("Preferred clinic / facility"), {
-      target: { value: "Kivunge MCH Clinic" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Register request" }));
+    fireEvent.change(screen.getByLabelText(/Patient/), { target: { value: "7" } });
+    fireEvent.change(screen.getByLabelText(/ANC number/), { target: { value: "ANC-2026-00042" } });
+    fireEvent.change(screen.getByLabelText(/Visit date/), { target: { value: "2026-12-01" } });
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
 
-    await waitFor(() =>
-      expect(mocks.apiPost).toHaveBeenCalledWith("/rch/?action=create", {
-        patient_id: 7,
-        preferred_clinic: "Kivunge MCH Clinic",
-        preferred_date: "",
-        phone: "+255777000111",
-        notes: "",
-      })
-    );
-    expect(mocks.notify).toHaveBeenCalledWith("success", expect.stringMatching(/registered/i));
+    expect(await screen.findByLabelText(/Full name/)).toHaveValue("Salma Juma");
+    expect(screen.getByLabelText(/Phone/)).toHaveValue("+255777000111");
+    expect(screen.getByLabelText(/Date of birth/)).toHaveValue("1996-04-11");
   });
 
-  it("filters the patient picker by search", async () => {
+  it("moves on automatically once the step's required fields are filled", async () => {
     renderAt("/rch/new");
+
     await screen.findByRole("option", { name: /Salma Juma/ });
+    fireEvent.change(screen.getByLabelText(/Patient/), { target: { value: "7" } });
+    fireEvent.change(screen.getByLabelText(/ANC number/), { target: { value: "ANC-2026-00042" } });
+    fireEvent.change(screen.getByLabelText(/Visit date/), { target: { value: "2026-12-01" } });
 
-    fireEvent.change(screen.getByLabelText("Search patients"), { target: { value: "zainab" } });
+    // No Continue click: the step advances by itself.
+    await waitFor(() => expect(screen.getByLabelText(/Full name/)).toBeInTheDocument(), {
+      timeout: 4000,
+    });
+  });
 
-    expect(screen.queryByRole("option", { name: /Salma Juma/ })).not.toBeInTheDocument();
-    expect(screen.getByRole("option", { name: /Zainab Ali/ })).toBeInTheDocument();
+  it("registers from the final step and opens the record's laboratory section", async () => {
+    sessionStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        visit_number: "1",
+        patient_id: "7",
+        anc_number: "ANC-2026-00042",
+        visit_date: "2026-12-01",
+        clinic_facility: "Kivunge MCH Clinic",
+        full_name: "Salma Juma",
+        phone: "+255777000111",
+        blood_pressure: "112/70",
+      })
+    );
+    renderAt("/rch/new/5");
+
+    expect(screen.getByLabelText(/Pulse/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Register & open RCH" }));
+
+    await waitFor(() =>
+      expect(mocks.apiPost).toHaveBeenCalledWith(
+        "/rch/?action=register",
+        expect.objectContaining({
+          patient_id: 7,
+          anc_number: "ANC-2026-00042",
+          visit_date: "2026-12-01",
+          full_name: "Salma Juma",
+          phone: "+255777000111",
+          blood_pressure: "112/70",
+        })
+      )
+    );
+    expect(await screen.findByText("record page")).toBeInTheDocument();
+    expect(sessionStorage.getItem(STORAGE_KEY)).toBeNull();
   });
 
   it("sends a patient to the MCH request form instead", () => {

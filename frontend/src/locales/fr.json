@@ -1839,7 +1839,20 @@
       "trimesterSecond": "Deuxième trimestre",
       "trimesterThird": "Troisième trimestre",
       "singleton": "Grossesse unique",
-      "multiple": "Grossesse multiple"
+      "multiple": "Grossesse multiple",
+      "labNotDone": "Non réalisé",
+      "labPending": "En attente",
+      "labDone": "Résultat enregistré",
+      "labStatus": {
+        "not_done": "Non réalisé",
+        "pending": "En attente",
+        "done": "Résultat enregistré"
+      },
+      "maritalSingle": "Célibataire",
+      "maritalMarried": "Marié(e)",
+      "maritalDivorced": "Divorcé(e)",
+      "maritalWidowed": "Veuf(ve)",
+      "maritalSeparated": "Séparé(e)"
     },
     "fields": {
       "anc_number": "Numéro ANC",
@@ -1922,7 +1935,67 @@
       "clinical_observations": "Observations cliniques",
       "healthcare_worker_name": "Nom du soignant",
       "healthcare_worker_signature": "Signature du soignant",
-      "next_appointment_date": "Date du prochain rendez-vous"
+      "next_appointment_date": "Date du prochain rendez-vous",
+      "residential_address": "Adresse de résidence",
+      "pulse": "Pouls (bpm)",
+      "muac": "MUAC (cm)",
+      "general_findings": "Observations cliniques générales",
+      "haemoglobin_status": "Statut de l'hémoglobine",
+      "blood_group_status": "Statut du groupe sanguin",
+      "hiv_status": "Statut VIH",
+      "syphilis_status": "Statut de la syphilis",
+      "hepatitis_b_status": "Statut de l'hépatite B",
+      "malaria_status": "Statut du test de paludisme",
+      "urine_status": "Statut de l'examen d'urine",
+      "blood_glucose_status": "Statut de la glycémie",
+      "doctor_assessment": "Évaluation / diagnostic du médecin",
+      "advice_health_education": "Conseils et éducation sanitaire",
+      "referral_details": "Détails de l'orientation",
+      "next_anc_date": "Date de la prochaine visite ANC",
+      "professional_registration_number": "Numéro d'inscription professionnelle",
+      "clinical_notes": "Notes cliniques",
+      "visit_number": "Numéro de visite"
+    },
+    "recordLoadError": "Impossible de charger le dossier RCH4.",
+    "recordSections": "Sections du dossier RCH4",
+    "recordSection": {
+      "lab": "6 · Laboratoire",
+      "med": "7 · Médicaments",
+      "plan": "8 · Plan",
+      "doc": "9 · Confirmation du soignant"
+    },
+    "motherInformation": "Informations sur la mère",
+    "editMotherInformation": "Modifier les informations de la mère",
+    "closeEditor": "Fermer l'éditeur",
+    "labTitle": "Examens de laboratoire",
+    "labHint": "Consignez les résultats lorsque les tests sont réalisés. Ne supposez pas que les tests non réalisés sont négatifs.",
+    "status": "Statut",
+    "medTitle": "Médicaments et services préventifs",
+    "medHint": "Cochez tout ce qui a été administré ou prévu lors de cette visite.",
+    "planTitle": "Évaluation clinique et plan",
+    "referralRequired": "Orientation nécessaire ?",
+    "docTitle": "Confirmation du professionnel de santé",
+    "docHint": "Confirmez qui a évalué la mère. Le nom est repris de votre compte et peut être modifié.",
+    "openRecord": "Ouvrir le dossier",
+    "med": {
+      "ironFolic": "Fer et acide folique",
+      "iptp": "Prévention du paludisme IPTp-SP",
+      "tt": "Statut vaccinal antitétanique"
+    },
+    "wizard": {
+      "title": "Enregistrer un patient RCH",
+      "subtitle": "Remplissez la carte d'enregistrement ANC-RCH4 étape par étape. Chaque étape passe automatiquement à la suivante dès que les champs obligatoires sont remplis.",
+      "progressLabel": "Étapes d'enregistrement",
+      "step1": "Enregistrement à la clinique",
+      "step2": "Informations sur la mère",
+      "step3": "Antécédents obstétricaux",
+      "step4": "Grossesse actuelle",
+      "step5": "Examen physique",
+      "missingRequired": "Remplissez les champs obligatoires marqués * avant de continuer.",
+      "back": "Retour",
+      "continue": "Continuer",
+      "register": "Enregistrer et ouvrir RCH",
+      "registered": "Demande RCH n° {{id}} enregistrée."
     }
   }
 }
