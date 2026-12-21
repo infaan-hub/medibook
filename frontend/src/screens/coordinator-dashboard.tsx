@@ -6,6 +6,7 @@ import {
   Clock3,
   GraduationCap,
   Brain,
+  Baby,
   RefreshCw,
   Siren,
   Stethoscope,
@@ -167,6 +168,9 @@ export function CoordinatorDashboard({
           </Link>
           <Link to="/coordinator/psychotherapy" className="doctor-outline-button">
             <Brain size={16} /> {t("coordinatorDashboard.managePsychology")}
+          </Link>
+          <Link to="/coordinator/rch" className="doctor-outline-button">
+            <Baby size={16} /> {t("coordinatorDashboard.manageRch")}
           </Link>
         </div>
       </div>
@@ -361,6 +365,11 @@ export function CoordinatorDashboard({
         <Link to="/coordinator/psychotherapy">
           <Brain size={18} />
           <span><b>{t("coordinatorDashboard.managePsychotherapy")}</b><small>{t("coordinatorDashboard.sessionsCompleted", { completed: psychotherapyCompletedSessions, upcoming: psychotherapyUpcomingSessions })}{psychotherapyExpiredSessions ? t("coordinatorDashboard.expiredSuffix", { count: psychotherapyExpiredSessions }) : ""}</small></span>
+          <ArrowUpRight size={15} />
+        </Link>
+        <Link to="/coordinator/rch">
+          <Baby size={18} />
+          <span><b>{t("coordinatorDashboard.manageRch")}</b><small>{t("rch.eyebrow")}</small></span>
           <ArrowUpRight size={15} />
         </Link>
       </div>

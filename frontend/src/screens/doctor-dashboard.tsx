@@ -30,7 +30,7 @@ import {
 } from "../api/reports";
 import type { Appointment, DoctorProfile, PatientProfile } from "../api/types";
 import { Badge, Button, Card, EmptyState, ErrorState, Skeleton } from "../components/ui";
-import { GraduationCap, Brain } from "lucide-react";
+import { GraduationCap, Brain, Baby } from "lucide-react";
 import { useToast } from "../state/app-context";
 import { useRealtimeEvent, useRealtimeSync } from "../realtime/socket";
 import {
@@ -739,6 +739,7 @@ export function DoctorDashboardScreen() {
           <Link to="/doctor/appointments?tab=pending" className="doctor-primary-button"><CalendarDays size={16} /> {t("doctor.reviewRequests")}</Link>
           <Link to="/doctor/training" className="doctor-outline-button"><GraduationCap size={16} /> {t("doctor.training")}</Link>
           <Link to="/doctor/psychotherapy" className="doctor-outline-button"><Brain size={16} /> {t("doctor.psychologyService")}</Link>
+          <Link to="/doctor/rch" className="doctor-outline-button"><Baby size={16} /> {t("doctor.rchService")}</Link>
         </div>
       </div>
 

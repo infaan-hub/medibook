@@ -139,6 +139,7 @@ model User {
   patient_appointments   Appointment[]          @relation("UserPatientAppointments")
   training_requests      TrainingRequest[]      @relation("TrainingRequests")
   psychotherapy_requests PsychotherapyRequest[] @relation("PsychotherapyRequests")
+  rch_requests           RchRequest[]           @relation("RchRequests")
   treatments             MedicalTreatment[]
   health_records         HealthRecord[]
   prescriptions          Prescription[]
@@ -265,6 +266,7 @@ model Doctor {
   appointments              Appointment[]
   training_assignments      TrainingRequest[]      @relation("TrainingDoctor")
   psychotherapy_assignments PsychotherapyRequest[] @relation("PsychotherapyDoctor")
+  rch_assignments           RchRequest[]           @relation("RchDoctor")
   reviews                   Review[]
   treatments                MedicalTreatment[]
   health_records            HealthRecord[]
@@ -1018,4 +1020,162 @@ model PsychotherapyMedication {
   updated_at      DateTime             @updatedAt
 
   @@map("psychotherapy_medication")
+}
+
+/// Reproductive and Child Health (RCH) service request submitted by a patient
+/// for the Maternal and Child Health (MCH) Clinic. Status flow:
+/// pending → accepted → completed. Staff (doctor/coordinator/admin) accept the
+/// request and maintain the linked RCH4 antenatal record and ANC visits.
+model RchRequest {
+  id                Int        @id @default(autoincrement())
+  patient_id        Int
+  patient           User       @relation("RchRequests", fields: [patient_id], references: [id], onDelete: Cascade)
+  doctor_id         Int?
+  doctor            Doctor?    @relation("RchDoctor", fields: [doctor_id], references: [id], onDelete: SetNull)
+  preferred_clinic  String?
+  preferred_date    DateTime?  @db.Date
+  phone             String?    @db.VarChar(32)
+  notes             String?
+  status            String     @default("pending")
+  accepted_by_name  String?
+  accepted_by_role  String?
+  accepted_at       DateTime?
+  completed_at      DateTime?
+  record            RchRecord?
+  created_at        DateTime   @default(now())
+  updated_at        DateTime   @updatedAt
+
+  @@index([status, created_at])
+  @@index([patient_id])
+  @@index([doctor_id])
+  @@map("rch_request")
+}
+
+/// Antenatal / RCH4 record (sections A–I) linked one-to-one to an RCH request.
+model RchRecord {
+  id                           Int        @id @default(autoincrement())
+  request_id                   Int        @unique
+  request                      RchRequest @relation(fields: [request_id], references: [id], onDelete: Cascade)
+
+  // A. Mother's personal information
+  anc_number                   String?
+  full_name                    String?
+  date_of_birth                DateTime?  @db.Date
+  age                          Int?
+  phone                        String?    @db.VarChar(32)
+  region                       String?
+  district                     String?
+  ward                         String?
+  village                      String?
+  education                    String?
+  occupation                   String?
+  marital_status               String?
+  partner_name                 String?
+  partner_phone                String?    @db.VarChar(32)
+  clinic_facility              String?
+
+  // B. Pregnancy history
+  gravida                      Int?
+  para                         Int?
+  abortions                    Int?
+  living_children              Int?
+  stillbirth_history           String?
+  previous_c_section           String?
+  previous_complications       String?
+  last_delivery_date           DateTime?  @db.Date
+  lmp                          DateTime?  @db.Date
+  edd                          DateTime?  @db.Date
+
+  // C. Current pregnancy information
+  pregnancy_confirmation       String?
+  gestational_age_weeks        Int?
+  trimester                    String?
+  pregnancy_type               String?
+  ultrasound                   String?
+  fetal_heartbeat              String?
+  fetal_movement               String?
+  fundal_height                String?
+
+  // D. Medical examination
+  blood_pressure               String?
+  weight_kg                    Float?
+  height_cm                    Float?
+  bmi                          Float?
+  temperature                  Float?
+  haemoglobin                  Float?
+  urine_exam                   String?
+  oedema                       String?
+  abdominal_exam               String?
+
+  // E. Laboratory tests and screening
+  hiv                          String?
+  syphilis                     String?
+  hepatitis_b                  String?
+  blood_group                  String?
+  rhesus_factor                String?
+  lab_haemoglobin              Float?
+  malaria_rdt                  String?
+  urinalysis                   String?
+  blood_glucose                Float?
+  lab_ultrasound               String?
+
+  // F. Medication and preventive services
+  iron_supplements             String?
+  folic_acid                   String?
+  iptp_sp                      String?
+  tt_vaccination               String?
+  llin                         String?
+  calcium                      String?
+  other_medication             String?
+
+  // H. Birth preparedness and delivery planning
+  preferred_delivery_facility  String?
+  planned_transport            String?
+  emergency_contact            String?
+  accompanying_person          String?
+  essential_delivery_supplies  String?
+  referral_facility            String?
+
+  // I. Health education and danger signs
+  danger_vaginal_bleeding      Boolean    @default(false)
+  danger_headache_vision       Boolean    @default(false)
+  danger_convulsions           Boolean    @default(false)
+  danger_abdominal_pain        Boolean    @default(false)
+  danger_fever                 Boolean    @default(false)
+  danger_breathing             Boolean    @default(false)
+  danger_fetal_movement        Boolean    @default(false)
+  danger_fluid_leak            Boolean    @default(false)
+  health_education_notes       String?
+
+  visits                       RchVisit[]
+  created_at                   DateTime   @default(now())
+  updated_at                   DateTime   @updatedAt
+
+  @@map("rch_record")
+}
+
+/// One antenatal visit (ANC 1–6+) recorded on an RCH4 card.
+model RchVisit {
+  id                         Int       @id @default(autoincrement())
+  record_id                  Int
+  record                     RchRecord @relation(fields: [record_id], references: [id], onDelete: Cascade)
+  visit_number               Int
+  visit_date                 DateTime? @db.Date
+  gestational_age_weeks      Int?
+  weight_kg                  Float?
+  blood_pressure             String?
+  fundal_height              String?
+  fetal_heartbeat            String?
+  lab_results                String?
+  medication_given           String?
+  clinical_observations      String?
+  healthcare_worker_name     String?
+  healthcare_worker_signature String?
+  next_appointment_date      DateTime? @db.Date
+  created_at                 DateTime  @default(now())
+  updated_at                 DateTime  @updatedAt
+
+  @@unique([record_id, visit_number])
+  @@index([record_id])
+  @@map("rch_visit")
 }

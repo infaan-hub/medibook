@@ -224,3 +224,17 @@ export function downloadPsychotherapyReport(requestId: number): Promise<ReportRe
 export function viewPsychotherapyReport(requestId: number): Promise<ReportResult> {
   return view("/reports/psychotherapy/", { id: requestId }, "MediBook-Zanzibar-Psychotherapy-Report.pdf");
 }
+
+/**
+ * GET /api/reports/rch/?id=<rch request id> — the auto-filled Zanzibar
+ * Ministry of Health RCH4 antenatal card. Patients may download only their own
+ * card, and only after their MCH Clinic request has been accepted.
+ */
+export function downloadRchCard(requestId: number): Promise<ReportResult> {
+  return download("/reports/rch/", { id: requestId }, "MediBook-Zanzibar-RCH4-Card.pdf");
+}
+
+/** Same RCH4 card, opened in a preview tab instead of saved. */
+export function viewRchCard(requestId: number): Promise<ReportResult> {
+  return view("/reports/rch/", { id: requestId }, "MediBook-Zanzibar-RCH4-Card.pdf");
+}

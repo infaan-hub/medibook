@@ -52,7 +52,7 @@ describe("sidebar navigation â€” no Profile button for any role", () => {
 
   it("gives system coordinators only coordination tools", () => {
     expect(navItemsFor(coordinator).map((item) => item.to)).toEqual([
-      "/coordinator/dashboard", "/coordinator/doctors", "/coordinator/appointment", "/coordinator/emergency", "/coordinator/patient", "/coordinator/training", "/coordinator/psychotherapy",
+      "/coordinator/dashboard", "/coordinator/doctors", "/coordinator/appointment", "/coordinator/emergency", "/coordinator/patient", "/coordinator/training", "/coordinator/psychotherapy", "/coordinator/rch",
     ]);
     expect(bottomNavItemsFor(coordinator).map((item) => item.to)).toEqual([
       "/coordinator/dashboard", "/coordinator/doctors", "/coordinator/appointment", "/coordinator/emergency", "/coordinator/patient",
@@ -69,6 +69,7 @@ describe("sidebar navigation â€” no Profile button for any role", () => {
       "/settings",
       "/training",
       "/psychotherapy",
+      "/mch-clinic",
       "/notifications",
     ]);
     expect(sidebarByRole.doctor).toEqual([
@@ -81,6 +82,7 @@ describe("sidebar navigation â€” no Profile button for any role", () => {
       "/doctor/health-tips",
       "/doctor/training",
       "/doctor/psychotherapy",
+      "/doctor/rch",
       "/notifications",
     ]);
     expect(sidebarByRole.admin).toEqual([
@@ -93,6 +95,7 @@ describe("sidebar navigation â€” no Profile button for any role", () => {
       "/admin/home-visit",
       "/admin/training",
       "/admin/psychotherapy",
+      "/admin/rch",
       "/notifications",
       "/admin/audit",
     ]);

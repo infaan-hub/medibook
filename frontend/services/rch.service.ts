@@ -1,0 +1,684 @@
+/**
+ * Reproductive and Child Health (RCH) service / Maternal and Child Health
+ * (MCH) Clinic.
+ *
+ * Lifecycle:
+ *   request: pending → accepted → completed
+ *
+ * A patient requests the MCH Clinic. Staff (doctor, coordinator or admin)
+ * accept the request; accepting creates the linked RCH4 antenatal record
+ * (sections A–I). Only after acceptance can the patient read her information
+ * and download the auto-filled RCH4 card. Staff can maintain the record and
+ * ANC 1–6+ visits, complete the request and download the card at any time.
+ */
+import { prisma } from "@/lib/db";
+import { badRequest, notFound, conflict, forbidden } from "@/lib/errors";
+import { notify, broadcastPlatformDataUpdated } from "@/lib/notify";
+import type { AuthUser } from "@/lib/auth";
+import * as doctorsRepo from "@/repositories/doctors.repo";
+
+const ACTIVE_STATUSES = ["pending", "accepted"];
+const STAFF_ROLES = ["doctor", "coordinator", "admin"];
+
+export const RCH_STATUSES = ["pending", "accepted", "completed"] as const;
+
+export function isRchStaff(actor: AuthUser): boolean {
+  return STAFF_ROLES.includes(actor.role);
+}
+
+function assertStaff(actor: AuthUser): void {
+  if (!isRchStaff(actor)) throw forbidden("Only doctors, coordinators and administrators can manage RCH records.");
+}
+
+function assertPatient(actor: AuthUser): void {
+  if (actor.role !== "patient") throw forbidden("Only patients can request the MCH Clinic.");
+}
+
+function includeFull() {
+  return {
+    patient: {
+      select: {
+        id: true,
+        first_name: true,
+        last_name: true,
+        email: true,
+        phone: true,
+        profile_image_id: true,
+        patient: { select: { date_of_birth: true, gender: true, blood_group: true, emergency_contact_name: true, emergency_contact_phone: true } },
+      },
+    },
+    doctor: {
+      include: { user: { select: { id: true, first_name: true, last_name: true, email: true, profile_image_id: true } } },
+    },
+    record: {
+      include: { visits: { orderBy: { visit_number: "asc" as const } } },
+    },
+  };
+}
+
+function serializeRequest(req: any, actor: AuthUser) {
+  const isPatient = actor.role === "patient";
+  const canSeeRecord = !isPatient || ["accepted", "completed"].includes(req.status);
+  return {
+    id: req.id,
+    patient_id: req.patient_id,
+    patient: req.patient ?? null,
+    doctor_id: req.doctor_id ?? null,
+    doctor: req.doctor
+      ? {
+          id: req.doctor.id,
+          user: req.doctor.user,
+        }
+      : null,
+    preferred_clinic: req.preferred_clinic ?? null,
+    preferred_date: req.preferred_date ?? null,
+    phone: req.phone ?? null,
+    notes: req.notes ?? null,
+    status: req.status,
+    accepted_by_name: req.accepted_by_name ?? null,
+    accepted_by_role: req.accepted_by_role ?? null,
+    accepted_at: req.accepted_at ?? null,
+    completed_at: req.completed_at ?? null,
+    created_at: req.created_at,
+    updated_at: req.updated_at,
+    record: canSeeRecord && req.record
+      ? {
+          ...req.record,
+          visits: (req.record.visits ?? []).slice().sort((a: any, b: any) => a.visit_number - b.visit_number),
+        }
+      : null,
+  };
+}
+
+/* ------------------------------- validation ------------------------------ */
+
+type AnyRecord = Record<string, any>;
+
+function sourceOf(body: AnyRecord, nestedKey?: string): AnyRecord {
+  if (nestedKey && body?.[nestedKey] && typeof body[nestedKey] === "object" && !Array.isArray(body[nestedKey])) {
+    return { ...body, ...body[nestedKey] };
+  }
+  return body ?? {};
+}
+
+function has(obj: AnyRecord, key: string): boolean {
+  return Object.prototype.hasOwnProperty.call(obj, key) && obj[key] !== undefined;
+}
+
+function optText(obj: AnyRecord, key: string, max = 500): string | null | undefined {
+  if (!has(obj, key)) return undefined;
+  const raw = obj[key];
+  if (raw === null) return null;
+  const value = String(raw).trim();
+  if (!value) return null;
+  return value.slice(0, max);
+}
+
+function optInt(obj: AnyRecord, key: string, opts: { min?: number; max?: number; label?: string } = {}): number | null | undefined {
+  if (!has(obj, key)) return undefined;
+  const raw = obj[key];
+  if (raw === null || raw === "") return null;
+  const value = Number(raw);
+  const { min = 0, max = 100000, label = key.replaceAll("_", " ") } = opts;
+  if (!Number.isFinite(value) || !Number.isInteger(value)) throw badRequest(`Enter a whole number for ${label}.`);
+  if (value < min || value > max) throw badRequest(`Enter a valid ${label} between ${min} and ${max}.`);
+  return value;
+}
+
+function optFloat(obj: AnyRecord, key: string, opts: { min?: number; max?: number; label?: string } = {}): number | null | undefined {
+  if (!has(obj, key)) return undefined;
+  const raw = obj[key];
+  if (raw === null || raw === "") return null;
+  const value = Number(raw);
+  const { min = 0, max = 100000, label = key.replaceAll("_", " ") } = opts;
+  if (!Number.isFinite(value)) throw badRequest(`Enter a number for ${label}.`);
+  if (value < min || value > max) throw badRequest(`Enter a valid ${label} between ${min} and ${max}.`);
+  return Math.round(value * 100) / 100;
+}
+
+function optDate(obj: AnyRecord, key: string, label?: string): Date | null | undefined {
+  if (!has(obj, key)) return undefined;
+  const raw = obj[key];
+  if (raw === null || raw === "") return null;
+  const text = String(raw).trim();
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(text);
+  if (!match) throw badRequest(`Enter a valid ${label ?? key.replaceAll("_", " ")}.`);
+  const iso = `${match[1]}-${match[2]}-${match[3]}`;
+  const date = new Date(`${iso}T00:00:00.000Z`);
+  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== iso) {
+    throw badRequest(`Enter a valid ${label ?? key.replaceAll("_", " ")}.`);
+  }
+  return date;
+}
+
+function optBool(obj: AnyRecord, key: string): boolean | undefined {
+  if (!has(obj, key)) return undefined;
+  const raw = obj[key];
+  if (raw === true || raw === "true" || raw === 1 || raw === "1") return true;
+  if (raw === false || raw === "false" || raw === 0 || raw === "0" || raw === null || raw === "") return false;
+  return Boolean(raw);
+}
+
+function optEnum(obj: AnyRecord, key: string, allowed: string[], label = key): string | null | undefined {
+  if (!has(obj, key)) return undefined;
+  const raw = obj[key];
+  if (raw === null || raw === "") return null;
+  const value = String(raw).trim();
+  if (!allowed.includes(value)) throw badRequest(`Choose a valid ${label}.`);
+  return value;
+}
+
+const TRIMESTERS = ["first", "second", "third"];
+const PREGNANCY_TYPES = ["singleton", "multiple"];
+
+/* --------------------------- record field mapping ------------------------- */
+
+const TEXT_FIELDS: Array<[string, number]> = [
+  // A
+  ["anc_number", 80],
+  ["full_name", 200],
+  ["phone", 32],
+  ["region", 120],
+  ["district", 120],
+  ["ward", 120],
+  ["village", 120],
+  ["education", 120],
+  ["occupation", 120],
+  ["marital_status", 80],
+  ["partner_name", 200],
+  ["partner_phone", 32],
+  ["clinic_facility", 200],
+  // B
+  ["stillbirth_history", 1000],
+  ["previous_c_section", 1000],
+  ["previous_complications", 1000],
+  // C
+  ["pregnancy_confirmation", 500],
+  ["ultrasound", 2000],
+  ["fetal_heartbeat", 200],
+  ["fetal_movement", 200],
+  ["fundal_height", 100],
+  // D
+  ["blood_pressure", 50],
+  ["urine_exam", 1000],
+  ["oedema", 200],
+  ["abdominal_exam", 2000],
+  // E
+  ["hiv", 500],
+  ["syphilis", 500],
+  ["hepatitis_b", 500],
+  ["blood_group", 20],
+  ["rhesus_factor", 20],
+  ["malaria_rdt", 200],
+  ["urinalysis", 1000],
+  ["lab_ultrasound", 2000],
+  // F
+  ["iron_supplements", 500],
+  ["folic_acid", 500],
+  ["iptp_sp", 500],
+  ["tt_vaccination", 500],
+  ["llin", 500],
+  ["calcium", 500],
+  ["other_medication", 2000],
+  // H
+  ["preferred_delivery_facility", 200],
+  ["planned_transport", 500],
+  ["emergency_contact", 200],
+  ["accompanying_person", 200],
+  ["essential_delivery_supplies", 1000],
+  ["referral_facility", 200],
+  // I
+  ["health_education_notes", 2000],
+];
+
+const DANGER_FIELDS = [
+  "danger_vaginal_bleeding",
+  "danger_headache_vision",
+  "danger_convulsions",
+  "danger_abdominal_pain",
+  "danger_fever",
+  "danger_breathing",
+  "danger_fetal_movement",
+  "danger_fluid_leak",
+] as const;
+
+const INT_FIELDS: Array<[string, { min: number; max: number; label: string }]> = [
+  ["age", { min: 0, max: 120, label: "age" }],
+  ["gravida", { min: 0, max: 30, label: "gravida" }],
+  ["para", { min: 0, max: 30, label: "para" }],
+  ["abortions", { min: 0, max: 30, label: "abortions" }],
+  ["living_children", { min: 0, max: 30, label: "living children" }],
+  ["gestational_age_weeks", { min: 0, max: 60, label: "gestational age" }],
+];
+
+const FLOAT_FIELDS: Array<[string, { min: number; max: number; label: string }]> = [
+  ["weight_kg", { min: 1, max: 400, label: "weight" }],
+  ["height_cm", { min: 30, max: 250, label: "height" }],
+  ["bmi", { min: 5, max: 100, label: "BMI" }],
+  ["temperature", { min: 25, max: 45, label: "temperature" }],
+  ["haemoglobin", { min: 1, max: 25, label: "haemoglobin" }],
+  ["lab_haemoglobin", { min: 1, max: 25, label: "laboratory haemoglobin" }],
+  ["blood_glucose", { min: 0.5, max: 50, label: "blood glucose" }],
+];
+
+const DATE_FIELDS: Array<[string, string]> = [
+  ["date_of_birth", "date of birth"],
+  ["last_delivery_date", "last delivery date"],
+  ["lmp", "last menstrual period"],
+  ["edd", "expected delivery date"],
+];
+
+function recordUpdateData(rawBody: AnyRecord): Record<string, any> {
+  const body = sourceOf(rawBody, "record");
+  const data: Record<string, any> = {};
+  for (const [key, max] of TEXT_FIELDS) {
+    const value = optText(body, key, max);
+    if (value !== undefined) data[key] = value;
+  }
+  for (const [key, opts] of INT_FIELDS) {
+    const value = optInt(body, key, opts);
+    if (value !== undefined) data[key] = value;
+  }
+  for (const [key, opts] of FLOAT_FIELDS) {
+    const value = optFloat(body, key, opts);
+    if (value !== undefined) data[key] = value;
+  }
+  for (const [key, label] of DATE_FIELDS) {
+    const value = optDate(body, key, label);
+    if (value !== undefined) data[key] = value;
+  }
+  const trimester = optEnum(body, "trimester", TRIMESTERS, "trimester");
+  if (trimester !== undefined) data.trimester = trimester;
+  const pregnancyType = optEnum(body, "pregnancy_type", PREGNANCY_TYPES, "pregnancy type");
+  if (pregnancyType !== undefined) data.pregnancy_type = pregnancyType;
+  for (const key of DANGER_FIELDS) {
+    const value = optBool(body, key);
+    if (value !== undefined) data[key] = value;
+  }
+  return data;
+}
+
+const VISIT_TEXT_FIELDS: Array<[string, number]> = [
+  ["blood_pressure", 50],
+  ["fundal_height", 100],
+  ["fetal_heartbeat", 200],
+  ["lab_results", 2000],
+  ["medication_given", 2000],
+  ["clinical_observations", 4000],
+  ["healthcare_worker_name", 200],
+  ["healthcare_worker_signature", 200],
+];
+
+function visitUpdateData(rawBody: AnyRecord): Record<string, any> {
+  const body = sourceOf(rawBody, "visit");
+  const data: Record<string, any> = {};
+  for (const [key, max] of VISIT_TEXT_FIELDS) {
+    const value = optText(body, key, max);
+    if (value !== undefined) data[key] = value;
+  }
+  const ga = optInt(body, "gestational_age_weeks", { min: 0, max: 60, label: "gestational age" });
+  if (ga !== undefined) data.gestational_age_weeks = ga;
+  const weight = optFloat(body, "weight_kg", { min: 1, max: 400, label: "weight" });
+  if (weight !== undefined) data.weight_kg = weight;
+  const visitDate = optDate(body, "visit_date", "visit date");
+  if (visitDate !== undefined) data.visit_date = visitDate;
+  const nextDate = optDate(body, "next_appointment_date", "next appointment date");
+  if (nextDate !== undefined) data.next_appointment_date = nextDate;
+  return data;
+}
+
+function dateText(value: any): string | null {
+  if (!value) return null;
+  if (value instanceof Date) return value.toISOString().slice(0, 10);
+  const text = String(value);
+  return /^\d{4}-\d{2}-\d{2}/.test(text) ? text.slice(0, 10) : null;
+}
+
+function autoBmi(data: Record<string, any>, existing?: any): void {
+  // An explicit non-null BMI from the caller wins; otherwise derive it whenever
+  // weight and height are both available (including after the caller cleared it).
+  if (data.bmi !== undefined && data.bmi !== null) return;
+  const weight = data.weight_kg !== undefined ? data.weight_kg : existing?.weight_kg;
+  const height = data.height_cm !== undefined ? data.height_cm : existing?.height_cm;
+  if (typeof weight === "number" && typeof height === "number" && weight > 0 && height > 0) {
+    const metres = height / 100;
+    data.bmi = Math.round((weight / (metres * metres)) * 10) / 10;
+  } else if (data.bmi === null || data.weight_kg === null || data.height_cm === null) {
+    data.bmi = null;
+  }
+}
+
+/* ------------------------------ create request --------------------------- */
+
+export async function createRchRequest(actor: AuthUser, body: any) {
+  assertPatient(actor);
+  const input = body ?? {};
+  const preferredClinic = optText(input, "preferred_clinic", 200) ?? null;
+  const preferredDate = optDate(input, "preferred_date", "preferred date") ?? null;
+  const phone = optText(input, "phone", 32) ?? null;
+  const notes = optText(input, "notes", 5000) ?? null;
+
+  const request = await prisma.$transaction(async (tx: any) => {
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`medibook:rch-patient:${actor.id}`}))`;
+    const active = await tx.rchRequest.findFirst({
+      where: { patient_id: actor.id, status: { in: ACTIVE_STATUSES } },
+      select: { id: true },
+    });
+    if (active) throw conflict("You already have an active Maternal and Child Health (MCH) Clinic request. Complete it before requesting another.");
+    return tx.rchRequest.create({
+      data: {
+        patient_id: actor.id,
+        preferred_clinic: preferredClinic,
+        preferred_date: preferredDate,
+        phone,
+        notes,
+        status: "pending",
+      },
+      include: includeFull(),
+    });
+  });
+  broadcastPlatformDataUpdated("rch");
+  return serializeRequest(request, actor);
+}
+
+/* --------------------------------- listing -------------------------------- */
+
+export async function listRchRequests(
+  actor: AuthUser,
+  filters?: { status?: string; patient_id?: number }
+) {
+  const where: any = {};
+  if (actor.role === "patient") where.patient_id = actor.id;
+  else assertStaff(actor);
+  if (filters?.status) where.status = filters.status;
+  if (filters?.patient_id && (actor.role === "coordinator" || actor.role === "admin")) {
+    where.patient_id = filters.patient_id;
+  }
+  const rows = await prisma.rchRequest.findMany({
+    where,
+    include: includeFull(),
+    orderBy: { created_at: "desc" },
+    take: 200,
+  });
+  return rows.map((row: any) => serializeRequest(row, actor));
+}
+
+export async function getRchRequest(actor: AuthUser, id: number) {
+  if (!Number.isInteger(id) || id <= 0) throw badRequest("Invalid RCH request id.");
+  const req = await prisma.rchRequest.findUnique({ where: { id }, include: includeFull() });
+  if (!req) throw notFound("RCH request not found.");
+  if (actor.role === "patient" && req.patient_id !== actor.id) throw forbidden();
+  if (actor.role !== "patient") assertStaff(actor);
+  return serializeRequest(req, actor);
+}
+
+/* ---------------------------------- accept -------------------------------- */
+
+export async function acceptRchRequest(actor: AuthUser, id: number, body: any = {}) {
+  assertStaff(actor);
+  if (!Number.isInteger(id) || id <= 0) throw badRequest("Invalid RCH request id.");
+  const existing = await prisma.rchRequest.findUnique({
+    where: { id },
+    include: { patient: { include: { patient: true } }, doctor: { include: { user: true } } },
+  });
+  if (!existing) throw notFound("RCH request not found.");
+  if (existing.status !== "pending") throw conflict("This RCH request has already been accepted or completed.");
+
+  let doctorId: number | null = existing.doctor_id ?? null;
+  if (actor.role === "doctor") {
+    const own = await doctorsRepo.findDoctorByUserId(actor.id);
+    if (!own) throw forbidden("Your doctor profile could not be found.");
+    doctorId = own.id;
+  } else if (body?.doctor_id !== undefined && body.doctor_id !== null && body.doctor_id !== "") {
+    const requested = Number(body.doctor_id);
+    if (!Number.isInteger(requested) || requested <= 0) throw badRequest("Choose a valid doctor.");
+    const doctor = await prisma.doctor.findUnique({ where: { id: requested }, include: { user: true } });
+    if (!doctor) throw badRequest("Choose a valid doctor.");
+    doctorId = doctor.id;
+  }
+
+  const acceptedByName = `${actor.first_name ?? ""} ${actor.last_name ?? ""}`.trim() || actor.username;
+  const patientUser = existing.patient as any;
+  const patientProfile = patientUser?.patient;
+  const fullName = `${patientUser?.first_name ?? ""} ${patientUser?.last_name ?? ""}`.trim() || null;
+  const year = new Date().getUTCFullYear();
+
+  const updated = await prisma.$transaction(async (tx: any) => {
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`medibook:rch-request:${id}`}))`;
+    const current = await tx.rchRequest.findUnique({ where: { id }, select: { status: true, doctor_id: true } });
+    if (!current) throw notFound("RCH request not found.");
+    if (current.status !== "pending") throw conflict("This RCH request has already been accepted or completed.");
+    const changed = await tx.rchRequest.updateMany({
+      where: { id, status: "pending" },
+      data: {
+        status: "accepted",
+        doctor_id: doctorId,
+        accepted_by_name: acceptedByName,
+        accepted_by_role: actor.role,
+        accepted_at: new Date(),
+      },
+    });
+    if (changed.count !== 1) throw conflict("This RCH request changed before it could be accepted. Refresh and try again.");
+    const record = await tx.rchRecord.upsert({
+      where: { request_id: id },
+      create: {
+        request_id: id,
+        anc_number: `ANC-${year}-${String(id).padStart(5, "0")}`,
+        full_name: fullName,
+        date_of_birth: patientProfile?.date_of_birth ?? null,
+        phone: existing.phone ?? patientUser?.phone ?? null,
+        clinic_facility: existing.preferred_clinic ?? "MCH Clinic",
+        emergency_contact: patientProfile?.emergency_contact_name || patientProfile?.emergency_contact_phone
+          ? [patientProfile?.emergency_contact_name, patientProfile?.emergency_contact_phone].filter(Boolean).join(" · ")
+          : null,
+        blood_group: patientProfile?.blood_group || null,
+      },
+      update: {},
+    });
+    return tx.rchRequest.findUniqueOrThrow({ where: { id }, include: includeFull() });
+  });
+
+  broadcastPlatformDataUpdated("rch");
+  const effects = await Promise.allSettled([
+    notify(
+      existing.patient_id,
+      "appointment_confirmed",
+      "Your Maternal and Child Health (MCH) Clinic request has been accepted. You can now view your information and download your RCH4 card.",
+      null,
+      "MCH Clinic request accepted"
+    ),
+    ...(doctorId && doctorId !== (actor.role === "doctor" ? doctorId : -1) && updated.doctor?.user?.id && actor.role !== "doctor"
+      ? [
+          notify(
+            updated.doctor.user.id,
+            "appointment_request",
+            "An RCH request has been assigned to you. Open the Reproductive and Child Health (RCH) Service to maintain the RCH4 record.",
+            null,
+            "RCH request assigned"
+          ),
+        ]
+      : []),
+  ]);
+  effects.forEach((effect) => {
+    if (effect.status === "rejected") console.error("[rch] acceptance notification failed", effect.reason);
+  });
+  return serializeRequest(updated, actor);
+}
+
+/* ----------------------------- record editing ---------------------------- */
+
+async function findStaffRequest(actor: AuthUser, id: number) {
+  assertStaff(actor);
+  if (!Number.isInteger(id) || id <= 0) throw badRequest("Invalid RCH request id.");
+  const req = await prisma.rchRequest.findUnique({ where: { id }, include: includeFull() });
+  if (!req) throw notFound("RCH request not found.");
+  return req;
+}
+
+async function ensureRecordForRequest(tx: any, req: any): Promise<any> {
+  if (req.record) return req.record;
+  const patientUser = req.patient as any;
+  const fullName = `${patientUser?.first_name ?? ""} ${patientUser?.last_name ?? ""}`.trim() || null;
+  const year = new Date().getUTCFullYear();
+  return tx.rchRecord.create({
+    data: {
+      request_id: req.id,
+      anc_number: `ANC-${year}-${String(req.id).padStart(5, "0")}`,
+      full_name: fullName,
+      phone: req.phone ?? patientUser?.phone ?? null,
+      clinic_facility: req.preferred_clinic ?? "MCH Clinic",
+    },
+  });
+}
+
+export async function updateRchRecord(actor: AuthUser, id: number, body: any) {
+  const req = await findStaffRequest(actor, id);
+  if (req.status === "pending") throw conflict("Accept the RCH request before editing the RCH4 record.");
+  if (req.status === "completed") throw conflict("Completed RCH records are read-only.");
+  const data = recordUpdateData(body ?? {});
+  if (Object.keys(data).length === 0) return serializeRequest(req, actor);
+  autoBmi(data, req.record);
+
+  await prisma.$transaction(async (tx: any) => {
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`medibook:rch-request:${id}`}))`;
+    const current = await tx.rchRequest.findUnique({ where: { id }, select: { status: true } });
+    if (!current || current.status !== "accepted") throw conflict("This RCH request is no longer editable. Refresh and try again.");
+    await tx.rchRecord.upsert({
+      where: { request_id: id },
+      create: {
+        request_id: id,
+        anc_number: `ANC-${new Date().getUTCFullYear()}-${String(id).padStart(5, "0")}`,
+        ...data,
+      },
+      update: data,
+    });
+  });
+  const updated = await prisma.rchRequest.findUniqueOrThrow({ where: { id }, include: includeFull() });
+  broadcastPlatformDataUpdated("rch");
+  return serializeRequest(updated, actor);
+}
+
+/* ------------------------------- ANC visits ------------------------------- */
+
+export async function addRchVisit(actor: AuthUser, id: number, body: any) {
+  const req = await findStaffRequest(actor, id);
+  if (req.status === "pending") throw conflict("Accept the RCH request before recording ANC visits.");
+  if (req.status === "completed") throw conflict("Completed RCH records are read-only.");
+  const input = sourceOf(body ?? {}, "visit");
+  const data = visitUpdateData(input);
+  let visitNumber = optInt(input, "visit_number", { min: 1, max: 99, label: "ANC visit number" });
+  if (visitNumber === undefined || visitNumber === null) {
+    const existing = req.record?.visits ?? [];
+    const max = existing.reduce((highest: number, visit: any) => Math.max(highest, visit.visit_number), 0);
+    visitNumber = max + 1;
+  }
+  if (visitNumber < 1 || visitNumber > 99) throw badRequest("Enter an ANC visit number between 1 and 99.");
+  if ((req.record?.visits ?? []).some((visit: any) => visit.visit_number === visitNumber)) {
+    throw conflict(`ANC ${visitNumber} already exists for this RCH record.`);
+  }
+
+  await prisma.$transaction(async (tx: any) => {
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`medibook:rch-request:${id}`}))`;
+    const current = await tx.rchRequest.findUnique({ where: { id }, select: { status: true } });
+    if (!current || current.status !== "accepted") throw conflict("This RCH request is no longer editable. Refresh and try again.");
+    const record = await ensureRecordForRequest(tx, req);
+    await tx.rchVisit.create({
+      data: {
+        record_id: record.id,
+        visit_number: visitNumber,
+        ...data,
+      },
+    });
+  });
+  const updated = await prisma.rchRequest.findUniqueOrThrow({ where: { id }, include: includeFull() });
+  broadcastPlatformDataUpdated("rch");
+  return serializeRequest(updated, actor);
+}
+
+async function resolveVisit(req: any, body: any): Promise<any> {
+  const input = body ?? {};
+  const visitId = input.visit_id !== undefined ? Number(input.visit_id) : null;
+  const visitNumber = input.visit_number !== undefined && input.visit_number !== null && input.visit_number !== ""
+    ? Number(input.visit_number)
+    : null;
+  const visits = req.record?.visits ?? [];
+  let visit: any = null;
+  if (visitId !== null && Number.isInteger(visitId)) {
+    visit = visits.find((item: any) => item.id === visitId) ?? null;
+  } else if (visitNumber !== null && Number.isInteger(visitNumber)) {
+    visit = visits.find((item: any) => item.visit_number === visitNumber) ?? null;
+  }
+  if (!visit) throw notFound("ANC visit not found.");
+  return visit;
+}
+
+export async function updateRchVisit(actor: AuthUser, id: number, body: any) {
+  const req = await findStaffRequest(actor, id);
+  if (req.status === "pending") throw conflict("Accept the RCH request before editing ANC visits.");
+  if (req.status === "completed") throw conflict("Completed RCH records are read-only.");
+  const visit = await resolveVisit(req, body);
+  const data = visitUpdateData(body ?? {});
+  if (Object.keys(data).length === 0) return serializeRequest(req, actor);
+
+  await prisma.$transaction(async (tx: any) => {
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`medibook:rch-request:${id}`}))`;
+    const current = await tx.rchRequest.findUnique({ where: { id }, select: { status: true } });
+    if (!current || current.status !== "accepted") throw conflict("This RCH request is no longer editable. Refresh and try again.");
+    await tx.rchVisit.update({ where: { id: visit.id }, data });
+  });
+  const updated = await prisma.rchRequest.findUniqueOrThrow({ where: { id }, include: includeFull() });
+  broadcastPlatformDataUpdated("rch");
+  return serializeRequest(updated, actor);
+}
+
+export async function deleteRchVisit(actor: AuthUser, id: number, body: any) {
+  const req = await findStaffRequest(actor, id);
+  if (req.status === "pending") throw conflict("Accept the RCH request before editing ANC visits.");
+  if (req.status === "completed") throw conflict("Completed RCH records are read-only.");
+  const visit = await resolveVisit(req, body);
+
+  await prisma.$transaction(async (tx: any) => {
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`medibook:rch-request:${id}`}))`;
+    const current = await tx.rchRequest.findUnique({ where: { id }, select: { status: true } });
+    if (!current || current.status !== "accepted") throw conflict("This RCH request is no longer editable. Refresh and try again.");
+    await tx.rchVisit.delete({ where: { id: visit.id } });
+  });
+  const updated = await prisma.rchRequest.findUniqueOrThrow({ where: { id }, include: includeFull() });
+  broadcastPlatformDataUpdated("rch");
+  return serializeRequest(updated, actor);
+}
+
+/* ------------------------- complete / delete request ---------------------- */
+
+export async function completeRchRequest(actor: AuthUser, id: number) {
+  const req = await findStaffRequest(actor, id);
+  if (req.status === "pending") throw conflict("Accept the RCH request before completing it.");
+  if (req.status === "completed") throw conflict("This RCH request is already completed.");
+  const changed = await prisma.rchRequest.updateMany({
+    where: { id, status: "accepted" },
+    data: { status: "completed", completed_at: new Date() },
+  });
+  if (changed.count !== 1) throw conflict("This RCH request changed before it could be completed. Refresh and try again.");
+  const updated = await prisma.rchRequest.findUniqueOrThrow({ where: { id }, include: includeFull() });
+  broadcastPlatformDataUpdated("rch");
+  await notify(
+    req.patient_id,
+    "appointment_confirmed",
+    "Your Maternal and Child Health (MCH) Clinic record has been completed. You can still view your information and download your RCH4 card.",
+    null,
+    "MCH Clinic record completed"
+  ).catch((error) => console.error("[rch] completion notification failed", error));
+  return serializeRequest(updated, actor);
+}
+
+export async function deleteRchRequest(actor: AuthUser, id: number) {
+  if (actor.role !== "admin") throw forbidden("Only administrators can delete RCH requests.");
+  if (!Number.isInteger(id) || id <= 0) throw badRequest("Invalid RCH request id.");
+  const req = await prisma.rchRequest.findUnique({ where: { id } });
+  if (!req) throw notFound("RCH request not found.");
+  await prisma.rchRequest.delete({ where: { id } });
+  broadcastPlatformDataUpdated("rch");
+  return { id };
+}
+
+export { dateText };

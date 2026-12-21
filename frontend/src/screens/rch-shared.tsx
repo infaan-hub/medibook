@@ -1,0 +1,705 @@
+/**
+ * Shared Reproductive and Child Health (RCH) UI — the read-only RCH4 record
+ * view (sections A–I + ANC visits) and the staff editor (tabbed A–I form with
+ * the section G ANC visit editor).
+ *
+ * Used by both the patient MCH Clinic screen (view only, after acceptance) and
+ * the doctor / coordinator / admin RCH Service workspace.
+ */
+import { useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Plus, Save, Trash2 } from "lucide-react";
+import { apiPost } from "../api/client";
+import { Button } from "../components/ui";
+import { useToast } from "../state/app-context";
+
+export type RchTranslate = (key: string, options?: Record<string, unknown>) => string;
+
+const STATUS_META: Record<string, { labelKey: string; tone: string }> = {
+  pending: { labelKey: "rch.statusPending", tone: "pending" },
+  accepted: { labelKey: "rch.statusAccepted", tone: "accepted" },
+  completed: { labelKey: "rch.statusCompleted", tone: "completed" },
+};
+
+export function rchStatusMeta(status: string): { labelKey: string; tone: string } {
+  return STATUS_META[status] ?? STATUS_META.pending;
+}
+
+export function rchStatusLabel(status: string, t: RchTranslate): string {
+  return t(rchStatusMeta(status).labelKey);
+}
+
+/** `YYYY-MM-DD` slice of a date value, safe for `<input type="date">`. */
+export function rchDay(value: unknown): string {
+  if (!value) return "";
+  if (value instanceof Date) return value.toISOString().slice(0, 10);
+  const text = String(value);
+  return /^\d{4}-\d{2}-\d{2}/.test(text) ? text.slice(0, 10) : "";
+}
+
+/** `ANC 1` … `ANC 6+`, with `ANC 6+ (7)` for later visits. */
+export function rchVisitLabel(number: number, t: RchTranslate): string {
+  if (number <= 5) return t("rch.visitLabel", { number });
+  if (number === 6) return t("rch.visitLabel6Plus");
+  return t("rch.visitLabel6PlusN", { number });
+}
+
+export function rchPatientName(request: any): string {
+  const name = `${request?.patient?.first_name ?? ""} ${request?.patient?.last_name ?? ""}`.trim();
+  return name || `Patient #${request?.patient_id ?? request?.id ?? ""}`;
+}
+
+export function rchDoctorName(request: any): string {
+  const user = request?.doctor?.user;
+  if (!user) return "";
+  return `Dr. ${`${user.first_name ?? ""} ${user.last_name ?? ""}`.trim()}`.trim();
+}
+
+/* ----------------------------- field definitions -------------------------- */
+
+interface FieldDef {
+  key: string;
+  kind?: "text" | "textarea" | "number" | "date" | "select";
+  wide?: boolean;
+  step?: string;
+}
+
+const SECTION_FIELDS: Record<string, FieldDef[]> = {
+  a: [
+    { key: "anc_number" },
+    { key: "full_name" },
+    { key: "date_of_birth", kind: "date" },
+    { key: "age", kind: "number", step: "1" },
+    { key: "phone" },
+    { key: "region" },
+    { key: "district" },
+    { key: "ward" },
+    { key: "village" },
+    { key: "education" },
+    { key: "occupation" },
+    { key: "marital_status" },
+    { key: "partner_name" },
+    { key: "partner_phone" },
+    { key: "clinic_facility" },
+  ],
+  b: [
+    { key: "gravida", kind: "number", step: "1" },
+    { key: "para", kind: "number", step: "1" },
+    { key: "abortions", kind: "number", step: "1" },
+    { key: "living_children", kind: "number", step: "1" },
+    { key: "stillbirth_history", kind: "textarea", wide: true },
+    { key: "previous_c_section", kind: "textarea", wide: true },
+    { key: "previous_complications", kind: "textarea", wide: true },
+    { key: "last_delivery_date", kind: "date" },
+    { key: "lmp", kind: "date" },
+    { key: "edd", kind: "date" },
+  ],
+  c: [
+    { key: "pregnancy_confirmation" },
+    { key: "gestational_age_weeks", kind: "number", step: "1" },
+    { key: "trimester", kind: "select" },
+    { key: "edd", kind: "date" },
+    { key: "pregnancy_type", kind: "select" },
+    { key: "ultrasound", kind: "textarea", wide: true },
+    { key: "fetal_heartbeat" },
+    { key: "fetal_movement" },
+    { key: "fundal_height" },
+  ],
+  d: [
+    { key: "blood_pressure" },
+    { key: "weight_kg", kind: "number", step: "0.1" },
+    { key: "height_cm", kind: "number", step: "0.1" },
+    { key: "bmi", kind: "number", step: "0.1" },
+    { key: "temperature", kind: "number", step: "0.1" },
+    { key: "haemoglobin", kind: "number", step: "0.1" },
+    { key: "urine_exam", kind: "textarea", wide: true },
+    { key: "oedema" },
+    { key: "abdominal_exam", kind: "textarea", wide: true },
+  ],
+  e: [
+    { key: "hiv" },
+    { key: "syphilis" },
+    { key: "hepatitis_b" },
+    { key: "blood_group" },
+    { key: "rhesus_factor" },
+    { key: "lab_haemoglobin", kind: "number", step: "0.1" },
+    { key: "malaria_rdt" },
+    { key: "urinalysis", kind: "textarea", wide: true },
+    { key: "blood_glucose", kind: "number", step: "0.1" },
+    { key: "lab_ultrasound", kind: "textarea", wide: true },
+  ],
+  f: [
+    { key: "iron_supplements" },
+    { key: "folic_acid" },
+    { key: "iptp_sp" },
+    { key: "tt_vaccination" },
+    { key: "llin" },
+    { key: "calcium" },
+    { key: "other_medication", kind: "textarea", wide: true },
+  ],
+  h: [
+    { key: "edd", kind: "date" },
+    { key: "preferred_delivery_facility" },
+    { key: "planned_transport" },
+    { key: "emergency_contact" },
+    { key: "accompanying_person" },
+    { key: "essential_delivery_supplies", kind: "textarea", wide: true },
+    { key: "referral_facility" },
+  ],
+};
+
+const DANGER_FIELDS: FieldDef[] = [
+  { key: "danger_vaginal_bleeding" },
+  { key: "danger_headache_vision" },
+  { key: "danger_convulsions" },
+  { key: "danger_abdominal_pain" },
+  { key: "danger_fever" },
+  { key: "danger_breathing" },
+  { key: "danger_fetal_movement" },
+  { key: "danger_fluid_leak" },
+];
+
+const NOTES_FIELD: FieldDef = { key: "health_education_notes", kind: "textarea", wide: true };
+
+const VISIT_FIELDS: FieldDef[] = [
+  { key: "visit_date", kind: "date" },
+  { key: "gestational_age_weeks", kind: "number", step: "1" },
+  { key: "weight_kg", kind: "number", step: "0.1" },
+  { key: "blood_pressure" },
+  { key: "fundal_height" },
+  { key: "fetal_heartbeat" },
+  { key: "lab_results", kind: "textarea", wide: true },
+  { key: "medication_given", kind: "textarea", wide: true },
+  { key: "clinical_observations", kind: "textarea", wide: true },
+  { key: "healthcare_worker_name" },
+  { key: "healthcare_worker_signature" },
+  { key: "next_appointment_date", kind: "date" },
+];
+
+const SELECT_OPTIONS: Record<string, Array<{ value: string; labelKey: string }>> = {
+  trimester: [
+    { value: "first", labelKey: "rch.options.trimesterFirst" },
+    { value: "second", labelKey: "rch.options.trimesterSecond" },
+    { value: "third", labelKey: "rch.options.trimesterThird" },
+  ],
+  pregnancy_type: [
+    { value: "singleton", labelKey: "rch.options.singleton" },
+    { value: "multiple", labelKey: "rch.options.multiple" },
+  ],
+};
+
+const ENUM_LABEL_KEYS: Record<string, string> = {
+  "trimester:first": "rch.options.trimesterFirst",
+  "trimester:second": "rch.options.trimesterSecond",
+  "trimester:third": "rch.options.trimesterThird",
+  "pregnancy_type:singleton": "rch.options.singleton",
+  "pregnancy_type:multiple": "rch.options.multiple",
+};
+
+const TAB_IDS = ["a", "b", "c", "d", "e", "f", "g", "h", "i"] as const;
+type TabId = (typeof TAB_IDS)[number];
+
+const RECORD_KEYS: string[] = [
+  ...TAB_IDS.filter((id) => id !== "g" && id !== "i").flatMap((id) => SECTION_FIELDS[id].map((field) => field.key)),
+  ...DANGER_FIELDS.map((field) => field.key),
+  NOTES_FIELD.key,
+];
+
+const DANGER_KEYS = new Set(DANGER_FIELDS.map((field) => field.key));
+const VISIT_KEYS = VISIT_FIELDS.map((field) => field.key);
+
+/* --------------------------------- helpers -------------------------------- */
+
+function displayValue(field: FieldDef, value: unknown, t: RchTranslate): string {
+  if (value === null || value === undefined) return t("rch.notRecorded");
+  const text = String(value).trim();
+  if (!text) return t("rch.notRecorded");
+  if (field.key === "trimester" || field.key === "pregnancy_type") {
+    const key = ENUM_LABEL_KEYS[`${field.key}:${text}`];
+    return key ? t(key) : text;
+  }
+  if (field.kind === "date") return rchDay(value) || text;
+  return text;
+}
+
+function initialRecordForm(record: any): Record<string, string | boolean> {
+  const form: Record<string, string | boolean> = {};
+  for (const key of RECORD_KEYS) {
+    const value = record?.[key];
+    if (DANGER_KEYS.has(key)) form[key] = Boolean(value);
+    else if (value === null || value === undefined) form[key] = "";
+    else form[key] = String(value);
+  }
+  return form;
+}
+
+function initialVisitForm(visit?: any): Record<string, string> {
+  const form: Record<string, string> = {};
+  for (const key of VISIT_KEYS) {
+    const value = visit?.[key];
+    if (value === null || value === undefined) form[key] = "";
+    else if (key.endsWith("_date")) form[key] = rchDay(value);
+    else form[key] = String(value);
+  }
+  return form;
+}
+
+function FieldGrid({ fields, data }: { fields: FieldDef[]; data: any }) {
+  const { t } = useTranslation();
+  return (
+    <div className="rch-grid">
+      {fields.map((field) => (
+        <div key={field.key} className={field.wide ? "rch-field--wide" : undefined}>
+          <small>{t(`rch.fields.${field.key}`)}</small>
+          <strong>{displayValue(field, data?.[field.key], t)}</strong>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function SectionHead({ letter, title }: { letter: string; title: string }) {
+  return (
+    <div className="rch-section__head">
+      <span className="rch-section__letter">{letter}</span>
+      <h3>{title}</h3>
+    </div>
+  );
+}
+
+/* ------------------------------- read-only view --------------------------- */
+
+export function RchRecordView({ record }: { record: any }) {
+  const { t } = useTranslation();
+  if (!record) return null;
+  const visits = [...(record.visits ?? [])].sort((a: any, b: any) => a.visit_number - b.visit_number);
+  const dangerActive = DANGER_FIELDS.some((field) => Boolean(record[field.key]));
+
+  return (
+    <div className="rch-record-view">
+      {(["a", "b", "c", "d", "e", "f"] as TabId[]).map((id) => (
+        <section key={id} className="rch-section">
+          <SectionHead letter={id.toUpperCase()} title={t(`rch.sections.${id}`)} />
+          <FieldGrid fields={SECTION_FIELDS[id]} data={record} />
+        </section>
+      ))}
+
+      <section className="rch-section">
+        <SectionHead letter="G" title={t("rch.sections.g")} />
+        {visits.length === 0 ? (
+          <p className="rch-empty">{t("rch.noVisits")}</p>
+        ) : (
+          <div className="rch-visits">
+            {visits.map((visit: any) => (
+              <div key={visit.id} className="rch-visit-card">
+                <div className="rch-visit-card__head">
+                  <strong>{rchVisitLabel(visit.visit_number, t)}</strong>
+                </div>
+                <FieldGrid fields={VISIT_FIELDS} data={visit} />
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {(["h"] as TabId[]).map((id) => (
+        <section key={id} className="rch-section">
+          <SectionHead letter={id.toUpperCase()} title={t(`rch.sections.${id}`)} />
+          <FieldGrid fields={SECTION_FIELDS[id]} data={record} />
+        </section>
+      ))}
+
+      <section className="rch-section">
+        <SectionHead letter="I" title={t("rch.sections.i")} />
+        <div className="rch-check-grid">
+          {DANGER_FIELDS.map((field) => {
+            const active = Boolean(record[field.key]);
+            return (
+              <div key={field.key} className={`rch-check rch-check--static${active ? " rch-check--yes" : ""}`}>
+                <span>{t(`rch.fields.${field.key}`)}</span>
+                <strong>{active ? t("rch.yes") : t("rch.no")}</strong>
+              </div>
+            );
+          })}
+        </div>
+        {dangerActive && <p className="rch-danger-note">{t("rch.dangerSignsNote")}</p>}
+        <div className="rch-grid" style={{ marginTop: 12 }}>
+          <div className="rch-field--wide">
+            <small>{t(`rch.fields.${NOTES_FIELD.key}`)}</small>
+            <strong>{displayValue(NOTES_FIELD, record[NOTES_FIELD.key], t)}</strong>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+/* ---------------------------------- editor -------------------------------- */
+
+function EditorField({
+  field,
+  value,
+  onChange,
+  idPrefix,
+  placeholder,
+  hint,
+}: {
+  field: FieldDef;
+  value: string | boolean | undefined;
+  onChange: (value: string) => void;
+  idPrefix: string;
+  placeholder?: string;
+  hint?: string;
+}) {
+  const { t } = useTranslation();
+  const id = `${idPrefix}-${field.key}`;
+  const text = typeof value === "string" ? value : "";
+  const className = `admin-field${field.wide ? " admin-field--wide" : ""}`;
+  const kind = field.kind ?? "text";
+
+  if (kind === "textarea") {
+    return (
+      <div className={className}>
+        <label htmlFor={id}>{t(`rch.fields.${field.key}`)}</label>
+        <textarea id={id} rows={3} value={text} onChange={(e) => onChange(e.target.value)} />
+      </div>
+    );
+  }
+  if (kind === "select") {
+    const options = SELECT_OPTIONS[field.key] ?? [];
+    return (
+      <div className={className}>
+        <label htmlFor={id}>{t(`rch.fields.${field.key}`)}</label>
+        <select id={id} value={text} onChange={(e) => onChange(e.target.value)}>
+          <option value="">{t("rch.selectPlaceholder")}</option>
+          {options.map((option) => (
+            <option key={option.value} value={option.value}>
+              {t(option.labelKey)}
+            </option>
+          ))}
+        </select>
+      </div>
+    );
+  }
+  if (kind === "date") {
+    return (
+      <div className={className}>
+        <label htmlFor={id}>{t(`rch.fields.${field.key}`)}</label>
+        <input id={id} type="date" value={text} onChange={(e) => onChange(e.target.value)} />
+      </div>
+    );
+  }
+  if (kind === "number") {
+    return (
+      <div className={className}>
+        <label htmlFor={id}>{t(`rch.fields.${field.key}`)}</label>
+        <input
+          id={id}
+          type="number"
+          inputMode="decimal"
+          step={field.step ?? "any"}
+          value={text}
+          placeholder={placeholder}
+          aria-describedby={hint ? `${id}-hint` : undefined}
+          onChange={(e) => onChange(e.target.value)}
+        />
+        {hint && (
+          <small className="rch-hint" id={`${id}-hint`}>
+            {hint}
+          </small>
+        )}
+      </div>
+    );
+  }
+  return (
+    <div className={className}>
+      <label htmlFor={id}>{t(`rch.fields.${field.key}`)}</label>
+      <input id={id} type="text" value={text} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />
+    </div>
+  );
+}
+
+export function RchRecordEditor({ request, onChanged }: { request: any; onChanged: () => void }) {
+  const { t } = useTranslation();
+  const { notify } = useToast();
+  const record = request.record ?? {};
+  const [active, setActive] = useState<TabId>("a");
+  const [form, setForm] = useState<Record<string, string | boolean>>(() => initialRecordForm(record));
+  const [saving, setSaving] = useState(false);
+
+  const computedBmi = useMemo(() => {
+    const weight = Number(String(form.weight_kg ?? "").trim());
+    const height = Number(String(form.height_cm ?? "").trim());
+    if (!Number.isFinite(weight) || !Number.isFinite(height) || weight <= 0 || height <= 0) return "";
+    const value = weight / ((height / 100) ** 2);
+    return Number.isFinite(value) && value > 0 ? String(Math.round(value * 10) / 10) : "";
+  }, [form.weight_kg, form.height_cm]);
+
+  const bmiHint = computedBmi ? t("rch.bmiHint", { value: computedBmi }) : t("rch.bmiHintEmpty");
+
+  function update(key: string, value: string | boolean) {
+    setForm((current) => ({ ...current, [key]: value }));
+  }
+
+  async function saveRecord() {
+    setSaving(true);
+    try {
+      const res = await apiPost<any>("/rch/?action=update_record", { id: request.id, ...form });
+      const updated = res.data;
+      if (updated?.record) setForm(initialRecordForm(updated.record));
+      notify("success", t("rch.recordSaved"));
+      onChanged();
+    } catch (e: any) {
+      notify("error", e?.message || t("rch.recordSaveError"));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const idPrefix = `rch-${request.id}`;
+
+  return (
+    <div className="rch-editor">
+      <div className="rch-tabs" role="tablist" aria-label={t("rch.recordTitle")}>
+        {TAB_IDS.map((id) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={active === id}
+            className={`rch-tab${active === id ? " rch-tab--active" : ""}`}
+            onClick={() => setActive(id)}
+          >
+            {t(`rch.tabs.${id}`)}
+          </button>
+        ))}
+      </div>
+
+      <div className="rch-tab-panel" role="tabpanel">
+        {active === "g" ? (
+          <RchVisitsPanel request={request} onChanged={onChanged} />
+        ) : active === "i" ? (
+          <div className="rch-form-stack">
+            <div className="rch-check-grid">
+              {DANGER_FIELDS.map((field) => (
+                <label key={field.key} className="rch-check">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(form[field.key])}
+                    onChange={(e) => update(field.key, e.target.checked)}
+                  />
+                  <span>{t(`rch.fields.${field.key}`)}</span>
+                </label>
+              ))}
+            </div>
+            <EditorField
+              field={NOTES_FIELD}
+              value={form[NOTES_FIELD.key]}
+              onChange={(value) => update(NOTES_FIELD.key, value)}
+              idPrefix={idPrefix}
+            />
+          </div>
+        ) : (
+          <div className="rch-form-grid">
+            {SECTION_FIELDS[active].map((field) => (
+              <EditorField
+                key={field.key}
+                field={field}
+                value={form[field.key]}
+                onChange={(value) => update(field.key, value)}
+                idPrefix={idPrefix}
+                placeholder={field.key === "bmi" ? computedBmi : undefined}
+                hint={field.key === "bmi" ? bmiHint : undefined}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="rch-form__foot">
+        <small>{t("rch.recordSaveHint")}</small>
+        <Button type="button" loading={saving} onClick={() => void saveRecord()}>
+          <Save size={16} /> {t("rch.saveRecord")}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/* --------------------------- section G: ANC visits ------------------------ */
+
+function RchVisitsPanel({ request, onChanged }: { request: any; onChanged: () => void }) {
+  const { t } = useTranslation();
+  const visits: any[] = [...(request.record?.visits ?? [])].sort(
+    (a: any, b: any) => a.visit_number - b.visit_number
+  );
+  const nextNumber = visits.reduce((max: number, visit: any) => Math.max(max, visit.visit_number), 0) + 1;
+  const [adding, setAdding] = useState(visits.length === 0);
+
+  return (
+    <div className="rch-visits">
+      {visits.length === 0 && <p className="rch-empty">{t("rch.noVisits")}</p>}
+      {visits.map((visit: any) => (
+        <RchVisitEditor
+          key={`${visit.id}-${visit.updated_at}`}
+          requestId={request.id}
+          visit={visit}
+          onChanged={onChanged}
+        />
+      ))}
+
+      {adding ? (
+        <RchVisitAddForm
+          requestId={request.id}
+          nextNumber={nextNumber}
+          onChanged={onChanged}
+          onClose={visits.length === 0 ? undefined : () => setAdding(false)}
+        />
+      ) : (
+        <div>
+          <Button type="button" variant="secondary" onClick={() => setAdding(true)}>
+            <Plus size={16} /> {t("rch.addVisit")}
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function RchVisitEditor({
+  requestId,
+  visit,
+  onChanged,
+}: {
+  requestId: number;
+  visit: any;
+  onChanged: () => void;
+}) {
+  const { t } = useTranslation();
+  const { notify } = useToast();
+  const [form, setForm] = useState<Record<string, string>>(() => initialVisitForm(visit));
+  const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  function update(key: string, value: string) {
+    setForm((current) => ({ ...current, [key]: value }));
+  }
+
+  async function save() {
+    setSaving(true);
+    try {
+      await apiPost("/rch/?action=update_visit", { id: requestId, visit_id: visit.id, ...form });
+      notify("success", t("rch.visitSaved"));
+      onChanged();
+    } catch (e: any) {
+      notify("error", e?.message || t("rch.visitSaveError"));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function remove() {
+    if (!window.confirm(t("rch.confirmDeleteVisit"))) return;
+    setDeleting(true);
+    try {
+      await apiPost("/rch/?action=delete_visit", { id: requestId, visit_id: visit.id });
+      notify("success", t("rch.visitDeleted"));
+      onChanged();
+    } catch (e: any) {
+      notify("error", e?.message || t("rch.visitDeleteError"));
+    } finally {
+      setDeleting(false);
+    }
+  }
+
+  return (
+    <div className="rch-visit-card">
+      <div className="rch-visit-card__head">
+        <strong>{rchVisitLabel(visit.visit_number, t)}</strong>
+        <div className="rch-visit-card__actions">
+          <Button type="button" loading={saving} onClick={() => void save()}>
+            <Save size={15} /> {t("rch.saveVisit")}
+          </Button>
+          <Button type="button" variant="secondary" loading={deleting} onClick={() => void remove()}>
+            <Trash2 size={15} /> {t("rch.deleteVisit")}
+          </Button>
+        </div>
+      </div>
+      <div className="rch-form-grid">
+        {VISIT_FIELDS.map((field) => (
+          <EditorField
+            key={field.key}
+            field={field}
+            value={form[field.key]}
+            onChange={(value) => update(field.key, value)}
+            idPrefix={`rch-${requestId}-visit-${visit.id}`}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function RchVisitAddForm({
+  requestId,
+  nextNumber,
+  onChanged,
+  onClose,
+}: {
+  requestId: number;
+  nextNumber: number;
+  onChanged: () => void;
+  onClose?: () => void;
+}) {
+  const { t } = useTranslation();
+  const { notify } = useToast();
+  const [form, setForm] = useState<Record<string, string>>(() => initialVisitForm());
+  const [saving, setSaving] = useState(false);
+
+  function update(key: string, value: string) {
+    setForm((current) => ({ ...current, [key]: value }));
+  }
+
+  async function save() {
+    setSaving(true);
+    try {
+      await apiPost("/rch/?action=add_visit", { id: requestId, ...form });
+      notify("success", t("rch.visitAdded"));
+      setForm(initialVisitForm());
+      onChanged();
+    } catch (e: any) {
+      notify("error", e?.message || t("rch.visitAddError"));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="rch-add-visit">
+      <div className="rch-add-visit__head">
+        <h4>{rchVisitLabel(nextNumber, t)}</h4>
+        {onClose && (
+          <Button type="button" variant="ghost" onClick={onClose}>
+            {t("rch.cancel")}
+          </Button>
+        )}
+      </div>
+      <div className="rch-form-grid">
+        {VISIT_FIELDS.map((field) => (
+          <EditorField
+            key={field.key}
+            field={field}
+            value={form[field.key]}
+            onChange={(value) => update(field.key, value)}
+            idPrefix={`rch-${requestId}-visit-new`}
+          />
+        ))}
+      </div>
+      <div className="rch-visit-card__actions">
+        <Button type="button" loading={saving} onClick={() => void save()}>
+          <Plus size={16} /> {t("rch.addVisit")}
+        </Button>
+      </div>
+    </div>
+  );
+}

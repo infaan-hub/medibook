@@ -49,7 +49,7 @@ describe("role isolation rules", () => {
   });
 
   it("keeps patient booking/search paths patient-only", () => {
-    for (const path of ["/dashboard", "/doctors", "/booking/1", "/appointments", "/settings"]) {
+    for (const path of ["/dashboard", "/doctors", "/booking/1", "/appointments", "/settings", "/mch-clinic"]) {
       expect(roleOwnsPath(path, patient)).toBe(true);
       expect(roleOwnsPath(path, doctor)).toBe(false);
       expect(roleOwnsPath(path, admin)).toBe(false);

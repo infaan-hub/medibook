@@ -139,6 +139,12 @@ const AdminAuditScreen = lazyWithRetry(() => import("./screens").then((m) => ({ 
 const AdminAppointmentsScreen = lazyWithRetry(() => import("./screens").then((m) => ({ default: m.AdminAppointmentsScreen })));
 const AdminTrainingScreen = lazyWithRetry(() => import("./screens/admin-training").then((m) => ({ default: m.AdminTrainingScreen })));
 const AdminPsychotherapyScreen = lazyWithRetry(() => import("./screens/admin-psychotherapy").then((m) => ({ default: m.AdminPsychotherapyScreen })));
+const MchClinicScreen = lazyWithRetry(() => import("./screens/mch-clinic").then((m) => ({ default: m.MchClinicScreen })));
+const MchClinicRequestScreen = lazyWithRetry(() => import("./screens/mch-clinic-request").then((m) => ({ default: m.MchClinicRequestScreen })));
+const MchClinicSuccessScreen = lazyWithRetry(() => import("./screens/mch-clinic-success").then((m) => ({ default: m.MchClinicSuccessScreen })));
+const DoctorRchScreen = lazyWithRetry(() => import("./screens/rch-staff").then((m) => ({ default: m.DoctorRchScreen })));
+const CoordinatorRchScreen = lazyWithRetry(() => import("./screens/rch-staff").then((m) => ({ default: m.CoordinatorRchScreen })));
+const AdminRchScreen = lazyWithRetry(() => import("./screens/rch-staff").then((m) => ({ default: m.AdminRchScreen })));
 const SpecialtyListPage = lazyWithRetry(() => import("./screens").then((m) => ({ default: m.SpecialtyListPage })));
 const SpecialtyDetailPage = lazyWithRetry(() => import("./screens").then((m) => ({ default: m.SpecialtyDetailPage })));
 const HospitalListPage = lazyWithRetry(() => import("./screens").then((m) => ({ default: m.HospitalListPage })));
@@ -323,6 +329,9 @@ export default function App() {
 <Route path="/psychotherapy" element={<RequirePatient><PsychotherapyScreen /></RequirePatient>} />
 <Route path="/psychotherapy/request" element={<RequirePatient><PsychotherapyRequestScreen /></RequirePatient>} />
 <Route path="/psychotherapy/success" element={<RequirePatient><PsychotherapySuccessScreen /></RequirePatient>} />
+<Route path="/mch-clinic" element={<RequirePatient><MchClinicScreen /></RequirePatient>} />
+<Route path="/mch-clinic/request" element={<RequirePatient><MchClinicRequestScreen /></RequirePatient>} />
+<Route path="/mch-clinic/success" element={<RequirePatient><MchClinicSuccessScreen /></RequirePatient>} />
                 <Route path="/appointments/:id" element={<AppointmentDetailScreen />} />
                 <Route path="/appointments/:id/reschedule" element={<RequirePatient><RescheduleScreen /></RequirePatient>} />
                 {/* First-login setup: gates every other /doctor/* route until
@@ -342,6 +351,7 @@ export default function App() {
           <Route path="/doctor/emergency" element={<RequireRole role="doctor"><DoctorEmergencyScreen /></RequireRole>} />
 <Route path="/doctor/training" element={<RequireRole role="doctor"><DoctorTrainingScreen /></RequireRole>} />
 <Route path="/doctor/psychotherapy" element={<RequireRole role="doctor"><DoctorPsychotherapyScreen /></RequireRole>} />
+<Route path="/doctor/rch" element={<RequireRole role="doctor"><DoctorRchScreen /></RequireRole>} />
                 <Route path="/notifications" element={<NotificationsScreen />} />
           <Route path="/emergency" element={<RequirePatient><PatientEmergencyScreen /></RequirePatient>} />
                 <Route path="/profile" element={<ProfileScreen />} />
@@ -360,6 +370,7 @@ export default function App() {
                 <Route path="/coordinator/patient" element={<RequireRole role="coordinator"><CoordinatorScreen /></RequireRole>} />
 <Route path="/coordinator/training" element={<RequireRole role="coordinator"><CoordinatorTrainingScreen /></RequireRole>} />
 <Route path="/coordinator/psychotherapy" element={<RequireRole role="coordinator"><CoordinatorPsychotherapyScreen /></RequireRole>} />
+<Route path="/coordinator/rch" element={<RequireRole role="coordinator"><CoordinatorRchScreen /></RequireRole>} />
                 <Route path="/admin" element={<RequireRole role="admin"><AdminDashboardScreen /></RequireRole>} />
                 <Route path="/admin/users" element={<RequireRole role="admin"><AdminUsersScreen /></RequireRole>} />
                 <Route path="/admin/doctors" element={<RequireRole role="admin"><AdminDoctorsScreen /></RequireRole>} />
@@ -369,6 +380,7 @@ export default function App() {
                 <Route path="/admin/audit" element={<RequireRole role="admin"><AdminAuditScreen /></RequireRole>} />
                 <Route path="/admin/training" element={<RequireRole role="admin"><AdminTrainingScreen /></RequireRole>} />
                 <Route path="/admin/psychotherapy" element={<RequireRole role="admin"><AdminPsychotherapyScreen /></RequireRole>} />
+                <Route path="/admin/rch" element={<RequireRole role="admin"><AdminRchScreen /></RequireRole>} />
                 <Route path="/admin/appointments" element={<RequireRole role="admin"><AdminAppointmentsScreen /></RequireRole>} />
                 <Route path="/admin/home-visit" element={<RequireRole role="admin"><AdminAppointmentsScreen /></RequireRole>} />
                 <Route path="/specialties" element={<SpecialtyListPage />} />

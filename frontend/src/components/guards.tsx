@@ -132,6 +132,7 @@ export function roleOwnsPath(pathname: string, user: RoleUser): boolean {
     "/booking",
     "/appointments",
     "/settings",
+    "/mch-clinic",
   ];
   if (patientOnly.some((p) => pathname === p || pathname.startsWith(`${p}/`))) {
     return user.role === "patient";

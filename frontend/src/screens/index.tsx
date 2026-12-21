@@ -29,6 +29,7 @@ import {
   House,
   GraduationCap,
   Brain,
+  Baby,
 } from "lucide-react";
 
 /** Radius used by the directory's "Near me" toggle (matches the API default). */
@@ -308,6 +309,10 @@ function PatientHome({ user }: { user: User | null }) {
         <Link to="/psychotherapy" className="home__quick-action">
           <Brain size={20} />
           <span>{t("nav.psychologyService")}</span>
+        </Link>
+        <Link to="/mch-clinic" className="home__quick-action">
+          <Baby size={20} />
+          <span>{t("nav.mchClinic")}</span>
         </Link>
       </div>
     </div>
