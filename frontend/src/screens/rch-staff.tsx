@@ -23,6 +23,7 @@ import {
   FileText,
   Search,
   Trash2,
+  UserPlus,
   UserRound,
 } from "lucide-react";
 import { apiGet, apiPost } from "../api/client";
@@ -150,9 +151,14 @@ export function RchStaffScreen({ role }: { role: StaffRole }) {
             <h1>{t("rch.staffTitle")}</h1>
             <p>{t("rch.staffDesc")}</p>
           </div>
-          <Link to="/admin" className="admin-outline-button">
-            <ArrowLeft size={16} /> {t("rch.backToOverview")}
-          </Link>
+          <div className="admin-header-actions">
+            <Link to="/rch/new" className="admin-primary-button">
+              <UserPlus size={16} /> {t("rch.registerPatient")}
+            </Link>
+            <Link to="/admin" className="admin-outline-button">
+              <ArrowLeft size={16} /> {t("rch.backToOverview")}
+            </Link>
+          </div>
         </div>
 
         <Card className="admin-table-card rch-toolbar-card">
@@ -217,6 +223,11 @@ export function RchStaffScreen({ role }: { role: StaffRole }) {
           <p className="doctor-eyebrow">{t("rch.eyebrow")}</p>
           <h1>{t("rch.staffTitle")}</h1>
           <p>{t("rch.staffDesc")}</p>
+        </div>
+        <div className="doctor-header-actions">
+          <Link to="/rch/new" className="doctor-primary-button">
+            <UserPlus size={16} /> {t("rch.registerPatient")}
+          </Link>
         </div>
       </div>
 

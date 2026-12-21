@@ -145,6 +145,8 @@ const MchClinicSuccessScreen = lazyWithRetry(() => import("./screens/mch-clinic-
 const DoctorRchScreen = lazyWithRetry(() => import("./screens/rch-staff").then((m) => ({ default: m.DoctorRchScreen })));
 const CoordinatorRchScreen = lazyWithRetry(() => import("./screens/rch-staff").then((m) => ({ default: m.CoordinatorRchScreen })));
 const AdminRchScreen = lazyWithRetry(() => import("./screens/rch-staff").then((m) => ({ default: m.AdminRchScreen })));
+const RchHomeRedirect = lazyWithRetry(() => import("./screens/rch-register").then((m) => ({ default: m.RchHomeRedirect })));
+const RchRegisterScreen = lazyWithRetry(() => import("./screens/rch-register").then((m) => ({ default: m.RchRegisterScreen })));
 const SpecialtyListPage = lazyWithRetry(() => import("./screens").then((m) => ({ default: m.SpecialtyListPage })));
 const SpecialtyDetailPage = lazyWithRetry(() => import("./screens").then((m) => ({ default: m.SpecialtyDetailPage })));
 const HospitalListPage = lazyWithRetry(() => import("./screens").then((m) => ({ default: m.HospitalListPage })));
@@ -335,6 +337,9 @@ export default function App() {
 <Route path="/mch-clinic" element={<MchClinicScreen />} />
 <Route path="/mch-clinic/request" element={<MchClinicRequestScreen />} />
 <Route path="/mch-clinic/success" element={<MchClinicSuccessScreen />} />
+{/* /rch → the user's RCH home; /rch/new → staff registration form. */}
+<Route path="/rch" element={<RchHomeRedirect />} />
+<Route path="/rch/new" element={<RchRegisterScreen />} />
                 <Route path="/appointments/:id" element={<AppointmentDetailScreen />} />
                 <Route path="/appointments/:id/reschedule" element={<RequirePatient><RescheduleScreen /></RequirePatient>} />
                 {/* First-login setup: gates every other /doctor/* route until
