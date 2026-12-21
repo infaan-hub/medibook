@@ -1980,6 +1980,13 @@
     "continueCare": "Continuer avec la santé maternelle et infantile",
     "sectionFilled": "Rempli",
     "sectionNotFilled": "Pas encore rempli",
+    "motherInformationCard": "Fiche d'informations de la mère",
+    "openMotherCard": "Ouvrir la fiche de la mère",
+    "mchCardTitle": "Carte de la clinique MCH (mère et enfant)",
+    "mchCardDesc": "Les sections 6–9 sont toutes remplies. Vérifiez le dossier complet et délivrez la carte RCH4.",
+    "openMchCard": "Ouvrir la carte MCH",
+    "rch4CardTitle": "Carte RCH4 du ministère de la Santé de Zanzibar",
+    "rch4CardDesc": "Pré-remplie à partir de ce dossier et prête à imprimer.",
     "med": {
       "ironFolic": "Fer et acide folique",
       "iptp": "Prévention du paludisme IPTp-SP",

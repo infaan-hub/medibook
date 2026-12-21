@@ -86,7 +86,7 @@ describe("RchRecordScreen", () => {
     renderAt("/rch/7");
 
     expect(await screen.findByRole("heading", { name: "Salma Juma" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Mother information" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Mother information card" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /6 · Laboratory/ })).toHaveAttribute("href", "/rch/7/lab");
     expect(screen.getByRole("link", { name: /7 · Medication/ })).toHaveAttribute("href", "/rch/7/med");
     expect(screen.getByRole("link", { name: /8 · Plan/ })).toHaveAttribute("href", "/rch/7/plan");
@@ -94,6 +94,50 @@ describe("RchRecordScreen", () => {
     // The mother information is always visible; the laboratory is already filled.
     expect(screen.getByText("Residential address")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /6 · Laboratory/ })).toHaveTextContent("Filled");
+  });
+
+  it("opens the full mother information card at /rch/:id/mif", async () => {
+    renderAt("/rch/7/mif");
+
+    expect(await screen.findByRole("heading", { name: "Mother information card" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Edit mother information" })).toBeInTheDocument();
+    expect(screen.getByText("Residential address")).toBeInTheDocument();
+  });
+
+  it("swaps the 6–9 list for the MCH card once every section is filled", async () => {
+    mocks.apiGet.mockResolvedValue({
+      data: requestFixture({ iron_supplements: "Given", doctor_assessment: "Normal pregnancy" }),
+    });
+
+    renderAt("/rch/7");
+
+    expect(await screen.findByRole("heading", { name: "Salma Juma" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Open MCH card/ })).toHaveAttribute("href", "/rch/7/mch");
+    expect(screen.queryByRole("link", { name: /6 · Laboratory/ })).not.toBeInTheDocument();
+  });
+
+  it("renders the MCH card with every section once filled", async () => {
+    mocks.apiGet.mockResolvedValue({
+      data: requestFixture({ iron_supplements: "Given", doctor_assessment: "Normal pregnancy" }),
+    });
+
+    renderAt("/rch/7/mch");
+
+    expect(
+      await screen.findByRole("heading", { name: "Clinic Maternal and Child Health (MCH) card" })
+    ).toBeInTheDocument();
+    expect(screen.getByText("Normal pregnancy")).toBeInTheDocument();
+    expect(screen.getByText("Given")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "View RCH4 card" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Download RCH4 card" })).toBeInTheDocument();
+  });
+
+  it("keeps /rch/:id/mch on the hub until sections 6–9 are filled", async () => {
+    renderAt("/rch/7/mch");
+
+    expect(await screen.findByRole("heading", { name: "Salma Juma" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /6 · Laboratory/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "View RCH4 card" })).not.toBeInTheDocument();
   });
 
   it("shows the mother information and every laboratory test with its status", async () => {

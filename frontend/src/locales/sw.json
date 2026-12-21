@@ -1980,6 +1980,13 @@
     "continueCare": "Endelea na afya ya mama na mtoto",
     "sectionFilled": "Imejazwa",
     "sectionNotFilled": "Bado haijajazwa",
+    "motherInformationCard": "Kadi ya taarifa za mama",
+    "openMotherCard": "Fungua kadi ya mama",
+    "mchCardTitle": "Kadi ya Kliniki ya Afya ya Mama na Mtoto (MCH)",
+    "mchCardDesc": "Sehemu 6–9 zimejazwa zote. Pitia taarifa kamili na toa kadi ya RCH4.",
+    "openMchCard": "Fungua kadi ya MCH",
+    "rch4CardTitle": "Kadi ya RCH4 ya Wizara ya Afya Zanzibar",
+    "rch4CardDesc": "Imejazwa kiotomatiki kutoka taarifa hizi na iko tayari kuchapishwa.",
     "med": {
       "ironFolic": "Chuma na asidi ya foliki",
       "iptp": "Kinga ya malaria IPTp-SP",

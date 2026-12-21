@@ -1980,6 +1980,13 @@
     "continueCare": "Weiter mit Mutter- und Kindgesundheit",
     "sectionFilled": "Ausgefüllt",
     "sectionNotFilled": "Noch nicht ausgefüllt",
+    "motherInformationCard": "Mutterinformationskarte",
+    "openMotherCard": "Mutterkarte öffnen",
+    "mchCardTitle": "Klinikkarte für Mutter- und Kindgesundheit (MCH)",
+    "mchCardDesc": "Die Abschnitte 6–9 sind vollständig ausgefüllt. Prüfen Sie die Akte und stellen Sie die RCH4-Karte aus.",
+    "openMchCard": "MCH-Karte öffnen",
+    "rch4CardTitle": "RCH4-Karte des Gesundheitsministeriums Sansibar",
+    "rch4CardDesc": "Automatisch aus dieser Akte ausgefüllt und druckbereit.",
     "med": {
       "ironFolic": "Eisen und Folsäure",
       "iptp": "IPTp-SP Malaria-Vorsorge",

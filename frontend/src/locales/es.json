@@ -1980,6 +1980,13 @@
     "continueCare": "Continuar con salud maternoinfantil",
     "sectionFilled": "Completado",
     "sectionNotFilled": "Aún sin completar",
+    "motherInformationCard": "Ficha de información de la madre",
+    "openMotherCard": "Abrir ficha de la madre",
+    "mchCardTitle": "Tarjeta de la Clínica MCH (madre e hijo)",
+    "mchCardDesc": "Las secciones 6–9 están completas. Revise el expediente completo y emita la tarjeta RCH4.",
+    "openMchCard": "Abrir tarjeta MCH",
+    "rch4CardTitle": "Tarjeta RCH4 del Ministerio de Salud de Zanzíbar",
+    "rch4CardDesc": "Rellenada automáticamente desde este expediente y lista para imprimir.",
     "med": {
       "ironFolic": "Hierro y ácido fólico",
       "iptp": "Prevención de malaria IPTp-SP",

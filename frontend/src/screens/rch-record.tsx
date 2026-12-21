@@ -1,21 +1,21 @@
 /**
- * RCH4 record workspace for one registered mother (/rch/:id/lab, /med,
- * /plan, /doc).
+ * RCH4 record workspace for one registered mother.
  *
- * Shows the mother's information (with the full record editor behind an Edit
- * toggle) and the section forms that feed the RCH4 card:
- *   - lab:  laboratory investigations, each with a status so an unperformed
- *           test is never assumed negative;
- *   - med:  medication and preventive services (ticked);
- *   - plan: clinical assessment, advice, referral and next ANC visit;
- *   - doc:  healthcare worker confirmation.
+ *   /rch/:id          mother-information hub: the A–D card is always shown and,
+ *                     until sections 6–9 are filled, the buttons to continue
+ *                     care; once they are all filled the MCH Clinic card opens.
+ *   /rch/:id/mif      the full mother-information card.
+ *   /rch/:id/lab|med|plan|doc   section forms feeding the RCH4 card.
+ *   /rch/:id/mch      the Clinic MCH card, available when 6–9 are filled.
+ *
  * Only staff may edit; patients are sent to their own MCH Clinic screens.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { ArrowLeft, Check, Save } from "lucide-react";
+import { ArrowLeft, Check, Download, FileText, Save } from "lucide-react";
 import { apiGet, apiPost } from "../api/client";
+import { downloadRchCard, viewRchCard } from "../api/reports";
 import { Button, Card, ErrorState, Skeleton } from "../components/ui";
 import { useSession, useToast } from "../state/app-context";
 import { RchRecordEditor, rchDay, rchPatientName, rchStatusLabel } from "./rch-shared";
@@ -119,10 +119,12 @@ export function RchRecordScreen() {
   const id = Number(params.id);
   const raw = String(params["*"] ?? "").split("/")[0];
   // /rch/:id is the mother-information hub; /rch/:id/<section> edits one of
-  // the RCH4 sections (6–9).
+  // the RCH4 sections (6–9), /mif is the mother card and /mch the MCH card.
   const section: Section | null = (SECTIONS as readonly string[]).includes(raw)
     ? (raw as Section)
     : null;
+  const isMotherCard = raw === "mif";
+  const isMchCard = raw === "mch";
 
   const [request, setRequest] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -200,7 +202,7 @@ export function RchRecordScreen() {
 
   if (user?.role === "patient") return <Navigate to="/mch-clinic" replace />;
   if (!Number.isInteger(id) || id <= 0) return <Navigate to="/rch" replace />;
-  if (raw && !section) return <Navigate to={`/rch/${id}`} replace />;
+  if (raw && !section && !isMotherCard && !isMchCard) return <Navigate to={`/rch/${id}`} replace />;
   if (loading) {
     return (
       <div className="page admin-form-page">
@@ -215,6 +217,10 @@ export function RchRecordScreen() {
       </div>
     );
   }
+
+  const allCareFilled = SECTIONS.every((item) => sectionFilled(record, item));
+  // The MCH card only exists once sections 6–9 are all filled.
+  if (isMchCard && !allCareFilled) return <Navigate to={`/rch/${id}`} replace />;
 
   return (
     <div className="page admin-form-page">
@@ -251,77 +257,267 @@ export function RchRecordScreen() {
           </div>
         )}
 
-        <section className="rch-section">
-          <div className="rch-section__head">
-            <span className="rch-section__letter">A–D</span>
-            <h3>{t("rch.motherInformation")}</h3>
-            <Button type="button" variant="secondary" onClick={() => setEditing((value) => !value)}>
-              {editing ? t("rch.closeEditor") : t("rch.editMotherInformation")}
-            </Button>
-          </div>
-          {editing ? (
-            <RchRecordEditor request={request} onChanged={() => void load()} />
-          ) : (
-            <div className="rch-grid">
-              {SUMMARY_KEYS.map((key) => (
-                <div
-                  key={key}
-                  className={
-                    ["residential_address", "general_findings"].includes(key)
-                      ? "rch-field--wide"
-                      : undefined
-                  }
-                >
-                  <small>{t(`rch.fields.${key}`)}</small>
-                  <strong>{DATE_KEYS.has(key) ? rchDay(record?.[key]) : asText(record?.[key]) || t("rch.notRecorded")}</strong>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-
-        {section ? (
+        {isMchCard ? (
+          <MchClinicCard request={request} />
+        ) : (
           <>
-            <section className="rch-section">
-              {section === "lab" && <LabForm form={form} update={update} />}
-              {section === "med" && <MedForm form={form} update={update} />}
-              {section === "plan" && <PlanForm form={form} update={update} />}
-              {section === "doc" && <DocForm form={form} update={update} />}
-            </section>
+            <MotherInformationCard
+              request={request}
+              editing={editing}
+              onToggleEdit={() => setEditing((value) => !value)}
+              onChanged={() => void load()}
+              action={
+                isMotherCard ? undefined : (
+                  <Link to={`/rch/${id}/mif`} className="doctor-outline-button">
+                    <FileText size={16} /> {t("rch.openMotherCard")}
+                  </Link>
+                )
+              }
+            />
 
-            {!editing && (
-              <div className="admin-form-actions">
-                <Button type="button" loading={saving} onClick={() => void save()}>
-                  <Save size={16} /> {t("rch.saveRecord")}
-                </Button>
-              </div>
+            {section ? (
+              <>
+                <section className="rch-section">
+                  {section === "lab" && <LabForm form={form} update={update} />}
+                  {section === "med" && <MedForm form={form} update={update} />}
+                  {section === "plan" && <PlanForm form={form} update={update} />}
+                  {section === "doc" && <DocForm form={form} update={update} />}
+                </section>
+
+                {!editing && (
+                  <div className="admin-form-actions">
+                    <Button type="button" loading={saving} onClick={() => void save()}>
+                      <Save size={16} /> {t("rch.saveRecord")}
+                    </Button>
+                  </div>
+                )}
+              </>
+            ) : isMotherCard ? null : allCareFilled ? (
+              <section className="rch-section">
+                <div className="rch-card-panel">
+                  <div>
+                    <h3>{t("rch.mchCardTitle")}</h3>
+                    <p>{t("rch.mchCardDesc")}</p>
+                  </div>
+                  <div className="rch-card-panel__actions">
+                    <Link to={`/rch/${id}/mch`} className="doctor-primary-button">
+                      <FileText size={16} /> {t("rch.openMchCard")}
+                    </Link>
+                  </div>
+                </div>
+              </section>
+            ) : (
+              <section className="rch-section">
+                <div className="rch-section__head">
+                  <span className="rch-section__letter">6–9</span>
+                  <h3>{t("rch.continueCare")}</h3>
+                </div>
+                <div className="rch-section-links">
+                  {SECTIONS.map((item) => {
+                    const filled = sectionFilled(record, item);
+                    return (
+                      <Link
+                        key={item}
+                        to={`/rch/${id}/${item}`}
+                        className={`rch-section-link${filled ? " rch-section-link--filled" : ""}`}
+                      >
+                        <strong>{t(`rch.recordSection.${item}`)}</strong>
+                        <small>{filled ? t("rch.sectionFilled") : t("rch.sectionNotFilled")}</small>
+                      </Link>
+                    );
+                  })}
+                </div>
+              </section>
             )}
           </>
-        ) : (
-          <section className="rch-section">
-            <div className="rch-section__head">
-              <span className="rch-section__letter">6–9</span>
-              <h3>{t("rch.continueCare")}</h3>
-            </div>
-            <div className="rch-section-links">
-              {SECTIONS.map((item) => {
-                const filled = sectionFilled(record, item);
-                return (
-                  <Link
-                    key={item}
-                    to={`/rch/${id}/${item}`}
-                    className={`rch-section-link${filled ? " rch-section-link--filled" : ""}`}
-                  >
-                    <strong>{t(`rch.recordSection.${item}`)}</strong>
-                    <small>{filled ? t("rch.sectionFilled") : t("rch.sectionNotFilled")}</small>
-                  </Link>
-                );
-              })}
-            </div>
-          </section>
         )}
       </Card>
     </div>
+  );
+}
+
+/* --------------------------- mother information --------------------------- */
+
+/** The A–D mother card, editable in place, shared by /rch/:id and /rch/:id/mif. */
+function MotherInformationCard({
+  request,
+  editing,
+  onToggleEdit,
+  onChanged,
+  action,
+}: {
+  request: any;
+  editing: boolean;
+  onToggleEdit: () => void;
+  onChanged: () => void;
+  action?: ReactNode;
+}) {
+  const { t } = useTranslation();
+  const record = request.record;
+  return (
+    <section className="rch-section">
+      <div className="rch-section__head">
+        <span className="rch-section__letter">A–D</span>
+        <h3>{t("rch.motherInformationCard")}</h3>
+        {action}
+        <Button type="button" variant="secondary" onClick={onToggleEdit}>
+          {editing ? t("rch.closeEditor") : t("rch.editMotherInformation")}
+        </Button>
+      </div>
+      {editing ? (
+        <RchRecordEditor request={request} onChanged={onChanged} />
+      ) : (
+        <div className="rch-grid">
+          {SUMMARY_KEYS.map((key) => (
+            <div
+              key={key}
+              className={
+                ["residential_address", "general_findings"].includes(key)
+                  ? "rch-field--wide"
+                  : undefined
+              }
+            >
+              <small>{t(`rch.fields.${key}`)}</small>
+              <strong>
+                {DATE_KEYS.has(key) ? rchDay(record?.[key]) : asText(record?.[key]) || t("rch.notRecorded")}
+              </strong>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+/* ------------------------------- MCH card --------------------------------- */
+
+/**
+ * The Clinic Maternal and Child Health card: the complete record (mother,
+ * laboratory, medication, plan, worker confirmation) once sections 6–9 are
+ * filled, with the official RCH4 card view/download.
+ */
+function MchClinicCard({ request }: { request: any }) {
+  const { t } = useTranslation();
+  const { notify } = useToast();
+  const record = request.record ?? {};
+
+  async function viewCard() {
+    try {
+      await viewRchCard(request.id);
+    } catch (e: any) {
+      notify("error", e?.message || t("rch.cardOpenError"));
+    }
+  }
+
+  async function downloadCard() {
+    try {
+      await downloadRchCard(request.id);
+    } catch (e: any) {
+      notify("error", e?.message || t("rch.cardDownloadError"));
+    }
+  }
+
+  const labRows = LAB_TESTS.map((test) => {
+    const value =
+      test.extraKey && record[test.extraKey]
+        ? `${asText(record[test.key])} (${asText(record[test.extraKey])})`
+        : asText(record[test.key]);
+    const status = record[test.statusKey]
+      ? t(`rch.options.labStatus.${record[test.statusKey]}`)
+      : "";
+    return {
+      label: t(`rch.fields.${test.key}`),
+      value: [value, status].filter(Boolean).join(" · "),
+    };
+  });
+  const medRows = [
+    ...MED_FIELDS.map((field) => ({
+      label: t(field.labelKey),
+      value: asText(record[field.key]),
+    })),
+    { label: t("rch.fields.other_medication"), value: asText(record.other_medication) },
+  ];
+  const planRows = [
+    { label: t("rch.fields.doctor_assessment"), value: asText(record.doctor_assessment) },
+    { label: t("rch.fields.advice_health_education"), value: asText(record.advice_health_education) },
+    {
+      label: t("rch.referralRequired"),
+      value: record.referral_required ? t("rch.yes") : t("rch.no"),
+    },
+    { label: t("rch.fields.referral_details"), value: asText(record.referral_details) },
+    { label: t("rch.fields.next_anc_date"), value: rchDay(record.next_anc_date) },
+  ];
+  const workerRows = [
+    { label: t("rch.fields.healthcare_worker_name"), value: asText(record.healthcare_worker_name) },
+    {
+      label: t("rch.fields.professional_registration_number"),
+      value: asText(record.professional_registration_number),
+    },
+    { label: t("rch.fields.clinical_notes"), value: asText(record.clinical_notes) },
+  ];
+
+  return (
+    <div className="rch-record-view">
+      <section className="rch-section">
+        <div className="rch-section__head">
+          <span className="rch-section__letter">MCH</span>
+          <h3>{t("rch.mchCardTitle")}</h3>
+        </div>
+        <div className="rch-grid">
+          {SUMMARY_KEYS.map((key) => (
+            <div key={key} className={["residential_address", "general_findings"].includes(key) ? "rch-field--wide" : undefined}>
+              <small>{t(`rch.fields.${key}`)}</small>
+              <strong>{DATE_KEYS.has(key) ? rchDay(record[key]) : asText(record[key]) || t("rch.notRecorded")}</strong>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <ReadOnlySection title={t("rch.recordSection.lab")} rows={labRows} />
+      <ReadOnlySection title={t("rch.recordSection.med")} rows={medRows} />
+      <ReadOnlySection title={t("rch.recordSection.plan")} rows={planRows} />
+      <ReadOnlySection title={t("rch.recordSection.doc")} rows={workerRows} />
+
+      <div className="rch-card-panel">
+        <div>
+          <h3>{t("rch.rch4CardTitle")}</h3>
+          <p>{t("rch.rch4CardDesc")}</p>
+        </div>
+        <div className="rch-card-panel__actions">
+          <Button type="button" onClick={() => void viewCard()}>
+            <FileText size={16} /> {t("rch.viewCard")}
+          </Button>
+          <Button type="button" variant="secondary" onClick={() => void downloadCard()}>
+            <Download size={16} /> {t("rch.downloadCard")}
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ReadOnlySection({
+  title,
+  rows,
+}: {
+  title: string;
+  rows: Array<{ label: string; value: string }>;
+}) {
+  const { t } = useTranslation();
+  return (
+    <section className="rch-section">
+      <div className="rch-section__head">
+        <h3>{title}</h3>
+      </div>
+      <div className="rch-grid">
+        {rows.map((row) => (
+          <div key={row.label} className="rch-field--wide">
+            <small>{row.label}</small>
+            <strong>{row.value || t("rch.notRecorded")}</strong>
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }
 
