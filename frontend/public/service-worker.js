@@ -16,7 +16,7 @@
  * /manifest.json is network-first and never written to a cache: Chrome reads it
  * to decide installability, so it must always reflect the live file.
  */
-const VERSION = "v9";
+const VERSION = "v10";
 const SHELL_CACHE = `medibook-shell-${VERSION}`;
 const RUNTIME_CACHE = `medibook-runtime-${VERSION}`;
 
@@ -125,10 +125,11 @@ self.addEventListener("fetch", (event) => {
           }
           return response;
         })
-        .catch((err) => {
-          // Aborted (page navigation / src swap) is not a timeout — never 408 it.
-          if (err && err.name === "AbortError") return cached || Response.error();
-          return cached || new Response("", { status: 408 });
+        .catch(() => {
+          // A failed/aborted asset fetch is a network error, not a timeout —
+          // never fabricate a 408 response (WebKit rejects aborts with
+          // TypeError, not AbortError).
+          return cached || Response.error();
         });
       return cached || network;
     })

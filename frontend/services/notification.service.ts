@@ -3,6 +3,7 @@
  * (port of notifications/views.py).
  */
 import { badRequest, forbidden, notFound } from "@/lib/errors";
+import { withDatabaseIdentity } from "@/lib/db";
 import { notificationDto, pushSubscriptionDto } from "@/lib/serializers";
 import { notificationPatchSchema, pushSubscriptionSchema } from "@/validators/misc";
 import { parse } from "@/validators/base";
@@ -48,6 +49,34 @@ export async function destroyOwn(user: AuthUser, id: number): Promise<void> {
 
 /* --------------------------- Push subscriptions ---------------------------- */
 
+/**
+ * A Web Push endpoint identifies a browser/device, not an account: the same
+ * endpoint can be handed from one signed-in user to another, and the service
+ * worker rotates it while nobody is signed in. RLS only exposes the caller's
+ * own push rows, so endpoint-keyed lookup/update/create must run under the
+ * system identity — otherwise another account's row is hidden, `create` trips
+ * the unique endpoint index (500), and anonymous rotation can never find the
+ * old row (404).
+ */
+const PUSH_SYSTEM_IDENTITY = {
+  userId: null,
+  role: "admin",
+  mode: "system" as const,
+  isSuperuser: true,
+};
+
+function withPushSystemIdentity<T>(fn: () => Promise<T>): Promise<T> {
+  return withDatabaseIdentity(PUSH_SYSTEM_IDENTITY, fn);
+}
+
+function isUniqueConstraintError(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    (error as { code?: unknown }).code === "P2002"
+  );
+}
+
 export const listPush = (user: AuthUser) => ({
   run: (skip: number, take: number) => notifications.listPushSubscriptions(user.id, skip, take),
   count: () => notifications.countPushSubscriptions(user.id),
@@ -55,35 +84,53 @@ export const listPush = (user: AuthUser) => ({
 
 export async function createPush(user: AuthUser, body: unknown) {
   const input = parse(pushSubscriptionSchema, body);
+
   // Idempotent: same endpoint re-register (renewal / multi-tab) updates keys
   // and reactivates instead of failing with a unique-constraint error.
-  const existing = await notifications.findPushByEndpoint(input.endpoint);
-  if (existing) {
-    const updated = await notifications.updatePushSubscription(existing.id, {
-      // A Web Push endpoint identifies a BROWSER/DEVICE, not a person — one
-      // endpoint can only ever deliver to the account currently using that
-      // device. Handing it over (rather than 403-ing) is what makes push work
-      // after someone signs out and a different account signs in on the same
-      // phone; the previous owner simply stops receiving on that device.
-      user_id: existing.user_id === user.id ? undefined : user.id,
-      p256dh_key: input.p256dh_key,
-      auth_key: input.auth_key,
-      fcm_token: input.fcm_token,
-      device_info: input.device_info,
-      is_active: input.is_active ?? true,
+  const upsert = () =>
+    withPushSystemIdentity(async () => {
+      const existing = await notifications.findPushByEndpoint(input.endpoint);
+      if (existing) {
+        const row = await notifications.updatePushSubscription(existing.id, {
+          // A Web Push endpoint identifies a BROWSER/DEVICE, not a person — one
+          // endpoint can only ever deliver to the account currently using that
+          // device. Handing it over (rather than 403-ing) is what makes push work
+          // after someone signs out and a different account signs in on the same
+          // phone; the previous owner simply stops receiving on that device.
+          user_id: existing.user_id === user.id ? undefined : user.id,
+          p256dh_key: input.p256dh_key,
+          auth_key: input.auth_key,
+          fcm_token: input.fcm_token,
+          device_info: input.device_info,
+          is_active: input.is_active ?? true,
+        });
+        return { row, created: false };
+      }
+      const row = await notifications.createPushSubscription(user.id, {
+        endpoint: input.endpoint,
+        p256dh_key: input.p256dh_key,
+        auth_key: input.auth_key,
+        fcm_token: input.fcm_token,
+        device_info: input.device_info,
+        is_active: input.is_active,
+      });
+      return { row, created: true };
     });
-    return pushSubscriptionDto(updated);
+
+  let result;
+  try {
+    result = await upsert();
+  } catch (error) {
+    // Two tabs/requests can race the lookup→create window; the unique endpoint
+    // index rejects the loser with P2002. Re-read under the system identity and
+    // update the winning row instead of surfacing a 500.
+    if (!isUniqueConstraintError(error)) throw error;
+    result = await upsert();
   }
-  const row = await notifications.createPushSubscription(user.id, {
-    endpoint: input.endpoint,
-    p256dh_key: input.p256dh_key,
-    auth_key: input.auth_key,
-    fcm_token: input.fcm_token,
-    device_info: input.device_info,
-    is_active: input.is_active,
-  });
-  console.log(`[push] subscription created user=${user.id} id=${row.id}`);
-  return pushSubscriptionDto(row);
+  if (result.created) {
+    console.log(`[push] subscription created user=${user.id} id=${result.row.id}`);
+  }
+  return pushSubscriptionDto(result.row);
 }
 
 export async function retrievePush(user: AuthUser, id: number) {
@@ -133,8 +180,9 @@ export async function rotatePushSubscription(
   if (!parsed.p256dh_key || !parsed.auth_key) {
     throw badRequest("p256dh_key and auth_key are required to rotate a subscription.");
   }
-  const oldRow = input.oldEndpoint
-    ? await notifications.findPushByEndpoint(input.oldEndpoint)
+  const oldEndpoint = input.oldEndpoint;
+  const oldRow = oldEndpoint
+    ? await withPushSystemIdentity(() => notifications.findPushByEndpoint(oldEndpoint))
     : null;
 
   if (!oldRow) {
@@ -145,12 +193,8 @@ export async function rotatePushSubscription(
     return createPush(user, parsed);
   }
 
-  // Retry / second tab: the successor endpoint may already be its own row.
-  // Keep it (it is the live one) and drop the row it replaced — writing the
-  // old row onto a taken endpoint would trip the unique index.
-  const successor = await notifications.findPushByEndpoint(parsed.endpoint);
-  if (successor && successor.id !== oldRow.id) {
-    const merged = await notifications.updatePushSubscription(successor.id, {
+  const mergeInto = async (successorId: number) => {
+    const merged = await notifications.updatePushSubscription(successorId, {
       p256dh_key: parsed.p256dh_key,
       auth_key: parsed.auth_key,
       device_info: parsed.device_info,
@@ -159,23 +203,46 @@ export async function rotatePushSubscription(
     await notifications.deletePushSubscription(oldRow.id);
     console.log(`[push] rotation merged old id=${oldRow.id} → id=${merged.id} user=${merged.user_id}`);
     return pushSubscriptionDto(merged);
-  }
+  };
 
-  const updated = await notifications.updatePushSubscription(oldRow.id, {
-    endpoint: parsed.endpoint,
-    p256dh_key: parsed.p256dh_key,
-    auth_key: parsed.auth_key,
-    fcm_token: parsed.fcm_token,
-    device_info: parsed.device_info,
-    is_active: true,
-    // A signed-in rotation may hand the device over (same rule as
-    // createPush); an anonymous rotation must NEVER move it.
-    ...(user ? { user_id: user.id } : {}),
-  });
-  console.log(
-    `[push] subscription rotated id=${updated.id} user=${updated.user_id}${user ? "" : " (endpoint possession)"}`
-  );
-  return pushSubscriptionDto(updated);
+  try {
+    return await withPushSystemIdentity(async () => {
+      // Retry / second tab: the successor endpoint may already be its own row.
+      // Keep it (it is the live one) and drop the row it replaced — writing the
+      // old row onto a taken endpoint would trip the unique index.
+      const successor = await notifications.findPushByEndpoint(parsed.endpoint);
+      if (successor && successor.id !== oldRow.id) {
+        return mergeInto(successor.id);
+      }
+
+      const updated = await notifications.updatePushSubscription(oldRow.id, {
+        endpoint: parsed.endpoint,
+        p256dh_key: parsed.p256dh_key,
+        auth_key: parsed.auth_key,
+        fcm_token: parsed.fcm_token,
+        device_info: parsed.device_info,
+        is_active: true,
+        // A signed-in rotation may hand the device over (same rule as
+        // createPush); an anonymous rotation must NEVER move it.
+        ...(user ? { user_id: user.id } : {}),
+      });
+      console.log(
+        `[push] subscription rotated id=${updated.id} user=${updated.user_id}${user ? "" : " (endpoint possession)"}`
+      );
+      return pushSubscriptionDto(updated);
+    });
+  } catch (error) {
+    if (!isUniqueConstraintError(error)) throw error;
+    // Another request created the successor between our lookup and update.
+    // Merge into it now instead of returning a 500.
+    const merged = await withPushSystemIdentity(async () => {
+      const successor = await notifications.findPushByEndpoint(parsed.endpoint);
+      if (!successor || successor.id === oldRow.id) return null;
+      return mergeInto(successor.id);
+    });
+    if (!merged) throw error;
+    return merged;
+  }
 }
 
 /* --------------------------- Platform test fan-out -------------------------- */

@@ -82,7 +82,7 @@ function loadServiceWorker() {
   vm.createContext(sandbox);
   vm.runInContext(readFileSync(SW_PATH, "utf8"), sandbox);
 
-  return { listeners, showNotification, openWindow, focus, navigate, matchAll, self };
+  return { listeners, showNotification, openWindow, focus, navigate, matchAll, self, fetch: sandbox.fetch };
 }
 
 /** Dispatch an event and resolve with whatever was passed to `waitUntil`. */
@@ -164,6 +164,25 @@ describe("service worker — push", () => {
     const waited = dispatch(sw.listeners, "push", { data: jsonData({ title: "Hi" }) });
     await expect(waited).resolves.not.toThrow();
     expect(sw.showNotification).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("service worker — fetch fallback", () => {
+  it("returns a network error (never a fabricated 408) when a non-navigation fetch fails", async () => {
+    const sw = loadServiceWorker();
+    sw.fetch.mockRejectedValueOnce(new TypeError("Load failed"));
+
+    let responded: Promise<Response> | undefined;
+    sw.listeners.fetch({
+      request: { method: "GET", url: "https://medibook.test/doctor/rch", mode: "cors" },
+      respondWith: (promise: Promise<Response>) => {
+        responded = promise;
+      },
+    });
+
+    const response = await responded;
+    expect(response?.status).not.toBe(408);
+    expect(response?.type).toBe("error");
   });
 });
 

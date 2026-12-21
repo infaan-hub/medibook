@@ -171,3 +171,91 @@ describe("realtime origin parsing", () => {
     }
   });
 });
+
+describe("realtime origin resolution", () => {
+  const { resolveOrigin, resolveRealtimePlan } = __test;
+
+  it("forces TLS on an HTTPS page even when the configured value is ws:// or bare", () => {
+    const httpsPage = { host: "app.example.com", protocol: "https:" };
+    for (const configured of [
+      "ws://ws.example.com",
+      "http://ws.example.com",
+      "ws.example.com",
+      "wss://ws.example.com",
+    ]) {
+      expect(resolveOrigin(configured, httpsPage), configured).toEqual({
+        host: "ws.example.com",
+        secure: true,
+      });
+    }
+  });
+
+  it("keeps a non-TLS configured origin on an HTTP page", () => {
+    expect(resolveOrigin("ws://ws.example.com", { host: "localhost:3000", protocol: "http:" })).toEqual({
+      host: "ws.example.com",
+      secure: false,
+    });
+  });
+
+  it("uses the page origin when nothing is configured, with TLS matching the page", () => {
+    expect(resolveOrigin(undefined, { host: "zan-medibook.vercel.app", protocol: "https:" })).toEqual({
+      host: "zan-medibook.vercel.app",
+      secure: true,
+    });
+    expect(resolveOrigin(undefined, { host: "localhost:3000", protocol: "http:" })).toEqual({
+      host: "localhost:3000",
+      secure: false,
+    });
+  });
+
+  it("prefers the live Vercel page origin over a stale configured deployment host", () => {
+    const vercelPage = { host: "zan-medibook.vercel.app", protocol: "https:" };
+    expect(
+      resolveOrigin(
+        "ws://bd4ajtd88hazjlceiz7qsymjyrkc9y-rjbf5gaptgxsu0xr6j0k2ey7rnlpqpzy9dscg4k5uluabv7aumhnn1q8.vercel.app",
+        vercelPage
+      )
+    ).toEqual({ host: "zan-medibook.vercel.app", secure: true });
+    expect(resolveOrigin("wss://ws.example.com", vercelPage)).toEqual({
+      host: "zan-medibook.vercel.app",
+      secure: true,
+    });
+  });
+
+  it("falls back to the page origin when the configured host is Vercel", () => {
+    expect(
+      resolveOrigin("https://old-deploy.vercel.app", { host: "localhost:3000", protocol: "http:" })
+    ).toEqual({ host: "localhost:3000", secure: false });
+  });
+
+  it("skips WebSocket on Vercel pages and uses same-origin SSE instead", () => {
+    const vercelPage = { host: "zan-medibook.vercel.app", protocol: "https:" };
+    expect(resolveRealtimePlan("ws://old-deploy.vercel.app", vercelPage)).toEqual({
+      host: "zan-medibook.vercel.app",
+      secure: true,
+      useWebSocket: false,
+    });
+    expect(resolveRealtimePlan(undefined, vercelPage)).toEqual({
+      host: "zan-medibook.vercel.app",
+      secure: true,
+      useWebSocket: false,
+    });
+  });
+
+  it("keeps WebSocket available off Vercel, upgraded to WSS on HTTPS", () => {
+    expect(
+      resolveRealtimePlan("ws.example.com", { host: "medibook.example.com", protocol: "https:" })
+    ).toEqual({
+      host: "ws.example.com",
+      secure: true,
+      useWebSocket: true,
+    });
+    expect(
+      resolveRealtimePlan(undefined, { host: "localhost:3000", protocol: "http:" })
+    ).toEqual({
+      host: "localhost:3000",
+      secure: false,
+      useWebSocket: true,
+    });
+  });
+});

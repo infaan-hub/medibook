@@ -33,21 +33,67 @@ interface PushRow {
   is_active: boolean;
 }
 
+interface DbIdentity {
+  userId: number | null;
+  role: string;
+  mode: string;
+  isSuperuser?: boolean;
+}
+
 const state = vi.hoisted(() => ({
   rows: [] as PushRow[],
   nextId: 100,
+  identity: null as DbIdentity | null,
+  /** Simulates a concurrent insert between lookup and create (unique race). */
+  hideEndpointOnce: null as string | null,
   user: { id: 5, role: "patient", is_active: true, is_superuser: false, email: "p@example.test" },
 }));
 
+/** Mirrors the row-level security policies on notifications_pushsubscription. */
+function canSee(row: PushRow): boolean {
+  const identity = state.identity;
+  if (!identity) return true;
+  const privileged =
+    identity.mode === "system" ||
+    identity.mode === "auth" ||
+    identity.role === "admin" ||
+    identity.role === "coordinator" ||
+    identity.isSuperuser === true;
+  return privileged || row.user_id === identity.userId;
+}
+
+function uniqueEndpointError(): Error {
+  const error = new Error("Unique constraint failed on the fields: (`endpoint`)");
+  (error as { code?: string }).code = "P2002";
+  return error;
+}
+
 vi.mock("@/lib/db", () => ({
-  withDatabaseIdentity: (_identity: unknown, fn: () => Promise<unknown>) => fn(),
+  withDatabaseIdentity: async (
+    identity: DbIdentity,
+    fn: () => Promise<unknown>
+  ) => {
+    const previous = state.identity;
+    state.identity = identity;
+    try {
+      return await fn();
+    } finally {
+      state.identity = previous;
+    }
+  },
   prisma: {
     pushSubscription: {
       findUnique: async ({ where }: { where: { endpoint?: string; id?: number } }) => {
         if (where.endpoint !== undefined) {
-          return state.rows.find((row) => row.endpoint === where.endpoint) ?? null;
+          if (state.hideEndpointOnce === where.endpoint) {
+            state.hideEndpointOnce = null;
+            return null;
+          }
+          const row = state.rows.find((candidate) => candidate.endpoint === where.endpoint);
+          return row && canSee(row) ? { ...row } : null;
         }
-        return state.rows.find((row) => row.id === where.id) ?? null;
+        const row = state.rows.find((candidate) => candidate.id === where.id);
+        return row && canSee(row) ? { ...row } : null;
       },
       update: async ({
         where,
@@ -57,11 +103,24 @@ vi.mock("@/lib/db", () => ({
         data: Partial<PushRow>;
       }) => {
         const row = state.rows.find((candidate) => candidate.id === where.id);
-        if (!row) throw new Error("record not found");
+        if (!row || !canSee(row)) throw new Error("record not found");
+        const next = { ...row, ...data };
+        if (!canSee(next)) throw new Error("new row violates row-level security policy");
+        if (
+          data.endpoint !== undefined &&
+          state.rows.some(
+            (candidate) => candidate.id !== row.id && candidate.endpoint === data.endpoint
+          )
+        ) {
+          throw uniqueEndpointError();
+        }
         Object.assign(row, data);
         return { ...row };
       },
       create: async ({ data }: { data: Omit<PushRow, "id" | "fcm_token" | "device_info" | "is_active"> }) => {
+        if (state.rows.some((candidate) => candidate.endpoint === data.endpoint)) {
+          throw uniqueEndpointError();
+        }
         const row: PushRow = {
           fcm_token: "",
           device_info: {},
@@ -69,12 +128,14 @@ vi.mock("@/lib/db", () => ({
           ...data,
           id: state.nextId++,
         };
+        if (!canSee(row)) throw new Error("new row violates row-level security policy");
         state.rows.push(row);
         return { ...row };
       },
       delete: async ({ where }: { where: { id: number } }) => {
         const index = state.rows.findIndex((row) => row.id === where.id);
-        if (index >= 0) state.rows.splice(index, 1);
+        if (index < 0 || !canSee(state.rows[index])) throw new Error("record not found");
+        state.rows.splice(index, 1);
         return {};
       },
     },
@@ -125,6 +186,8 @@ beforeAll(() => {
 
 beforeEach(() => {
   state.rows = [];
+  state.identity = null;
+  state.hideEndpointOnce = null;
   vi.spyOn(console, "log").mockImplementation(() => undefined);
   vi.spyOn(console, "warn").mockImplementation(() => undefined);
 });
@@ -214,6 +277,20 @@ describe("POST /api/push/update — authenticated registration", () => {
     expect(state.rows).toHaveLength(1);
     expect(state.rows[0].id).toBe(41);
     expect(state.rows[0].user_id).toBe(5);
+  });
+
+  it("re-reads and updates the winning row when create races a concurrent insert (P2002)", async () => {
+    seed({ id: 41, endpoint: "https://fcm.example/RACE", user_id: 99, is_active: false });
+    state.hideEndpointOnce = "https://fcm.example/RACE";
+    const token = await signAccessToken(5);
+
+    const res = await post({ newSubscription: freshSubscription("https://fcm.example/RACE") }, token);
+
+    expect(res.status).toBe(200);
+    expect(state.rows).toHaveLength(1);
+    expect(state.rows[0].id).toBe(41);
+    expect(state.rows[0].user_id).toBe(5);
+    expect(state.rows[0].is_active).toBe(true);
   });
 });
 

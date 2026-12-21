@@ -4,7 +4,7 @@
  *
  * Realtime events are only emitted AFTER the corresponding DB write succeeds.
  */
-import { prisma } from "./db";
+import { prisma, withDatabaseIdentity } from "./db";
 import { dateStr } from "./serialize";
 import { pushEvent, pushEventAll } from "./realtime";
 import { sendWebPushBounded, type PushResult } from "./push";
@@ -53,6 +53,25 @@ function versionOf(date: Date | undefined): number {
 }
 
 /**
+ * Notifications are server-generated for ANY recipient (a doctor confirming
+ * an appointment, an RCH request being accepted, a login OTP, …). Under RLS
+ * the caller identity is not privileged, so creating the inbox row for the
+ * recipient and reading that recipient's push subscriptions would be blocked
+ * (the policy only allows the recipient's own rows). Run the whole
+ * create → push fan-out under the system identity.
+ */
+const NOTIFY_SYSTEM_IDENTITY = {
+  userId: null,
+  role: "admin",
+  mode: "system" as const,
+  isSuperuser: true,
+};
+
+function withSystemIdentity<T>(fn: () => Promise<T>): Promise<T> {
+  return withDatabaseIdentity(NOTIFY_SYSTEM_IDENTITY, fn);
+}
+
+/**
  * Create an inbox row, push it live, and attempt web push delivery.
  *
  * `notifyWithPush` also hands back the push result, so callers that must
@@ -67,39 +86,41 @@ export async function notifyWithPush(
   /** Overrides the default title for this notification type (push + inbox). */
   title?: string
 ): Promise<{ notification: Notification; push: PushResult }> {
-  const notification = await prisma.notification.create({
-    data: {
-      recipient_id: recipientId,
-      notification_type: notificationType as NotificationType,
-      title: title ?? TITLES[notificationType] ?? "MediBook update",
-      message,
-      ...(appointmentId != null ? { related_appointment_id: appointmentId } : {}),
-    },
-  });
+  return withSystemIdentity(async () => {
+    const notification = await prisma.notification.create({
+      data: {
+        recipient_id: recipientId,
+        notification_type: notificationType as NotificationType,
+        title: title ?? TITLES[notificationType] ?? "MediBook update",
+        message,
+        ...(appointmentId != null ? { related_appointment_id: appointmentId } : {}),
+      },
+    });
 
-  // DB write succeeded → safe to emit realtime + push.
-  pushEvent([recipientId], "notification.created", notificationPayload(notification), {
-    version: versionOf(notification.updated_at),
-    entityId: notification.id,
-  });
+    // DB write succeeded → safe to emit realtime + push.
+    pushEvent([recipientId], "notification.created", notificationPayload(notification), {
+      version: versionOf(notification.updated_at),
+      entityId: notification.id,
+    });
 
-  // Awaited, not fire-and-forget: on Vercel the instance can be frozen the
-  // moment this response returns, which would abort the push to FCM/APNs and
-  // leave the user with an inbox entry and no OS notification. The realtime
-  // event above is already synchronous, so ordering is unaffected.
-  const push = await sendWebPushBounded(recipientId, {
-    title: notification.title,
-    body: message,
-    url: appointmentId != null ? `/appointments/${appointmentId}` : "/notifications",
-    appointment_id: appointmentId ?? undefined,
-    notification_id: notification.id,
-    tag:
-      notificationType === "appointment_reminder" && appointmentId != null
-        ? `reminder-${appointmentId}`
-        : `notification-${notification.id}`,
-  });
+    // Awaited, not fire-and-forget: on Vercel the instance can be frozen the
+    // moment this response returns, which would abort the push to FCM/APNs and
+    // leave the user with an inbox entry and no OS notification. The realtime
+    // event above is already synchronous, so ordering is unaffected.
+    const push = await sendWebPushBounded(recipientId, {
+      title: notification.title,
+      body: message,
+      url: appointmentId != null ? `/appointments/${appointmentId}` : "/notifications",
+      appointment_id: appointmentId ?? undefined,
+      notification_id: notification.id,
+      tag:
+        notificationType === "appointment_reminder" && appointmentId != null
+          ? `reminder-${appointmentId}`
+          : `notification-${notification.id}`,
+    });
 
-  return { notification, push };
+    return { notification, push };
+  });
 }
 
 /** Create an inbox row, push it live, and attempt web push delivery. */

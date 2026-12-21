@@ -100,13 +100,53 @@ function parseRealtimeOrigin(configured: string | undefined): RealtimeOrigin | n
   return { host, secure: scheme === "wss" || scheme === "https" };
 }
 
+interface RealtimeLocation {
+  host: string;
+  protocol: string;
+}
+
+/** Vercel deployment hostnames (`*.vercel.app`). */
+function isVercelHost(host: string): boolean {
+  const bare = host.split(":")[0].toLowerCase();
+  return bare === "vercel.app" || bare.endsWith(".vercel.app");
+}
+
 /** Origin to use for realtime: configured host, else the page's own host. */
-function resolveOrigin(configured: string | undefined): { host: string; secure: boolean } {
+function resolveOrigin(
+  configured: string | undefined,
+  page: RealtimeLocation = window.location
+): RealtimeOrigin {
+  const pageIsHttps = page.protocol === "https:";
   const parsed = parseRealtimeOrigin(configured);
-  if (parsed) return parsed;
+  // Stay same-origin on Vercel: the page host is the live deployment, while
+  // NEXT_PUBLIC_WS_URL can carry an old per-deployment hostname that no longer
+  // resolves. Serverless also cannot upgrade WebSockets, so realtime uses the
+  // same-origin SSE route there.
+  if (!parsed || isVercelHost(page.host) || isVercelHost(parsed.host)) {
+    return { host: page.host, secure: pageIsHttps };
+  }
+  // An HTTPS page can never open ws:// or http:// (mixed content): force TLS
+  // whenever the page itself is secure, even if the configured value was bare
+  // or carried ws:// / http://.
   return {
-    host: window.location.host,
-    secure: window.location.protocol === "https:",
+    host: parsed.host,
+    secure: parsed.secure || pageIsHttps,
+  };
+}
+
+/**
+ * Transport plan for the current page: the resolved origin plus whether a
+ * WebSocket upgrade can work at all. Vercel's serverless runtime has no WS
+ * upgrade, so it goes straight to the same-origin SSE route.
+ */
+function resolveRealtimePlan(
+  configured: string | undefined,
+  page: RealtimeLocation = window.location
+): RealtimeOrigin & { useWebSocket: boolean } {
+  const origin = resolveOrigin(configured, page);
+  return {
+    ...origin,
+    useWebSocket: !isVercelHost(page.host) && !isVercelHost(origin.host),
   };
 }
 
@@ -220,6 +260,7 @@ class RealtimeClient {
     this.closing = true;
     this.socket?.close();
     this.socket = null;
+    this.cleanupSSE();
     this.closing = false;
     this.setConnected(false);
     this.attempts = 0;
@@ -340,6 +381,9 @@ class RealtimeClient {
 
   private cleanupSSE(): void {
     if (this.eventSource) {
+      this.eventSource.onopen = null;
+      this.eventSource.onmessage = null;
+      this.eventSource.onerror = null;
       this.eventSource.close();
       this.eventSource = null;
     }
@@ -360,7 +404,16 @@ class RealtimeClient {
     // the scheme is applied exactly once: prefixing a value that still carried
     // "https://" produced "wss://https//host", which cannot resolve.
     const configuredWs = process.env.NEXT_PUBLIC_WS_URL as string | undefined;
-    const { host: realtimeHost, secure } = resolveOrigin(configuredWs);
+    const { host: realtimeHost, secure, useWebSocket } = resolveRealtimePlan(configuredWs);
+
+    // Serverless hosts (Vercel) cannot upgrade WebSockets; the SSE route is
+    // same-origin, so skip the doomed WS attempt (and its mixed-content risk)
+    // entirely.
+    if (!useWebSocket) {
+      this.preferSse = true;
+      this.openSSE();
+      return;
+    }
 
     // Prefer WebSocket. If the deployment rejects the upgrade, use the
     // realtime SSE fallback; screens never compensate with periodic polling.
@@ -670,4 +723,4 @@ export function useRealtimeSync({
 }
 
 /** Exported for unit tests: entity version key + stale-version rule. */
-export const __test = { entityKey, RealtimeClient, parseRealtimeOrigin, resolveOrigin };
+export const __test = { entityKey, RealtimeClient, parseRealtimeOrigin, resolveOrigin, resolveRealtimePlan };
