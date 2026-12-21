@@ -1988,6 +1988,12 @@
     "openMchCard": "Fungua kadi ya MCH",
     "rch4CardTitle": "Kadi ya RCH4 ya Wizara ya Afya Zanzibar",
     "rch4CardDesc": "Imejazwa kiotomatiki kutoka taarifa hizi na iko tayari kuchapishwa.",
+    "clinicTitle": "Kliniki ya RCH",
+    "clinicDesc": "Wagonjwa wote waliosajiliwa katika kliniki ya ANC. Fungua mhusika kudumisha taarifa zake za RCH4.",
+    "clinicCount": "Wagonjwa {{count}}",
+    "clinicDetailDesc": "Taarifa za ombi, rekodi ya RCH4 na hatua za huduma kwa mhusika huyu.",
+    "backToClinic": "Rudi kwenye kliniki ya RCH",
+    "unableToLoadRecords": "Imeshindikana kupakia taarifa za RCH.",
     "med": {
       "ironFolic": "Chuma na asidi ya foliki",
       "iptp": "Kinga ya malaria IPTp-SP",

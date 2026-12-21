@@ -1988,6 +1988,12 @@
     "openMchCard": "Ouvrir la carte MCH",
     "rch4CardTitle": "Carte RCH4 du ministère de la Santé de Zanzibar",
     "rch4CardDesc": "Pré-remplie à partir de ce dossier et prête à imprimer.",
+    "clinicTitle": "Clinique RCH",
+    "clinicDesc": "Toutes les patientes enregistrées à la clinique ANC. Ouvrez une patiente pour tenir à jour son dossier RCH4.",
+    "clinicCount": "{{count}} patientes",
+    "clinicDetailDesc": "Détails de la demande, dossier RCH4 et actions de soins pour cette patiente.",
+    "backToClinic": "Retour à la clinique RCH",
+    "unableToLoadRecords": "Impossible de charger les dossiers RCH.",
     "med": {
       "ironFolic": "Fer et acide folique",
       "iptp": "Prévention du paludisme IPTp-SP",

@@ -1988,6 +1988,12 @@
     "openMchCard": "Abrir tarjeta MCH",
     "rch4CardTitle": "Tarjeta RCH4 del Ministerio de Salud de Zanzíbar",
     "rch4CardDesc": "Rellenada automáticamente desde este expediente y lista para imprimir.",
+    "clinicTitle": "Clínica RCH",
+    "clinicDesc": "Todas las pacientes registradas en la clínica ANC. Abra una paciente para mantener su expediente RCH4.",
+    "clinicCount": "{{count}} pacientes",
+    "clinicDetailDesc": "Detalles de la solicitud, el expediente RCH4 y las acciones de atención de esta paciente.",
+    "backToClinic": "Volver a la clínica RCH",
+    "unableToLoadRecords": "No se pudieron cargar los expedientes RCH.",
     "med": {
       "ironFolic": "Hierro y ácido fólico",
       "iptp": "Prevención de malaria IPTp-SP",

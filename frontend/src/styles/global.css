@@ -4905,6 +4905,13 @@ button.treat-rec-link:disabled { opacity: 0.55; cursor: not-allowed; }
 .rch-toolbar { flex-wrap: wrap; margin-bottom: 0 !important; }
 .rch-toolbar .admin-filter-tabs { flex-wrap: wrap; }
 .rch-patient-empty { display: flex; flex-direction: column; gap: 14px; }
+.rch-clinic-list { display: flex; flex-direction: column; gap: 10px; }
+.rch-clinic-row { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border: 1px solid #e3eaf0; border-radius: 12px; background: #fff; color: #17384a; text-decoration: none; transition: border-color .15s ease; }
+.rch-clinic-row:hover { border-color: #0a9f94; text-decoration: none; }
+.rch-clinic-row__main { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
+.rch-clinic-row__main strong { font-size: 14px; }
+.rch-clinic-row__main small { color: #82909d; font-size: 12px; }
+.rch-clinic-row > svg { color: #82909d; flex: 0 0 auto; }
 .rch-section-links { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
 .rch-section-link { display: flex; flex-direction: column; gap: 3px; padding: 12px 14px; border: 1px solid #dce6eb; border-radius: 12px; background: #fbfdfe; color: #17384a; text-decoration: none; transition: border-color .15s ease, background .15s ease; }
 .rch-section-link:hover { border-color: #0a9f94; background: #f2fbf9; text-decoration: none; }

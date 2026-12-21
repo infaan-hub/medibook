@@ -1,0 +1,251 @@
+/**
+ * Shared RCH clinic pages:
+ *  - /rch            every patient registered in the ANC clinic (all RCH
+ *                    requests) with a Register patient button;
+ *  - /rch/clinic/:id one request's clinic page: request details, the RCH4
+ *                    record editor and the accept/complete/card actions.
+ *
+ * Staff only; patients are sent to their own MCH Clinic screens.
+ */
+import { useCallback, useEffect, useState } from "react";
+import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
+import { useTranslation } from "react-i18next";
+import { ArrowLeft, ChevronRight, Search, UserPlus } from "lucide-react";
+import { apiGet } from "../api/client";
+import { getCoordinatorDoctors } from "../api/coordinator";
+import { Card, EmptyState, ErrorState, Skeleton } from "../components/ui";
+import { useSession } from "../state/app-context";
+import { useRealtimeSync } from "../realtime/socket";
+import { RchRequestCard, type StaffRole } from "./rch-staff";
+import { rchPatientName, rchStatusLabel, rchStatusMeta } from "./rch-shared";
+
+function staffRoleOf(role: string | undefined): StaffRole {
+  if (role === "admin") return "admin";
+  if (role === "coordinator") return "coordinator";
+  return "doctor";
+}
+
+/* --------------------------------- /rch ----------------------------------- */
+
+export function RchClinicListScreen() {
+  const { t } = useTranslation();
+  const { user } = useSession();
+  const [items, setItems] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [search, setSearch] = useState("");
+
+  const load = useCallback(
+    async (silent = false) => {
+      if (!silent) setLoading(true);
+      setError("");
+      try {
+        const res = await apiGet<any[]>("/rch/");
+        setItems(res.data ?? []);
+      } catch (e: any) {
+        setError(e?.message || t("rch.unableToLoadRecords"));
+      } finally {
+        if (!silent) setLoading(false);
+      }
+    },
+    [t]
+  );
+
+  useEffect(() => {
+    // Staff clinic: patients use /mch-clinic, so don't fetch for them.
+    if (user?.role === "patient") return;
+    void load();
+  }, [load, user?.role]);
+
+  useRealtimeSync({
+    refresh: () => {
+      void load(true);
+    },
+    events: ["platform.data.updated"],
+    resources: ["rch"],
+  });
+
+  if (user?.role === "patient") return <Navigate to="/mch-clinic" replace />;
+  if (loading) {
+    return (
+      <div className="page admin-form-page">
+        <Skeleton lines={6} />
+      </div>
+    );
+  }
+  if (error) {
+    return (
+      <div className="page admin-form-page">
+        <ErrorState message={error} onRetry={() => void load()} />
+      </div>
+    );
+  }
+
+  const query = search.trim().toLowerCase();
+  const filtered = query
+    ? items.filter((r) =>
+        [
+          String(r.id),
+          rchPatientName(r),
+          String(r.record?.anc_number ?? ""),
+          String(r.preferred_clinic ?? ""),
+          String(r.patient?.phone ?? ""),
+          String(r.phone ?? ""),
+        ]
+          .join(" ")
+          .toLowerCase()
+          .includes(query)
+      )
+    : items;
+
+  return (
+    <div className="page admin-form-page">
+      <div className="doctor-page-header">
+        <div>
+          <p className="doctor-eyebrow">{t("rch.eyebrow")}</p>
+          <h1>{t("rch.clinicTitle")}</h1>
+          <p>{t("rch.clinicDesc")}</p>
+        </div>
+        <div className="doctor-header-actions">
+          <Link to="/rch/new" className="doctor-primary-button">
+            <UserPlus size={16} /> {t("rch.registerPatient")}
+          </Link>
+        </div>
+      </div>
+
+      <Card className="admin-table-card rch-toolbar-card">
+        <div className="admin-table-toolbar rch-toolbar">
+          <div className="admin-search">
+            <Search size={16} />
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder={t("rch.searchPlaceholder")}
+              aria-label={t("rch.searchPlaceholder")}
+            />
+          </div>
+          <span className="rch-hint">{t("rch.clinicCount", { count: filtered.length })}</span>
+        </div>
+      </Card>
+
+      {filtered.length === 0 ? (
+        <Card className="admin-table-card">
+          <EmptyState
+            title={items.length === 0 ? t("rch.emptyTitle") : t("rch.noResultsTitle")}
+            description={items.length === 0 ? t("rch.emptyDesc") : t("rch.noResultsDesc")}
+          />
+        </Card>
+      ) : (
+        <div className="rch-clinic-list">
+          {filtered.map((r) => {
+            const meta = rchStatusMeta(r.status);
+            return (
+              <Link key={r.id} to={`/rch/clinic/${r.id}`} className="rch-clinic-row">
+                <div className="rch-clinic-row__main">
+                  <strong>{rchPatientName(r)}</strong>
+                  <small>
+                    {t("rch.caseNumber", { id: r.id })} · {t("rch.fields.anc_number")}:{" "}
+                    {r.record?.anc_number || t("rch.notRecorded")}
+                    {r.preferred_clinic ? ` · ${r.preferred_clinic}` : ""}
+                  </small>
+                </div>
+                <span className={`psych-case-status psych-case-status--${meta.tone}`}>
+                  {rchStatusLabel(r.status, t)}
+                </span>
+                <ChevronRight size={16} />
+              </Link>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ----------------------------- /rch/clinic/:id ---------------------------- */
+
+export function RchClinicDetailScreen() {
+  const { t } = useTranslation();
+  const params = useParams();
+  const navigate = useNavigate();
+  const { user } = useSession();
+  const requestId = Number(params.id);
+
+  const [request, setRequest] = useState<any>(null);
+  const [doctors, setDoctors] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  const role = staffRoleOf(user?.role);
+
+  const load = useCallback(
+    async (silent = false) => {
+      if (!silent) setLoading(true);
+      setError("");
+      try {
+        const res = await apiGet<any>("/rch/", { id: String(requestId) });
+        setRequest(res.data);
+        if (user?.role === "coordinator") {
+          try {
+            const roster = await getCoordinatorDoctors(new Date().toISOString().slice(0, 10));
+            setDoctors(roster.data ?? []);
+          } catch {
+            setDoctors([]);
+          }
+        }
+      } catch (e: any) {
+        // A just-deleted request sends the user back to the clinic list.
+        if (e?.status === 404) navigate("/rch", { replace: true });
+        else setError(e?.message || t("rch.recordLoadError"));
+      } finally {
+        if (!silent) setLoading(false);
+      }
+    },
+    [requestId, navigate, t, user?.role]
+  );
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  if (user?.role === "patient") return <Navigate to="/mch-clinic" replace />;
+  if (!Number.isInteger(requestId) || requestId <= 0) return <Navigate to="/rch" replace />;
+  if (loading) {
+    return (
+      <div className="page admin-form-page">
+        <Skeleton lines={6} />
+      </div>
+    );
+  }
+  if (error || !request) {
+    return (
+      <div className="page admin-form-page">
+        <ErrorState message={error || t("rch.recordLoadError")} onRetry={() => void load()} />
+      </div>
+    );
+  }
+
+  return (
+    <div className="page admin-form-page">
+      <div className="doctor-page-header">
+        <div>
+          <p className="doctor-eyebrow">{t("rch.eyebrow")}</p>
+          <h1>{t("rch.caseNumber", { id: request.id })}</h1>
+          <p>{t("rch.clinicDetailDesc")}</p>
+        </div>
+        <div className="doctor-header-actions">
+          <Link to="/rch" className="doctor-outline-button">
+            <ArrowLeft size={16} /> {t("rch.backToClinic")}
+          </Link>
+        </div>
+      </div>
+
+      <RchRequestCard
+        r={request}
+        role={role}
+        doctors={doctors.filter((doctor: any) => doctor.is_available)}
+        onChanged={() => void load(true)}
+      />
+    </div>
+  );
+}

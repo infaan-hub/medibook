@@ -1988,6 +1988,12 @@
     "openMchCard": "MCH-Karte öffnen",
     "rch4CardTitle": "RCH4-Karte des Gesundheitsministeriums Sansibar",
     "rch4CardDesc": "Automatisch aus dieser Akte ausgefüllt und druckbereit.",
+    "clinicTitle": "RCH-Klinik",
+    "clinicDesc": "Alle in der ANC-Klinik registrierten Patientinnen. Öffnen Sie eine Patientin, um ihre RCH4-Akte zu pflegen.",
+    "clinicCount": "{{count}} Patientinnen",
+    "clinicDetailDesc": "Anfragedetails, die RCH4-Akte und die Versorgungsaktionen für diese Patientin.",
+    "backToClinic": "Zurück zur RCH-Klinik",
+    "unableToLoadRecords": "RCH-Datensätze konnten nicht geladen werden.",
     "med": {
       "ironFolic": "Eisen und Folsäure",
       "iptp": "IPTp-SP Malaria-Vorsorge",

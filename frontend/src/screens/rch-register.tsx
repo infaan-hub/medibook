@@ -22,18 +22,6 @@ import { Button, Card } from "../components/ui";
 import { useSession, useToast } from "../state/app-context";
 import { rchDay } from "./rch-shared";
 
-/** /rch → the signed-in user's RCH home. */
-export function RchHomeRedirect() {
-  const { user } = useSession();
-  // RequireSession already sends guests to /login.
-  if (!user) return null;
-  if (user.role === "patient") return <Navigate to="/mch-clinic" replace />;
-  if (user.role === "doctor") return <Navigate to="/doctor/rch" replace />;
-  if (user.role === "coordinator") return <Navigate to="/coordinator/rch" replace />;
-  if (user.role === "admin") return <Navigate to="/admin/rch" replace />;
-  return <Navigate to="/dashboard" replace />;
-}
-
 interface PatientOption {
   id: number;
   username: string;

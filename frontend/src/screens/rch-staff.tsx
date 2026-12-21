@@ -42,7 +42,7 @@ import {
   rchStatusMeta,
 } from "./rch-shared";
 
-type StaffRole = "doctor" | "coordinator" | "admin";
+export type StaffRole = "doctor" | "coordinator" | "admin";
 
 export function DoctorRchScreen() {
   return <RchStaffScreen role="doctor" />;
@@ -248,7 +248,7 @@ export function RchStaffScreen({ role }: { role: StaffRole }) {
   );
 }
 
-function RchRequestCard({
+export function RchRequestCard({
   r,
   role,
   doctors,
