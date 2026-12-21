@@ -1977,6 +1977,9 @@
     "docTitle": "Bestätigung des Gesundheitspersonals",
     "docHint": "Bestätigen Sie, wer die Mutter untersucht hat. Der Name wird aus Ihrem Konto übernommen und kann bearbeitet werden.",
     "openRecord": "Akte öffnen",
+    "continueCare": "Weiter mit Mutter- und Kindgesundheit",
+    "sectionFilled": "Ausgefüllt",
+    "sectionNotFilled": "Noch nicht ausgefüllt",
     "med": {
       "ironFolic": "Eisen und Folsäure",
       "iptp": "IPTp-SP Malaria-Vorsorge",

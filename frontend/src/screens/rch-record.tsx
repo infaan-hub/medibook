@@ -82,6 +82,33 @@ function asText(value: unknown): string {
   return String(value);
 }
 
+/** Has this RCH4 section been filled (any of its fields carries data)? */
+function sectionFilled(record: any, section: Section): boolean {
+  if (!record) return false;
+  if (section === "lab") {
+    return LAB_TESTS.some(
+      (test) => record[test.key] || record[test.statusKey] || (test.extraKey && record[test.extraKey])
+    );
+  }
+  if (section === "med") {
+    return MED_FIELDS.some((field) => record[field.key]) || Boolean(record.other_medication);
+  }
+  if (section === "plan") {
+    return Boolean(
+      record.doctor_assessment ||
+        record.advice_health_education ||
+        record.referral_required ||
+        record.referral_details ||
+        record.next_anc_date
+    );
+  }
+  return Boolean(
+    record.healthcare_worker_name ||
+      record.professional_registration_number ||
+      record.clinical_notes
+  );
+}
+
 export function RchRecordScreen() {
   const { t } = useTranslation();
   const params = useParams();
@@ -91,7 +118,11 @@ export function RchRecordScreen() {
 
   const id = Number(params.id);
   const raw = String(params["*"] ?? "").split("/")[0];
-  const section: Section = (SECTIONS as readonly string[]).includes(raw) ? (raw as Section) : "lab";
+  // /rch/:id is the mother-information hub; /rch/:id/<section> edits one of
+  // the RCH4 sections (6–9).
+  const section: Section | null = (SECTIONS as readonly string[]).includes(raw)
+    ? (raw as Section)
+    : null;
 
   const [request, setRequest] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -151,13 +182,15 @@ export function RchRecordScreen() {
     setSaving(true);
     try {
       // yes/no radio → boolean for the API.
-      const res = await apiPost<any>("/rch/?action=update_record", {
+      await apiPost<any>("/rch/?action=update_record", {
         id,
         ...form,
         referral_required: form.referral_required === "yes",
       });
-      if (res.data) setRequest(res.data);
       notify("success", t("rch.recordSaved"));
+      // A filled section returns to the record home, where the mother's
+      // information is always shown together with sections 6–9.
+      navigate(`/rch/${id}`);
     } catch (e: any) {
       notify("error", e?.message || t("rch.recordSaveError"));
     } finally {
@@ -167,6 +200,7 @@ export function RchRecordScreen() {
 
   if (user?.role === "patient") return <Navigate to="/mch-clinic" replace />;
   if (!Number.isInteger(id) || id <= 0) return <Navigate to="/rch" replace />;
+  if (raw && !section) return <Navigate to={`/rch/${id}`} replace />;
   if (loading) {
     return (
       <div className="page admin-form-page">
@@ -201,19 +235,21 @@ export function RchRecordScreen() {
       </div>
 
       <Card className="admin-table-card">
-        <div className="rch-tabs" role="tablist" aria-label={t("rch.recordSections")}>
-          {SECTIONS.map((item) => (
-            <Link
-              key={item}
-              to={`/rch/${id}/${item}`}
-              role="tab"
-              aria-selected={section === item}
-              className={`rch-tab${section === item ? " rch-tab--active" : ""}`}
-            >
-              {t(`rch.recordSection.${item}`)}
-            </Link>
-          ))}
-        </div>
+        {section && (
+          <div className="rch-tabs" role="tablist" aria-label={t("rch.recordSections")}>
+            {SECTIONS.map((item) => (
+              <Link
+                key={item}
+                to={`/rch/${id}/${item}`}
+                role="tab"
+                aria-selected={section === item}
+                className={`rch-tab${section === item ? " rch-tab--active" : ""}`}
+              >
+                {t(`rch.recordSection.${item}`)}
+              </Link>
+            ))}
+          </div>
+        )}
 
         <section className="rch-section">
           <div className="rch-section__head">
@@ -244,19 +280,45 @@ export function RchRecordScreen() {
           )}
         </section>
 
-        <section className="rch-section">
-          {section === "lab" && <LabForm form={form} update={update} />}
-          {section === "med" && <MedForm form={form} update={update} />}
-          {section === "plan" && <PlanForm form={form} update={update} />}
-          {section === "doc" && <DocForm form={form} update={update} />}
-        </section>
+        {section ? (
+          <>
+            <section className="rch-section">
+              {section === "lab" && <LabForm form={form} update={update} />}
+              {section === "med" && <MedForm form={form} update={update} />}
+              {section === "plan" && <PlanForm form={form} update={update} />}
+              {section === "doc" && <DocForm form={form} update={update} />}
+            </section>
 
-        {!editing && (
-          <div className="admin-form-actions">
-            <Button type="button" loading={saving} onClick={() => void save()}>
-              <Save size={16} /> {t("rch.saveRecord")}
-            </Button>
-          </div>
+            {!editing && (
+              <div className="admin-form-actions">
+                <Button type="button" loading={saving} onClick={() => void save()}>
+                  <Save size={16} /> {t("rch.saveRecord")}
+                </Button>
+              </div>
+            )}
+          </>
+        ) : (
+          <section className="rch-section">
+            <div className="rch-section__head">
+              <span className="rch-section__letter">6–9</span>
+              <h3>{t("rch.continueCare")}</h3>
+            </div>
+            <div className="rch-section-links">
+              {SECTIONS.map((item) => {
+                const filled = sectionFilled(record, item);
+                return (
+                  <Link
+                    key={item}
+                    to={`/rch/${id}/${item}`}
+                    className={`rch-section-link${filled ? " rch-section-link--filled" : ""}`}
+                  >
+                    <strong>{t(`rch.recordSection.${item}`)}</strong>
+                    <small>{filled ? t("rch.sectionFilled") : t("rch.sectionNotFilled")}</small>
+                  </Link>
+                );
+              })}
+            </div>
+          </section>
         )}
       </Card>
     </div>

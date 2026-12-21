@@ -1977,6 +1977,9 @@
     "docTitle": "Uthibitisho wa mhudumu wa afya",
     "docHint": "Thibitisha aliyemchunguza mama. Jina hujazwa kutoka akaunti yako na linaweza kuhaririwa.",
     "openRecord": "Fungua taarifa",
+    "continueCare": "Endelea na afya ya mama na mtoto",
+    "sectionFilled": "Imejazwa",
+    "sectionNotFilled": "Bado haijajazwa",
     "med": {
       "ironFolic": "Chuma na asidi ya foliki",
       "iptp": "Kinga ya malaria IPTp-SP",

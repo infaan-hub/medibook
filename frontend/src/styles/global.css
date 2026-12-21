@@ -4905,10 +4905,28 @@ button.treat-rec-link:disabled { opacity: 0.55; cursor: not-allowed; }
 .rch-toolbar { flex-wrap: wrap; margin-bottom: 0 !important; }
 .rch-toolbar .admin-filter-tabs { flex-wrap: wrap; }
 .rch-patient-empty { display: flex; flex-direction: column; gap: 14px; }
+.rch-section-links { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+.rch-section-link { display: flex; flex-direction: column; gap: 3px; padding: 12px 14px; border: 1px solid #dce6eb; border-radius: 12px; background: #fbfdfe; color: #17384a; text-decoration: none; transition: border-color .15s ease, background .15s ease; }
+.rch-section-link:hover { border-color: #0a9f94; background: #f2fbf9; text-decoration: none; }
+.rch-section-link strong { font-size: 13px; font-weight: 650; }
+.rch-section-link small { color: #82909d; font-size: 11px; font-weight: 600; }
+.rch-section-link--filled { border-color: #bfe6d5; background: #f1fbf6; }
+.rch-section-link--filled small { color: #146c50; }
+.rch-lab-row { display: grid; grid-column: 1 / -1; grid-template-columns: 1fr 1fr auto; gap: 10px; align-items: end; padding-bottom: 10px; border-bottom: 1px solid #edf1f4; }
+.rch-med-row { display: flex; flex-direction: column; gap: 6px; }
+.rch-med-row strong { color: #17384a; font-size: 13px; }
+.rch-chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.rch-chip { display: inline-flex; align-items: center; gap: 5px; padding: 6px 11px; border: 1px solid #dce6eb; border-radius: 99px; background: #fff; color: #536b7a; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.rch-chip:hover { border-color: #0a9f94; color: #087f79; }
+.rch-chip--active { border-color: #0a9f94; background: #e4f8f5; color: #087f79; }
+.rch-referral { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin: 0; padding: 10px 12px; border: 1px solid #dce6eb; border-radius: 10px; }
+.rch-referral legend { padding: 0 4px; color: #82909d; font-size: 10px; font-weight: 650; letter-spacing: .04em; text-transform: uppercase; }
+.rch-referral .rch-check { padding: 6px 10px; }
 @media (max-width: 980px) {
   .rch-grid, .rch-form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 640px) {
   .rch-grid, .rch-form-grid, .rch-check-grid { grid-template-columns: 1fr; }
   .rch-tab { padding: 7px 10px; font-size: 11px; }
+  .rch-lab-row { grid-template-columns: 1fr; }
 }

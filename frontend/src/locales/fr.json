@@ -1977,6 +1977,9 @@
     "docTitle": "Confirmation du professionnel de santé",
     "docHint": "Confirmez qui a évalué la mère. Le nom est repris de votre compte et peut être modifié.",
     "openRecord": "Ouvrir le dossier",
+    "continueCare": "Continuer avec la santé maternelle et infantile",
+    "sectionFilled": "Rempli",
+    "sectionNotFilled": "Pas encore rempli",
     "med": {
       "ironFolic": "Fer et acide folique",
       "iptp": "Prévention du paludisme IPTp-SP",

@@ -1977,6 +1977,9 @@
     "docTitle": "Confirmación del profesional de salud",
     "docHint": "Confirme quién evaluó a la madre. El nombre se rellena desde su cuenta y puede editarse.",
     "openRecord": "Abrir expediente",
+    "continueCare": "Continuar con salud maternoinfantil",
+    "sectionFilled": "Completado",
+    "sectionNotFilled": "Aún sin completar",
     "med": {
       "ironFolic": "Hierro y ácido fólico",
       "iptp": "Prevención de malaria IPTp-SP",

@@ -486,7 +486,7 @@ function RchRequestCard({
 
       <div className="rch-actions">
         {r.status !== "pending" && (
-          <Link to={`/rch/${r.id}/lab`} className="doctor-outline-button">
+          <Link to={`/rch/${r.id}`} className="doctor-outline-button">
             <FileText size={16} /> {t("rch.openRecord")}
           </Link>
         )}

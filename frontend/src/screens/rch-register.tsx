@@ -357,7 +357,8 @@ export function RchRegisterScreen() {
         // ignore
       }
       notify("success", t("rch.wizard.registered", { id: res?.data?.id ?? "" }));
-      navigate(`/rch/${res.data.id}/lab`);
+      // The record home shows the registered mother and the 6–9 section links.
+      navigate(`/rch/${res.data.id}`);
     } catch (e: any) {
       setError(e?.message || t("rch.registerError"));
     } finally {
