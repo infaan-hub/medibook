@@ -1680,10 +1680,10 @@
   "mch": {
     "eyebrow": "Maternal and Child Health",
     "service": "Maternal and Child Health (MCH) Clinic",
-    "subtitle": "Request antenatal care at the MCH Clinic. Your RCH4 card and record unlock once the RCH team accepts your request.",
+    "subtitle": "Your antenatal record and RCH4 card from the MCH Clinic. A doctor or coordinator registers you at the clinic.",
     "requestService": "Request MCH Clinic",
-    "noRequests": "No MCH Clinic requests yet",
-    "noRequestsDesc": "Request the MCH Clinic to start your antenatal care journey.",
+    "noRequests": "Not registered yet",
+    "noRequestsDesc": "A doctor or coordinator at the MCH Clinic registers you. Your information and RCH4 card appear here afterwards.",
     "unableToLoad": "Could not load your MCH Clinic requests.",
     "failed": "Could not submit your MCH Clinic request.",
     "failedToOpenReport": "Could not open the RCH4 card.",

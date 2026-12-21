@@ -288,12 +288,14 @@ async function expectStatus(promise: Promise<unknown>, status: number): Promise<
 
 /* ============================ request creation ============================ */
 
-describe("createRchRequest — patient MCH Clinic request", () => {
+describe("createRchRequest — staff-only MCH Clinic request", () => {
   it("creates a pending request with trimmed details and broadcasts", async () => {
+    db.user.findUnique.mockResolvedValue({ id: 7, role: "patient" });
     db.tx.rchRequest.findFirst.mockResolvedValue(null);
     db.tx.rchRequest.create.mockResolvedValue(requestRow({ notes: "First pregnancy" }));
 
-    const result = await rch.createRchRequest(PATIENT_ACTOR, {
+    const result = await rch.createRchRequest(DOCTOR_ACTOR, {
+      patient_id: 7,
       preferred_clinic: "  Kivunge MCH Clinic  ",
       preferred_date: "2026-12-01",
       phone: " +255777000111 ",
@@ -325,19 +327,20 @@ describe("createRchRequest — patient MCH Clinic request", () => {
   });
 
   it("refuses a second active request while one is pending or accepted", async () => {
+    db.user.findUnique.mockResolvedValue({ id: 7, role: "patient" });
     db.tx.rchRequest.findFirst.mockResolvedValue({ id: 9 });
 
-    const error = await expectStatus(rch.createRchRequest(PATIENT_ACTOR, {}), 409);
+    const error = await expectStatus(rch.createRchRequest(DOCTOR_ACTOR, { patient_id: 7 }), 409);
 
     expect(error.message).toMatch(/active Maternal and Child Health/i);
     expect(db.tx.rchRequest.create).not.toHaveBeenCalled();
     expect(broadcastPlatformDataUpdated).not.toHaveBeenCalled();
   });
 
-  it("lets only patients request the MCH Clinic, and staff need a patient_id", async () => {
-    // Unknown roles are still refused outright.
-    const unknownError = await expectStatus(rch.createRchRequest(UNKNOWN_ACTOR, {}), 403);
-    expect(unknownError.message).toMatch(/Only patients/i);
+  it("refuses patients and unknown roles, and staff need a patient_id", async () => {
+    // Patients no longer request for themselves: the clinic registers them.
+    await expectStatus(rch.createRchRequest(PATIENT_ACTOR, {}), 403);
+    await expectStatus(rch.createRchRequest(UNKNOWN_ACTOR, {}), 403);
     // Staff may register for a chosen patient, but must choose one.
     for (const staff of [DOCTOR_ACTOR, COORDINATOR_ACTOR, ADMIN_ACTOR]) {
       const error = await expectStatus(rch.createRchRequest(staff, {}), 400);
@@ -384,7 +387,7 @@ describe("createRchRequest — patient MCH Clinic request", () => {
 
   it("rejects an impossible preferred date before opening a transaction", async () => {
     const error = await expectStatus(
-      rch.createRchRequest(PATIENT_ACTOR, { preferred_date: "2026-02-30" }),
+      rch.createRchRequest(DOCTOR_ACTOR, { patient_id: 7, preferred_date: "2026-02-30" }),
       400
     );
     expect(error.message).toMatch(/preferred date/i);

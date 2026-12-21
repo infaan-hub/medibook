@@ -1680,10 +1680,10 @@
   "mch": {
     "eyebrow": "Salud materna e infantil",
     "service": "Clínica de Salud Materna e Infantil (MCH)",
-    "subtitle": "Solicite atención prenatal en la clínica MCH. Su tarjeta RCH4 y su expediente se desbloquean cuando el equipo RCH acepta su solicitud.",
+    "subtitle": "Su expediente prenatal y tarjeta RCH4 de la clínica MCH. Un médico o coordinador la registra en la clínica.",
     "requestService": "Solicitar clínica MCH",
-    "noRequests": "Aún no hay solicitudes a la clínica MCH",
-    "noRequestsDesc": "Solicite la clínica MCH para comenzar su control prenatal.",
+    "noRequests": "Aún no registrada",
+    "noRequestsDesc": "Un médico o coordinador de la clínica MCH la registra. Después, su información y la tarjeta RCH4 aparecerán aquí.",
     "unableToLoad": "No se pudieron cargar sus solicitudes a la clínica MCH.",
     "failed": "No se pudo enviar su solicitud a la clínica MCH.",
     "failedToOpenReport": "No se pudo abrir la tarjeta RCH4.",

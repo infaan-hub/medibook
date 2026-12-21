@@ -1680,10 +1680,10 @@
   "mch": {
     "eyebrow": "Afya ya Mama na Mtoto",
     "service": "Kliniki ya Afya ya Mama na Mtoto (MCH)",
-    "subtitle": "Omba huduma ya kabla ya kujifungua katika Kliniki ya MCH. Kadi yako ya RCH4 na taarifa zako zitapatikana baada ya timu ya RCH kukubali ombi lako.",
+    "subtitle": "Taarifa zako za uzazi na kadi ya RCH4 kutoka Kliniki ya MCH. Daktari au mratibu anakusajili klinikini.",
     "requestService": "Omba Kliniki ya MCH",
-    "noRequests": "Bado hakuna maombi ya Kliniki ya MCH",
-    "noRequestsDesc": "Omba Kliniki ya MCH ili kuanza safari yako ya huduma ya kabla ya kujifungua.",
+    "noRequests": "Bado haujasajiliwa",
+    "noRequestsDesc": "Daktari au mratibu wa Kliniki ya MCH anakusajili. Taarifa zako na kadi ya RCH4 zitaonekana hapa baadaye.",
     "unableToLoad": "Imeshindikana kupakia maombi yako ya Kliniki ya MCH.",
     "failed": "Imeshindikana kutuma ombi lako la Kliniki ya MCH.",
     "failedToOpenReport": "Imeshindikana kufungua kadi ya RCH4.",

@@ -1680,10 +1680,10 @@
   "mch": {
     "eyebrow": "Mutter- und Kindergesundheit",
     "service": "Klinik für Mutter- und Kindergesundheit (MCH)",
-    "subtitle": "Beantragen Sie Schwangerschaftsvorsorge in der MCH-Klinik. Ihre RCH4-Karte und Ihre Akte werden freigeschaltet, sobald das RCH-Team Ihren Antrag annimmt.",
+    "subtitle": "Ihre Vorsorgeakte und RCH4-Karte aus der MCH-Klinik. Ein Arzt oder Koordinator registriert Sie in der Klinik.",
     "requestService": "MCH-Klinik beantragen",
-    "noRequests": "Noch keine Anträge für die MCH-Klinik",
-    "noRequestsDesc": "Beantragen Sie die MCH-Klinik, um mit Ihrer Schwangerschaftsvorsorge zu beginnen.",
+    "noRequests": "Noch nicht registriert",
+    "noRequestsDesc": "Ein Arzt oder Koordinator der MCH-Klinik registriert Sie. Danach erscheinen hier Ihre Angaben und die RCH4-Karte.",
     "unableToLoad": "Ihre MCH-Klinik-Anträge konnten nicht geladen werden.",
     "failed": "Ihr MCH-Klinik-Antrag konnte nicht übermittelt werden.",
     "failedToOpenReport": "Die RCH4-Karte konnte nicht geöffnet werden.",

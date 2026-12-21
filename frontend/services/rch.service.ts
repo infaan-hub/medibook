@@ -391,32 +391,28 @@ function autoBmi(data: Record<string, any>, existing?: any): void {
 
 /* ------------------------------ create request --------------------------- */
 
+/** The patient an RCH request is for: chosen by the registering staff member. */
+async function resolveRequestPatient(input: AnyRecord, missingMessage: string): Promise<number> {
+  const raw = input.patient_id;
+  if (raw === null || raw === undefined || raw === "") throw badRequest(missingMessage);
+  const patientId = Number(raw);
+  if (!Number.isInteger(patientId) || patientId <= 0) throw badRequest("Choose a valid patient.");
+  const patient = await prisma.user.findUnique({ where: { id: patientId }, select: { id: true, role: true } });
+  if (!patient) throw notFound("Patient not found.");
+  if (patient.role !== "patient") throw badRequest("Choose a valid patient.");
+  return patientId;
+}
+
 export async function createRchRequest(actor: AuthUser, body: any) {
+  // Patients no longer request the MCH Clinic themselves: a doctor or
+  // coordinator registers them at the clinic for the chosen patient.
+  assertStaff(actor);
   const input = body ?? {};
   const preferredClinic = optText(input, "preferred_clinic", 200) ?? null;
   const preferredDate = optDate(input, "preferred_date", "preferred date") ?? null;
   const phone = optText(input, "phone", 32) ?? null;
   const notes = optText(input, "notes", 5000) ?? null;
-
-  // Patients request the MCH Clinic for themselves; staff (doctor,
-  // coordinator, admin) register the request for a chosen patient via
-  // `patient_id`.
-  let targetPatientId: number;
-  if (isRchStaff(actor)) {
-    const rawPatientId = input.patient_id;
-    if (rawPatientId === null || rawPatientId === undefined || rawPatientId === "") {
-      throw badRequest("Choose the patient for this RCH request.");
-    }
-    const patientId = Number(rawPatientId);
-    if (!Number.isInteger(patientId) || patientId <= 0) throw badRequest("Choose a valid patient.");
-    const patient = await prisma.user.findUnique({ where: { id: patientId }, select: { id: true, role: true } });
-    if (!patient) throw notFound("Patient not found.");
-    if (patient.role !== "patient") throw badRequest("Choose a valid patient.");
-    targetPatientId = patientId;
-  } else {
-    if (actor.role !== "patient") throw forbidden("Only patients can request the MCH Clinic.");
-    targetPatientId = actor.id;
-  }
+  const targetPatientId = await resolveRequestPatient(input, "Choose the patient for this RCH request.");
 
   const request = await rchTransaction(async (tx: any) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`medibook:rch-patient:${targetPatientId}`}))`;
@@ -452,11 +448,7 @@ export async function createRchRequest(actor: AuthUser, body: any) {
 export async function registerRchPatient(actor: AuthUser, body: any) {
   assertStaff(actor);
   const input = body ?? {};
-  const patientId = optInt(input, "patient_id", { min: 1, label: "patient" });
-  if (!patientId) throw badRequest("Choose the patient to register.");
-  const patient = await prisma.user.findUnique({ where: { id: patientId }, select: { id: true, role: true } });
-  if (!patient) throw notFound("Patient not found.");
-  if (patient.role !== "patient") throw badRequest("Choose a valid patient.");
+  const patientId = await resolveRequestPatient(input, "Choose the patient to register.");
 
   const data = recordUpdateData(input);
   if (!data.anc_number) throw badRequest("Enter the ANC registration number.");

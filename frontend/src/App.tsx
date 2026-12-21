@@ -140,8 +140,6 @@ const AdminAppointmentsScreen = lazyWithRetry(() => import("./screens").then((m)
 const AdminTrainingScreen = lazyWithRetry(() => import("./screens/admin-training").then((m) => ({ default: m.AdminTrainingScreen })));
 const AdminPsychotherapyScreen = lazyWithRetry(() => import("./screens/admin-psychotherapy").then((m) => ({ default: m.AdminPsychotherapyScreen })));
 const MchClinicScreen = lazyWithRetry(() => import("./screens/mch-clinic").then((m) => ({ default: m.MchClinicScreen })));
-const MchClinicRequestScreen = lazyWithRetry(() => import("./screens/mch-clinic-request").then((m) => ({ default: m.MchClinicRequestScreen })));
-const MchClinicSuccessScreen = lazyWithRetry(() => import("./screens/mch-clinic-success").then((m) => ({ default: m.MchClinicSuccessScreen })));
 const AdminRchScreen = lazyWithRetry(() => import("./screens/rch-staff").then((m) => ({ default: m.AdminRchScreen })));
 const RchEntryRedirect = lazyWithRetry(() => import("./screens/rch-clinic").then((m) => ({ default: m.RchEntryRedirect })));
 const RchClinicListScreen = lazyWithRetry(() => import("./screens/rch-clinic").then((m) => ({ default: m.RchClinicListScreen })));
@@ -336,8 +334,10 @@ export default function App() {
     staff (doctor, coordinator, admin) register a request for a chosen
     patient via the request form's patient picker. */}
 <Route path="/mch-clinic" element={<MchClinicScreen />} />
-<Route path="/mch-clinic/request" element={<MchClinicRequestScreen />} />
-<Route path="/mch-clinic/success" element={<MchClinicSuccessScreen />} />
+{/* Registration happens at the clinic (doctor/coordinator); the old
+    self-request screens now return to the patient's MCH Clinic view. */}
+<Route path="/mch-clinic/request" element={<Navigate to="/mch-clinic" replace />} />
+<Route path="/mch-clinic/success" element={<Navigate to="/mch-clinic" replace />} />
 {/* /rch → the user's RCH home (the clinic list lives under each staff
     role path); /rch/new/* → the 5-step ANC-RCH4 registration wizard;
     /rch/:id/* → one mother's record (mif, lab, med, plan, worker

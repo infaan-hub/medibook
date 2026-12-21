@@ -1,13 +1,12 @@
 /**
  * Maternal and Child Health (MCH) Clinic — patient screen.
  *
- * A patient requests the MCH Clinic; while the request is pending she sees
- * only the request status. Once the RCH team accepts it, her antenatal record
- * (sections A–I and ANC visits) is revealed and she can view or download her
- * auto-filled Zanzibar Ministry of Health RCH4 card.
+ * Patients no longer request the clinic themselves: a doctor or coordinator
+ * registers them at the clinic. Here she sees her antenatal record (sections
+ * A–I and ANC visits) once registered and can view or download her auto-filled
+ * Zanzibar Ministry of Health RCH4 card.
  */
 import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
   Baby,
@@ -97,8 +96,6 @@ export function MchClinicScreen() {
     );
   }
 
-  const hasActive = items.some((r) => r.status === "pending" || r.status === "accepted");
-
   return (
     <div className="page">
       <div className="doctor-page-header">
@@ -107,25 +104,11 @@ export function MchClinicScreen() {
           <h1>{t("mch.service")}</h1>
           <p>{t("mch.subtitle")}</p>
         </div>
-        {!hasActive && (
-          <Link to="/mch-clinic/request">
-            <Button>
-              <Baby size={16} /> {t("mch.requestService")}
-            </Button>
-          </Link>
-        )}
       </div>
 
       {items.length === 0 && (
         <Card className="rch-patient-empty">
           <EmptyState title={t("mch.noRequests")} description={t("mch.noRequestsDesc")} />
-          <div className="rch-actions" style={{ justifyContent: "center" }}>
-            <Link to="/mch-clinic/request">
-              <Button>
-                <Baby size={16} /> {t("mch.requestService")}
-              </Button>
-            </Link>
-          </div>
         </Card>
       )}
 
