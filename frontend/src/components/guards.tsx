@@ -126,13 +126,16 @@ export function roleOwnsPath(pathname: string, user: RoleUser): boolean {
   // Appointment detail pages are shared by every signed-in role. The list,
   // booking, and rescheduling routes below remain patient-only.
   if (/^\/appointments\/\d+\/?$/.test(pathname)) return true;
+  // MCH Clinic screens are shared too: patients request for themselves,
+  // staff register a request for a chosen patient (request form has a
+  // patient picker for staff).
+  if (pathname.startsWith("/mch-clinic")) return true;
   const patientOnly = [
     "/dashboard",
     "/doctors",
     "/booking",
     "/appointments",
     "/settings",
-    "/mch-clinic",
   ];
   if (patientOnly.some((p) => pathname === p || pathname.startsWith(`${p}/`))) {
     return user.role === "patient";

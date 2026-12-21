@@ -1716,6 +1716,8 @@
     "notes": "Maelezo (si lazima)",
     "notesPlaceholder": "Kitu chochote ambacho timu ya RCH inapaswa kujua kabla ya ziara yako",
     "submit": "Tuma ombi",
+    "selectPatient": "Chagua mhusika",
+    "selectPatientPlaceholder": "Chagua mhusika",
     "successTitle": "Ombi limetumwa",
     "successDesc": "Ombi lako la Kliniki ya MCH limetumwa. Utaweza kuona taarifa zako na kupakua kadi yako ya RCH4 mara tu litakapokubaliwa.",
     "viewMine": "Tazama maombi yangu",

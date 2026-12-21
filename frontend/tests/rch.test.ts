@@ -33,12 +33,13 @@ const db = vi.hoisted(() => {
       updateMany: fn(),
       delete: fn(),
     },
-    rchRecord: { upsert: fn(), create: fn() },
-    rchVisit: { create: fn(), update: fn(), delete: fn() },
+    rchRecord: { upsert: fn(), create: fn(), findUnique: fn() },
+    rchVisit: { create: fn(), update: fn(), delete: fn(), findFirst: fn() },
   });
   return {
     $transaction: fn(),
     doctor: { findUnique: fn() },
+    user: { findUnique: fn(), findMany: fn() },
     ...models(),
     tx: { $queryRaw: fn(), ...models() },
   };
@@ -313,12 +314,52 @@ describe("createRchRequest — patient MCH Clinic request", () => {
     expect(broadcastPlatformDataUpdated).not.toHaveBeenCalled();
   });
 
-  it("lets only patients request the MCH Clinic", async () => {
-    for (const staff of [DOCTOR_ACTOR, COORDINATOR_ACTOR, ADMIN_ACTOR, UNKNOWN_ACTOR]) {
-      const error = await expectStatus(rch.createRchRequest(staff, {}), 403);
-      expect(error.message).toMatch(/Only patients/i);
+  it("lets only patients request the MCH Clinic, and staff need a patient_id", async () => {
+    // Unknown roles are still refused outright.
+    const unknownError = await expectStatus(rch.createRchRequest(UNKNOWN_ACTOR, {}), 403);
+    expect(unknownError.message).toMatch(/Only patients/i);
+    // Staff may register for a chosen patient, but must choose one.
+    for (const staff of [DOCTOR_ACTOR, COORDINATOR_ACTOR, ADMIN_ACTOR]) {
+      const error = await expectStatus(rch.createRchRequest(staff, {}), 400);
+      expect(error.message).toMatch(/Choose the patient/);
     }
     expect(db.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("lets staff register a request for a chosen patient", async () => {
+    db.user.findUnique.mockResolvedValue({ id: 7, role: "patient" });
+    db.tx.rchRequest.findFirst.mockResolvedValue(null);
+    db.tx.rchRequest.create.mockResolvedValue(requestRow());
+
+    const result = await rch.createRchRequest(DOCTOR_ACTOR, {
+      patient_id: 7,
+      preferred_clinic: "  Kivunge MCH Clinic  ",
+    });
+
+    expect(result.status).toBe("pending");
+    expect(result.patient_id).toBe(7);
+    expect(db.user.findUnique).toHaveBeenCalledWith({
+      where: { id: 7 },
+      select: { id: true, role: true },
+    });
+    // The duplicate-active check is keyed on the target patient.
+    expect(db.tx.rchRequest.findFirst).toHaveBeenCalledWith({
+      where: { patient_id: 7, status: { in: ["pending", "accepted"] } },
+      select: { id: true },
+    });
+    expect(db.tx.rchRequest.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ patient_id: 7, status: "pending", preferred_clinic: "Kivunge MCH Clinic" }),
+      })
+    );
+  });
+
+  it("refuses a staff registration without a patient, for an unknown patient, or for a non-patient", async () => {
+    await expectStatus(rch.createRchRequest(COORDINATOR_ACTOR, {}), 400);
+    await expectStatus(rch.createRchRequest(COORDINATOR_ACTOR, { patient_id: "abc" }), 400);
+    await expectStatus(rch.createRchRequest(COORDINATOR_ACTOR, { patient_id: 999 }), 404);
+    db.user.findUnique.mockResolvedValue({ id: 3, role: "doctor" });
+    await expectStatus(rch.createRchRequest(COORDINATOR_ACTOR, { patient_id: 3 }), 400);
   });
 
   it("rejects an impossible preferred date before opening a transaction", async () => {
@@ -328,6 +369,61 @@ describe("createRchRequest — patient MCH Clinic request", () => {
     );
     expect(error.message).toMatch(/preferred date/i);
     expect(db.$transaction).not.toHaveBeenCalled();
+  });
+});
+
+/* ============================ staff patient list ======================= */
+
+describe("listPatients — staff patient directory", () => {
+  const PATIENT_DIRECTORY_ROW = {
+    id: 7,
+    username: "salma",
+    email: "salma@example.com",
+    first_name: "Salma",
+    last_name: "Juma",
+    phone: "+255777000111",
+    profile_image_id: null,
+    patient: {
+      date_of_birth: new Date("1996-04-11T00:00:00.000Z"),
+      gender: "female",
+      blood_group: "O+",
+      allergies: [],
+      medical_history: [],
+    },
+  };
+
+  it("lists patients with profile data", async () => {
+    db.user.findMany.mockResolvedValue([PATIENT_DIRECTORY_ROW]);
+
+    const rows = await rch.listPatients();
+
+    expect(db.user.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { role: "patient" },
+        orderBy: [{ first_name: "asc" }, { last_name: "asc" }],
+        take: 100,
+      })
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      id: 7,
+      username: "salma",
+      first_name: "Salma",
+      last_name: "Juma",
+      profile: PATIENT_DIRECTORY_ROW.patient,
+    });
+  });
+
+  it("filters by search", async () => {
+    db.user.findMany.mockResolvedValue([]);
+
+    await rch.listPatients("sal");
+
+    expect(db.user.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { role: "patient", OR: expect.any(Array) },
+      })
+    );
   });
 });
 
@@ -418,6 +514,7 @@ describe("acceptRchRequest — staff acceptance and RCH4 record auto-fill", () =
     db.rchRequest.findUnique.mockResolvedValue(requestRow());
     db.tx.rchRequest.findUnique.mockResolvedValue({ status: "pending", doctor_id: null });
     db.tx.rchRequest.updateMany.mockResolvedValue({ count: 1 });
+    db.tx.rchRecord.findUnique.mockResolvedValue(null);
     db.tx.rchRecord.upsert.mockResolvedValue(recordRow());
     db.tx.rchRequest.findUniqueOrThrow.mockResolvedValue(
       updated ?? requestRow({ status: "accepted", accepted_at: new Date("2026-11-28T06:12:00.000Z") })
@@ -464,6 +561,14 @@ describe("acceptRchRequest — staff acceptance and RCH4 record auto-fill", () =
       },
       update: {},
     });
+    // A freshly created record is seeded with the ANC 1 visit.
+    expect(db.tx.rchVisit.create).toHaveBeenCalledWith({
+      data: {
+        record_id: 31,
+        visit_number: 1,
+        clinical_observations: "Registration and initial assessment information",
+      },
+    });
     expect(result.status).toBe("accepted");
     expect(result.doctor_id).toBe(3);
     expect(result.doctor).toEqual({ id: 3, user: DOCTOR_USER });
@@ -476,6 +581,16 @@ describe("acceptRchRequest — staff acceptance and RCH4 record auto-fill", () =
       null,
       "MCH Clinic request accepted"
     );
+  });
+
+  it("does not seed the ANC 1 visit when the record already exists", async () => {
+    setupAccept();
+    db.tx.rchRecord.findUnique.mockResolvedValue({ id: 31 });
+    db.doctor.findUnique.mockResolvedValue(DOCTOR_ROW);
+
+    await rch.acceptRchRequest(DOCTOR_ACTOR, 7);
+
+    expect(db.tx.rchVisit.create).not.toHaveBeenCalled();
   });
 
   it("lets a coordinator assign an available doctor and notifies both", async () => {
@@ -657,6 +772,21 @@ describe("updateRchRecord — sections A–I editing, validation and auto BMI", 
       update: data,
     });
     expect(broadcastPlatformDataUpdated).toHaveBeenCalledWith("rch");
+  });
+
+  it("seeds the ANC 1 visit when the record is created by an update", async () => {
+    setupUpdate();
+    db.tx.rchRecord.findUnique.mockResolvedValue(null);
+
+    await rch.updateRchRecord(DOCTOR_ACTOR, 7, { region: "Kigoma" });
+
+    expect(db.tx.rchVisit.create).toHaveBeenCalledWith({
+      data: {
+        record_id: 31,
+        visit_number: 1,
+        clinical_observations: "Registration and initial assessment information",
+      },
+    });
   });
 
   it("keeps an explicit BMI over the derived value", async () => {
@@ -851,6 +981,8 @@ describe("addRchVisit — ANC 1–6+ auto-numbering and validation", () => {
   it("creates the RCH4 record when accepting never produced one", async () => {
     setupVisit(requestRow({ status: "accepted", record: null }));
     db.tx.rchRecord.create.mockResolvedValue({ id: 55, request_id: 7 });
+    // The record creation seeds ANC 1; adding visit number 1 folds into it.
+    db.tx.rchVisit.findFirst.mockResolvedValue({ id: 11 });
 
     await rch.addRchVisit(DOCTOR_ACTOR, 7, { visit_number: 1, visit_date: "2026-11-28" });
 
@@ -863,7 +995,19 @@ describe("addRchVisit — ANC 1–6+ auto-numbering and validation", () => {
         clinic_facility: "Kivunge MCH Clinic",
       },
     });
-    expect(db.tx.rchVisit.create.mock.calls[0][0].data.record_id).toBe(55);
+    // The seeded ANC 1 visit is created with the registration note.
+    expect(db.tx.rchVisit.create).toHaveBeenCalledWith({
+      data: {
+        record_id: 55,
+        visit_number: 1,
+        clinical_observations: "Registration and initial assessment information",
+      },
+    });
+    // The visit being added merges into the seeded ANC 1 visit.
+    expect(db.tx.rchVisit.update).toHaveBeenCalledWith({
+      where: { id: 11 },
+      data: { visit_date: new Date("2026-11-28T00:00:00.000Z") },
+    });
   });
 
   it("refuses visits while pending or completed and for non-staff", async () => {

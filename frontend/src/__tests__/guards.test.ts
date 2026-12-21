@@ -49,10 +49,18 @@ describe("role isolation rules", () => {
   });
 
   it("keeps patient booking/search paths patient-only", () => {
-    for (const path of ["/dashboard", "/doctors", "/booking/1", "/appointments", "/settings", "/mch-clinic"]) {
+    for (const path of ["/dashboard", "/doctors", "/booking/1", "/appointments", "/settings"]) {
       expect(roleOwnsPath(path, patient)).toBe(true);
       expect(roleOwnsPath(path, doctor)).toBe(false);
       expect(roleOwnsPath(path, admin)).toBe(false);
+    }
+  });
+
+  it("opens the MCH Clinic screens to every signed-in role (patients request for themselves; staff register for a chosen patient)", () => {
+    for (const path of ["/mch-clinic", "/mch-clinic/request", "/mch-clinic/success"]) {
+      for (const user of [patient, doctor, admin, coordinator]) {
+        expect(roleOwnsPath(path, user)).toBe(true);
+      }
     }
   });
 

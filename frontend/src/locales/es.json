@@ -1716,6 +1716,8 @@
     "notes": "Notas (opcional)",
     "notesPlaceholder": "Cualquier información que el equipo RCH deba saber antes de su visita",
     "submit": "Enviar solicitud",
+    "selectPatient": "Elija un paciente",
+    "selectPatientPlaceholder": "Elija un paciente",
     "successTitle": "Solicitud enviada",
     "successDesc": "Su solicitud a la clínica MCH ha sido enviada. Podrá ver su información y descargar su tarjeta RCH4 en cuanto sea aceptada.",
     "viewMine": "Ver mis solicitudes",

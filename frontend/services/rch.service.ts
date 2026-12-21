@@ -15,6 +15,7 @@ import { prisma } from "@/lib/db";
 import { badRequest, notFound, conflict, forbidden } from "@/lib/errors";
 import { notify, broadcastPlatformDataUpdated } from "@/lib/notify";
 import type { AuthUser } from "@/lib/auth";
+import { mediaUrl } from "@/lib/serialize";
 import * as doctorsRepo from "@/repositories/doctors.repo";
 
 const ACTIVE_STATUSES = ["pending", "accepted"];
@@ -28,10 +29,6 @@ export function isRchStaff(actor: AuthUser): boolean {
 
 function assertStaff(actor: AuthUser): void {
   if (!isRchStaff(actor)) throw forbidden("Only doctors, coordinators and administrators can manage RCH records.");
-}
-
-function assertPatient(actor: AuthUser): void {
-  if (actor.role !== "patient") throw forbidden("Only patients can request the MCH Clinic.");
 }
 
 function includeFull() {
@@ -351,23 +348,42 @@ function autoBmi(data: Record<string, any>, existing?: any): void {
 /* ------------------------------ create request --------------------------- */
 
 export async function createRchRequest(actor: AuthUser, body: any) {
-  assertPatient(actor);
   const input = body ?? {};
   const preferredClinic = optText(input, "preferred_clinic", 200) ?? null;
   const preferredDate = optDate(input, "preferred_date", "preferred date") ?? null;
   const phone = optText(input, "phone", 32) ?? null;
   const notes = optText(input, "notes", 5000) ?? null;
 
+  // Patients request the MCH Clinic for themselves; staff (doctor,
+  // coordinator, admin) register the request for a chosen patient via
+  // `patient_id`.
+  let targetPatientId: number;
+  if (isRchStaff(actor)) {
+    const rawPatientId = input.patient_id;
+    if (rawPatientId === null || rawPatientId === undefined || rawPatientId === "") {
+      throw badRequest("Choose the patient for this RCH request.");
+    }
+    const patientId = Number(rawPatientId);
+    if (!Number.isInteger(patientId) || patientId <= 0) throw badRequest("Choose a valid patient.");
+    const patient = await prisma.user.findUnique({ where: { id: patientId }, select: { id: true, role: true } });
+    if (!patient) throw notFound("Patient not found.");
+    if (patient.role !== "patient") throw badRequest("Choose a valid patient.");
+    targetPatientId = patientId;
+  } else {
+    if (actor.role !== "patient") throw forbidden("Only patients can request the MCH Clinic.");
+    targetPatientId = actor.id;
+  }
+
   const request = await prisma.$transaction(async (tx: any) => {
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`medibook:rch-patient:${actor.id}`}))`;
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`medibook:rch-patient:${targetPatientId}`}))`;
     const active = await tx.rchRequest.findFirst({
-      where: { patient_id: actor.id, status: { in: ACTIVE_STATUSES } },
+      where: { patient_id: targetPatientId, status: { in: ACTIVE_STATUSES } },
       select: { id: true },
     });
-    if (active) throw conflict("You already have an active Maternal and Child Health (MCH) Clinic request. Complete it before requesting another.");
+    if (active) throw conflict(`Patient ${targetPatientId} already has an active Maternal and Child Health (MCH) Clinic request. Complete it before requesting another.`);
     return tx.rchRequest.create({
       data: {
-        patient_id: actor.id,
+        patient_id: targetPatientId,
         preferred_clinic: preferredClinic,
         preferred_date: preferredDate,
         phone,
@@ -410,6 +426,54 @@ export async function getRchRequest(actor: AuthUser, id: number) {
   if (actor.role === "patient" && req.patient_id !== actor.id) throw forbidden();
   if (actor.role !== "patient") assertStaff(actor);
   return serializeRequest(req, actor);
+}
+
+/* ------------------------------ staff patient list ----------------------- */
+
+/**
+ * Patient directory for staff (doctors, coordinators, administrators) — the
+ * picker behind the register form on the MCH Clinic request screen.
+ * Mirrors coordinator.service.listPatients.
+ */
+export async function listPatients(search = "") {
+  const q = search.trim();
+  const users = await prisma.user.findMany({
+    where: {
+      role: "patient",
+      ...(q
+        ? {
+            OR: [
+              { first_name: { contains: q, mode: "insensitive" } },
+              { last_name: { contains: q, mode: "insensitive" } },
+              { username: { contains: q, mode: "insensitive" } },
+              { email: { contains: q, mode: "insensitive" } },
+            ],
+          }
+        : {}),
+    },
+    select: {
+      id: true,
+      username: true,
+      email: true,
+      first_name: true,
+      last_name: true,
+      phone: true,
+      profile_image_id: true,
+      patient: { select: { date_of_birth: true, gender: true, blood_group: true, allergies: true, medical_history: true } },
+    },
+    orderBy: [{ first_name: "asc" }, { last_name: "asc" }],
+    take: 100,
+  });
+  return users.map((u) => ({
+    id: u.id,
+    username: u.username,
+    email: u.email,
+    first_name: u.first_name,
+    last_name: u.last_name,
+    phone: u.phone,
+    profile_image: mediaUrl(u.profile_image_id),
+    profile: u.patient,
+  }));
 }
 
 /* ---------------------------------- accept -------------------------------- */
@@ -459,6 +523,10 @@ export async function acceptRchRequest(actor: AuthUser, id: number, body: any = 
       },
     });
     if (changed.count !== 1) throw conflict("This RCH request changed before it could be accepted. Refresh and try again.");
+    const existingRecord = await tx.rchRecord.findUnique({
+      where: { request_id: id },
+      select: { id: true },
+    });
     const record = await tx.rchRecord.upsert({
       where: { request_id: id },
       create: {
@@ -475,6 +543,7 @@ export async function acceptRchRequest(actor: AuthUser, id: number, body: any = 
       },
       update: {},
     });
+    if (!existingRecord) await seedAnc1Visit(tx, record.id);
     return tx.rchRequest.findUniqueOrThrow({ where: { id }, include: includeFull() });
   });
 
@@ -520,7 +589,7 @@ async function ensureRecordForRequest(tx: any, req: any): Promise<any> {
   const patientUser = req.patient as any;
   const fullName = `${patientUser?.first_name ?? ""} ${patientUser?.last_name ?? ""}`.trim() || null;
   const year = new Date().getUTCFullYear();
-  return tx.rchRecord.create({
+  const record = await tx.rchRecord.create({
     data: {
       request_id: req.id,
       anc_number: `ANC-${year}-${String(req.id).padStart(5, "0")}`,
@@ -529,6 +598,8 @@ async function ensureRecordForRequest(tx: any, req: any): Promise<any> {
       clinic_facility: req.preferred_clinic ?? "MCH Clinic",
     },
   });
+  await seedAnc1Visit(tx, record.id);
+  return record;
 }
 
 export async function updateRchRecord(actor: AuthUser, id: number, body: any) {
@@ -543,7 +614,11 @@ export async function updateRchRecord(actor: AuthUser, id: number, body: any) {
     await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`medibook:rch-request:${id}`}))`;
     const current = await tx.rchRequest.findUnique({ where: { id }, select: { status: true } });
     if (!current || current.status !== "accepted") throw conflict("This RCH request is no longer editable. Refresh and try again.");
-    await tx.rchRecord.upsert({
+    const existingRecord = await tx.rchRecord.findUnique({
+      where: { request_id: id },
+      select: { id: true },
+    });
+    const record = await tx.rchRecord.upsert({
       where: { request_id: id },
       create: {
         request_id: id,
@@ -552,6 +627,7 @@ export async function updateRchRecord(actor: AuthUser, id: number, body: any) {
       },
       update: data,
     });
+    if (!existingRecord) await seedAnc1Visit(tx, record.id);
   });
   const updated = await prisma.rchRequest.findUniqueOrThrow({ where: { id }, include: includeFull() });
   broadcastPlatformDataUpdated("rch");
@@ -559,6 +635,24 @@ export async function updateRchRecord(actor: AuthUser, id: number, body: any) {
 }
 
 /* ------------------------------- ANC visits ------------------------------- */
+
+/**
+ * Note stored on the ANC 1 visit when an RCH record is first created. The
+ * visit is seeded (visit_number 1) alongside the record, so the first ANC
+ * visit already carries the registration / initial assessment information.
+ */
+export const ANC1_REGISTRATION_NOTE = "Registration and initial assessment information";
+
+/** Seed the ANC 1 visit for a freshly created RCH record. */
+async function seedAnc1Visit(tx: any, recordId: number): Promise<void> {
+  await tx.rchVisit.create({
+    data: {
+      record_id: recordId,
+      visit_number: 1,
+      clinical_observations: ANC1_REGISTRATION_NOTE,
+    },
+  });
+}
 
 export async function addRchVisit(actor: AuthUser, id: number, body: any) {
   const req = await findStaffRequest(actor, id);
@@ -582,13 +676,26 @@ export async function addRchVisit(actor: AuthUser, id: number, body: any) {
     const current = await tx.rchRequest.findUnique({ where: { id }, select: { status: true } });
     if (!current || current.status !== "accepted") throw conflict("This RCH request is no longer editable. Refresh and try again.");
     const record = await ensureRecordForRequest(tx, req);
-    await tx.rchVisit.create({
-      data: {
-        record_id: record.id,
-        visit_number: visitNumber,
-        ...data,
-      },
+    // A freshly created record is seeded with ANC 1; adding a visit for
+    // that already-seeded number folds the new data into the seed visit
+    // instead of duplicating visit number 1.
+    const existingVisit = await tx.rchVisit.findFirst({
+      where: { record_id: record.id, visit_number: visitNumber },
+      select: { id: true },
     });
+    if (existingVisit) {
+      if (Object.keys(data).length > 0) {
+        await tx.rchVisit.update({ where: { id: existingVisit.id }, data });
+      }
+    } else {
+      await tx.rchVisit.create({
+        data: {
+          record_id: record.id,
+          visit_number: visitNumber,
+          ...data,
+        },
+      });
+    }
   });
   const updated = await prisma.rchRequest.findUniqueOrThrow({ where: { id }, include: includeFull() });
   broadcastPlatformDataUpdated("rch");

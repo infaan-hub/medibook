@@ -1716,6 +1716,8 @@
     "notes": "Notes (optional)",
     "notesPlaceholder": "Anything the RCH team should know before your visit",
     "submit": "Submit request",
+    "selectPatient": "Select the patient",
+    "selectPatientPlaceholder": "Choose a patient",
     "successTitle": "Request submitted",
     "successDesc": "Your MCH Clinic request has been sent. You will be able to see your information and download your RCH4 card once it is accepted.",
     "viewMine": "View my requests",

@@ -329,9 +329,12 @@ export default function App() {
 <Route path="/psychotherapy" element={<RequirePatient><PsychotherapyScreen /></RequirePatient>} />
 <Route path="/psychotherapy/request" element={<RequirePatient><PsychotherapyRequestScreen /></RequirePatient>} />
 <Route path="/psychotherapy/success" element={<RequirePatient><PsychotherapySuccessScreen /></RequirePatient>} />
-<Route path="/mch-clinic" element={<RequirePatient><MchClinicScreen /></RequirePatient>} />
-<Route path="/mch-clinic/request" element={<RequirePatient><MchClinicRequestScreen /></RequirePatient>} />
-<Route path="/mch-clinic/success" element={<RequirePatient><MchClinicSuccessScreen /></RequirePatient>} />
+{/* MCH Clinic screens are shared: patients request for themselves, and
+    staff (doctor, coordinator, admin) register a request for a chosen
+    patient via the request form's patient picker. */}
+<Route path="/mch-clinic" element={<MchClinicScreen />} />
+<Route path="/mch-clinic/request" element={<MchClinicRequestScreen />} />
+<Route path="/mch-clinic/success" element={<MchClinicSuccessScreen />} />
                 <Route path="/appointments/:id" element={<AppointmentDetailScreen />} />
                 <Route path="/appointments/:id/reschedule" element={<RequirePatient><RescheduleScreen /></RequirePatient>} />
                 {/* First-login setup: gates every other /doctor/* route until

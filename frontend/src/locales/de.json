@@ -1716,6 +1716,8 @@
     "notes": "Hinweise (optional)",
     "notesPlaceholder": "Alles, was das RCH-Team vor Ihrem Besuch wissen sollte",
     "submit": "Antrag senden",
+    "selectPatient": "Wählen Sie einen Patienten",
+    "selectPatientPlaceholder": "Wählen Sie einen Patienten",
     "successTitle": "Antrag übermittelt",
     "successDesc": "Ihr MCH-Klinik-Antrag wurde gesendet. Sie können Ihre Angaben ansehen und Ihre RCH4-Karte herunterladen, sobald der Antrag angenommen wurde.",
     "viewMine": "Meine Anträge ansehen",

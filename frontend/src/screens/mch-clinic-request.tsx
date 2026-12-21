@@ -1,29 +1,55 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { apiPost } from "../api/client";
+import { apiGet, apiPost } from "../api/client";
 import { Card, Button } from "../components/ui";
+import { useSession } from "../state/app-context";
 
 export function MchClinicRequestScreen() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const { user } = useSession();
+  // Staff (doctor, coordinator, admin) register the request for a chosen
+  // patient; patients request for themselves.
+  const isStaff = !!user && user.role !== "patient";
   const [preferredClinic, setPreferredClinic] = useState("");
   const [preferredDate, setPreferredDate] = useState("");
   const [phone, setPhone] = useState("");
   const [notes, setNotes] = useState("");
+  const [patients, setPatients] = useState<any[]>([]);
+  const [selectedPatientId, setSelectedPatientId] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!isStaff) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await apiGet<any[]>("/rch/patients/");
+        if (!cancelled) setPatients(res.data ?? []);
+      } catch {
+        // The picker stays empty; submitting without a patient is rejected
+        // by the API.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [isStaff]);
 
   async function submit(e: any) {
     e.preventDefault();
     setSaving(true);
     setError("");
     try {
+      if (isStaff && !selectedPatientId) throw new Error(t("mch.selectPatient"));
       await apiPost("/rch/?action=create", {
         preferred_clinic: preferredClinic,
         preferred_date: preferredDate,
         phone,
         notes,
+        ...(isStaff ? { patient_id: Number(selectedPatientId) } : {}),
       });
       navigate("/mch-clinic/success");
     } catch (err: any) {
@@ -55,6 +81,24 @@ export function MchClinicRequestScreen() {
               required
             />
           </div>
+          {isStaff && (
+            <div className="admin-field">
+              <label htmlFor="mchPatient">{t("mch.selectPatient")}</label>
+              <select
+                id="mchPatient"
+                value={selectedPatientId}
+                onChange={(e) => setSelectedPatientId(e.target.value)}
+                required
+              >
+                <option value="">{t("mch.selectPatientPlaceholder")}</option>
+                {patients.map((p) => (
+                  <option key={p.id} value={String(p.id)}>
+                    {p.first_name} {p.last_name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
           <div className="admin-field">
             <label htmlFor="mchPreferredDate">{t("mch.preferredDate")}</label>
             <input

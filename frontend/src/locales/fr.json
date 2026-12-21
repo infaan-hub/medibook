@@ -1716,6 +1716,8 @@
     "notes": "Remarques (facultatif)",
     "notesPlaceholder": "Tout ce que l'équipe RCH doit savoir avant votre visite",
     "submit": "Envoyer la demande",
+    "selectPatient": "Choisissez un patient",
+    "selectPatientPlaceholder": "Choisissez un patient",
     "successTitle": "Demande envoyée",
     "successDesc": "Votre demande de clinique MCH a été envoyée. Vous pourrez consulter vos informations et télécharger votre carte RCH4 dès qu'elle sera acceptée.",
     "viewMine": "Voir mes demandes",
