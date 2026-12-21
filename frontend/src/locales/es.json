@@ -1982,6 +1982,7 @@
     "sectionNotFilled": "Aún sin completar",
     "motherInformationCard": "Ficha de información de la madre",
     "openMotherCard": "Abrir ficha de la madre",
+    "motherCardDesc": "Consulte la información de la madre registrada y edítela.",
     "mchCardTitle": "Tarjeta de la Clínica MCH (madre e hijo)",
     "mchCardDesc": "Las secciones 6–9 están completas. Revise el expediente completo y emita la tarjeta RCH4.",
     "openMchCard": "Abrir tarjeta MCH",

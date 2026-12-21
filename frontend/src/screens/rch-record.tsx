@@ -10,7 +10,7 @@
  *
  * Only staff may edit; patients are sent to their own MCH Clinic screens.
  */
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft, Check, Download, FileText, Save } from "lucide-react";
@@ -259,22 +259,15 @@ export function RchRecordScreen() {
 
         {isMchCard ? (
           <MchClinicCard request={request} />
+        ) : isMotherCard ? (
+          <MotherInformationCard
+            request={request}
+            editing={editing}
+            onToggleEdit={() => setEditing((value) => !value)}
+            onChanged={() => void load()}
+          />
         ) : (
           <>
-            <MotherInformationCard
-              request={request}
-              editing={editing}
-              onToggleEdit={() => setEditing((value) => !value)}
-              onChanged={() => void load()}
-              action={
-                isMotherCard ? undefined : (
-                  <Link to={`/rch/${id}/mif`} className="doctor-outline-button">
-                    <FileText size={16} /> {t("rch.openMotherCard")}
-                  </Link>
-                )
-              }
-            />
-
             {section ? (
               <>
                 <section className="rch-section">
@@ -284,15 +277,30 @@ export function RchRecordScreen() {
                   {section === "doc" && <DocForm form={form} update={update} />}
                 </section>
 
-                {!editing && (
-                  <div className="admin-form-actions">
-                    <Button type="button" loading={saving} onClick={() => void save()}>
-                      <Save size={16} /> {t("rch.saveRecord")}
-                    </Button>
-                  </div>
-                )}
+                <div className="admin-form-actions">
+                  <Button type="button" loading={saving} onClick={() => void save()}>
+                    <Save size={16} /> {t("rch.saveRecord")}
+                  </Button>
+                </div>
               </>
-            ) : isMotherCard ? null : allCareFilled ? (
+            ) : (
+              <>
+                {/* The mother's own card lives at /rch/:id/mif. */}
+                <section className="rch-section">
+                  <div className="rch-card-panel">
+                    <div>
+                      <h3>{t("rch.motherInformationCard")}</h3>
+                      <p>{t("rch.motherCardDesc")}</p>
+                    </div>
+                    <div className="rch-card-panel__actions">
+                      <Link to={`/rch/${id}/mif`} className="doctor-outline-button">
+                        <FileText size={16} /> {t("rch.openMotherCard")}
+                      </Link>
+                    </div>
+                  </div>
+                </section>
+
+                {allCareFilled ? (
               <section className="rch-section">
                 <div className="rch-card-panel">
                   <div>
@@ -328,6 +336,8 @@ export function RchRecordScreen() {
                   })}
                 </div>
               </section>
+                )}
+              </>
             )}
           </>
         )}
@@ -338,19 +348,17 @@ export function RchRecordScreen() {
 
 /* --------------------------- mother information --------------------------- */
 
-/** The A–D mother card, editable in place, shared by /rch/:id and /rch/:id/mif. */
+/** The A–D mother card, editable in place, shown at /rch/:id/mif. */
 function MotherInformationCard({
   request,
   editing,
   onToggleEdit,
   onChanged,
-  action,
 }: {
   request: any;
   editing: boolean;
   onToggleEdit: () => void;
   onChanged: () => void;
-  action?: ReactNode;
 }) {
   const { t } = useTranslation();
   const record = request.record;
@@ -359,7 +367,6 @@ function MotherInformationCard({
       <div className="rch-section__head">
         <span className="rch-section__letter">A–D</span>
         <h3>{t("rch.motherInformationCard")}</h3>
-        {action}
         <Button type="button" variant="secondary" onClick={onToggleEdit}>
           {editing ? t("rch.closeEditor") : t("rch.editMotherInformation")}
         </Button>

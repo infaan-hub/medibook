@@ -86,13 +86,13 @@ describe("RchRecordScreen", () => {
     renderAt("/rch/7");
 
     expect(await screen.findByRole("heading", { name: "Salma Juma" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Mother information card" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /6 · Laboratory/ })).toHaveAttribute("href", "/rch/7/lab");
     expect(screen.getByRole("link", { name: /7 · Medication/ })).toHaveAttribute("href", "/rch/7/med");
     expect(screen.getByRole("link", { name: /8 · Plan/ })).toHaveAttribute("href", "/rch/7/plan");
     expect(screen.getByRole("link", { name: /9 · Worker confirmation/ })).toHaveAttribute("href", "/rch/7/doc");
-    // The mother information is always visible; the laboratory is already filled.
-    expect(screen.getByText("Residential address")).toBeInTheDocument();
+    // The mother's card is not repeated here: only a link to /rch/:id/mif.
+    expect(screen.getByRole("link", { name: /Open mother card/ })).toHaveAttribute("href", "/rch/7/mif");
+    expect(screen.queryByText("Residential address")).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: /6 · Laboratory/ })).toHaveTextContent("Filled");
   });
 
