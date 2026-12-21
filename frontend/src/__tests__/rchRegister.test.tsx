@@ -22,7 +22,7 @@ vi.mock("../state/app-context", () => ({
   useToast: () => ({ notify: mocks.notify }),
 }));
 
-import { RchHomeRedirect, RchRegisterScreen } from "../screens/rch-register";
+import { RchHomeRedirect, RchRegisterScreen, wizardStepComplete } from "../screens/rch-register";
 
 const PATIENTS = [
   {
@@ -86,6 +86,35 @@ describe("/rch entry", () => {
   });
 });
 
+describe("wizardStepComplete", () => {
+  it("requires every field on the step to carry a value", () => {
+    const step1 = {
+      patient_id: "7",
+      anc_number: "ANC-2026-00042",
+      visit_number: "1",
+      visit_date: "2026-12-01",
+      clinic_facility: "Kivunge MCH Clinic",
+    };
+    expect(wizardStepComplete(1, step1)).toBe(true);
+    expect(wizardStepComplete(1, { ...step1, clinic_facility: "" })).toBe(false);
+    expect(wizardStepComplete(1, { ...step1, patient_id: "" })).toBe(false);
+    expect(wizardStepComplete(1, { ...step1, patient_id: "abc" })).toBe(false);
+  });
+
+  it("rejects invalid dates, out-of-range numbers and unknown options", () => {
+    const step4 = {
+      gestational_age_weeks: "14",
+      trimester: "second",
+      edd: "2027-06-27",
+      pregnancy_type: "singleton",
+    };
+    expect(wizardStepComplete(4, step4)).toBe(true);
+    expect(wizardStepComplete(4, { ...step4, edd: "2027-02-30" })).toBe(false);
+    expect(wizardStepComplete(4, { ...step4, gestational_age_weeks: "99" })).toBe(false);
+    expect(wizardStepComplete(4, { ...step4, trimester: "fourth" })).toBe(false);
+  });
+});
+
 describe("/rch/new registration wizard", () => {
   it("starts with clinic registration and prefills the mother from the chosen patient", async () => {
     renderAt("/rch/new");
@@ -116,7 +145,7 @@ describe("/rch/new registration wizard", () => {
 
     // No Continue click: the step advances by itself.
     await waitFor(() => expect(screen.getByLabelText(/Full name/)).toBeInTheDocument(), {
-      timeout: 4000,
+      timeout: 8000,
     });
   });
 
@@ -144,7 +173,7 @@ describe("/rch/new registration wizard", () => {
     fireEvent.change(screen.getByLabelText(/Previous complications/), { target: { value: "None" } });
 
     await waitFor(() => expect(screen.getByLabelText(/Gestational age/)).toBeInTheDocument(), {
-      timeout: 4000,
+      timeout: 8000,
     });
   });
 

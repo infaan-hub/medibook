@@ -133,6 +133,57 @@ const OPTION_LABEL_KEYS: Record<string, string> = {
   "pregnancy_type:multiple": "rch.options.multiple",
 };
 
+/** Server-side ranges, mirrored so an incomplete step never auto-advances. */
+const NUMBER_RANGES: Record<string, [number, number]> = {
+  visit_number: [1, 99],
+  age: [0, 120],
+  gravida: [0, 30],
+  para: [0, 30],
+  abortions: [0, 30],
+  living_children: [0, 30],
+  gestational_age_weeks: [0, 60],
+  weight_kg: [1, 400],
+  height_cm: [30, 250],
+  temperature: [20, 45],
+  pulse: [20, 250],
+  muac: [5, 50],
+};
+
+function isValidDateText(text: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return false;
+  const date = new Date(`${text}T00:00:00.000Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === text;
+}
+
+function fieldComplete(field: WizardField, value: string): boolean {
+  const text = value.trim();
+  if (!text) return false;
+  if (field.kind === "date") return isValidDateText(text);
+  if (field.kind === "number") {
+    const parsed = Number(text);
+    if (!Number.isFinite(parsed)) return false;
+    const range = NUMBER_RANGES[field.key];
+    if (range && (parsed < range[0] || parsed > range[1])) return false;
+  }
+  if (field.kind === "select" && !(field.options ?? []).includes(text)) return false;
+  return true;
+}
+
+/**
+ * Is the step completely and validly filled? Only then does the wizard move
+ * on by itself: every field needs a real value (a parseable date, an
+ * in-range number, an offered select option), not just a non-empty string.
+ */
+export function wizardStepComplete(step: number, form: Record<string, string>): boolean {
+  return (STEP_KEYS[step] ?? []).every((key) => {
+    if (key === "patient_id") return /^\d+$/.test(String(form.patient_id ?? "").trim());
+    const field = STEP_FIELDS[step]?.find((item) => item.key === key);
+    return field
+      ? fieldComplete(field, form[key] ?? "")
+      : Boolean(String(form[key] ?? "").trim());
+  });
+}
+
 function ageFromIso(iso: string): string {
   if (!/^\d{4}-\d{2}-\d{2}/.test(iso)) return "";
   const [year, month, day] = iso.slice(0, 10).split("-").map(Number);
@@ -255,9 +306,7 @@ export function RchRegisterScreen() {
   // on without a confirm button. The final step registers explicitly.
   useEffect(() => {
     if (touchedStep !== step || step >= STEP_COUNT) return;
-    const keys = STEP_KEYS[step] ?? [];
-    if (!keys.length) return;
-    if (!keys.every((key) => String(form[key] ?? "").trim())) return;
+    if (!wizardStepComplete(step, form)) return;
     const timer = setTimeout(() => navigate(`/rch/new/${step + 1}`), 900);
     return () => clearTimeout(timer);
   }, [form, step, touchedStep, navigate]);
