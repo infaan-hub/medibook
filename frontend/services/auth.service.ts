@@ -143,13 +143,20 @@ export async function checkLoginCredentials(body: unknown): Promise<void> {
 /**
  * POST /api/auth/login/ — username + password → OTP challenge.
  *
- * The password step never issues tokens anymore: it proves the secret, resets
- * the failed-attempt budget, and answers with an opaque challenge. The JWT
- * pair only comes from verifyLoginOtp() once the code is typed back.
+ * The password step never issues tokens for most roles: it proves the secret,
+ * resets the failed-attempt budget, and answers with an opaque challenge. The
+ * JWT pair only comes from verifyLoginOtp() once the code is typed back.
+ * Doctors are the exception: they sign in to the doctor section directly and
+ * the pair is issued here (see below).
  */
 export async function login(body: unknown): Promise<LoginResult> {
   const input = parse(loginSchema, body) as LoginInput;
   const user = await authenticateLogin(input);
+  // Doctors sign in to the doctor section with username + password only: no
+  // one-time code is issued, so the login screen never shows them the OTP step.
+  if (user.role === "doctor") {
+    return { otpRequired: false, user, pair: await issuePair(user.id) };
+  }
   // The login screen has no session, so the authenticated subscription-sync
   // endpoint cannot run before the code goes out. The password request itself
   // carries the requesting browser's subscription; store it BEFORE notify()

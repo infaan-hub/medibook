@@ -405,6 +405,39 @@ describe("the password step", () => {
   });
 });
 
+describe("doctor sign-in", () => {
+  it("signs a doctor in directly, without the OTP step", async () => {
+    const user = seed({ username: "dr.amina", email: "amina@example.com", role: "doctor" });
+
+    const response = await submitLogin("dr.amina", PASSWORD);
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body.message).toBe("Login successful.");
+    expect(body.data.otp_required).toBeUndefined();
+    expect(body.data.access).toBeTruthy();
+    expect(body.data.refresh).toBeTruthy();
+    expect(body.data.user.username).toBe("dr.amina");
+
+    // No challenge was issued and nothing was delivered…
+    expect(harness.otps).toHaveLength(0);
+    expect(harness.emails).toHaveLength(0);
+    expect(harness.notifications).toHaveLength(0);
+    // …the session was minted straight away.
+    expect(harness.refreshTokens).toHaveLength(1);
+    expect(harness.refreshTokens[0].user_id).toBe(user.id);
+  });
+
+  it("still asks every other role for the code", async () => {
+    seed({ username: "pat", email: "pat@example.com", role: "patient" });
+
+    const response = await submitLogin("pat", PASSWORD);
+
+    expect((await response.json()).data.otp_required).toBe(true);
+    expect(harness.otps).toHaveLength(1);
+  });
+});
+
 describe("the OTP step", () => {
   it("mints the JWT pair for the right code and consumes the challenge", async () => {
     const user = seed();
