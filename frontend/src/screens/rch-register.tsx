@@ -111,6 +111,15 @@ const REQUIRED_BY_STEP: Record<number, string[]> = {
 
 const STEP_COUNT = 5;
 
+/** Every field rendered on a step (step 1 also carries the patient picker). */
+const STEP_KEYS: Record<number, string[]> = {
+  1: ["patient_id", ...STEP_FIELDS[1].map((field) => field.key)],
+  2: STEP_FIELDS[2].map((field) => field.key),
+  3: STEP_FIELDS[3].map((field) => field.key),
+  4: STEP_FIELDS[4].map((field) => field.key),
+  5: STEP_FIELDS[5].map((field) => field.key),
+};
+
 const OPTION_LABEL_KEYS: Record<string, string> = {
   "marital_status:single": "rch.options.maritalSingle",
   "marital_status:married": "rch.options.maritalMarried",
@@ -242,13 +251,13 @@ export function RchRegisterScreen() {
     if (step < STEP_COUNT) navigate(`/rch/new/${step + 1}`);
   }
 
-  // Automatic advance: after a change, once the step's required fields are
-  // filled, move on without a confirm button.
+  // Automatic advance: after a change, once the step is fully filled, move
+  // on without a confirm button. The final step registers explicitly.
   useEffect(() => {
     if (touchedStep !== step || step >= STEP_COUNT) return;
-    const required = REQUIRED_BY_STEP[step] ?? [];
-    if (required.length === 0) return;
-    if (!required.every((key) => String(form[key] ?? "").trim())) return;
+    const keys = STEP_KEYS[step] ?? [];
+    if (!keys.length) return;
+    if (!keys.every((key) => String(form[key] ?? "").trim())) return;
     const timer = setTimeout(() => navigate(`/rch/new/${step + 1}`), 900);
     return () => clearTimeout(timer);
   }, [form, step, touchedStep, navigate]);

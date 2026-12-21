@@ -105,16 +105,45 @@ describe("/rch/new registration wizard", () => {
     expect(screen.getByLabelText(/Date of birth/)).toHaveValue("1996-04-11");
   });
 
-  it("moves on automatically once the step's required fields are filled", async () => {
+  it("moves on automatically once the step is fully filled", async () => {
     renderAt("/rch/new");
 
     await screen.findByRole("option", { name: /Salma Juma/ });
     fireEvent.change(screen.getByLabelText(/Patient/), { target: { value: "7" } });
     fireEvent.change(screen.getByLabelText(/ANC number/), { target: { value: "ANC-2026-00042" } });
     fireEvent.change(screen.getByLabelText(/Visit date/), { target: { value: "2026-12-01" } });
+    fireEvent.change(screen.getByLabelText(/Clinic \/ facility/), { target: { value: "Kivunge MCH Clinic" } });
 
     // No Continue click: the step advances by itself.
     await waitFor(() => expect(screen.getByLabelText(/Full name/)).toBeInTheDocument(), {
+      timeout: 4000,
+    });
+  });
+
+  it("also advances optional steps once every field is filled", async () => {
+    sessionStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        visit_number: "1",
+        patient_id: "7",
+        anc_number: "ANC-2026-00042",
+        visit_date: "2026-12-01",
+        clinic_facility: "Kivunge MCH Clinic",
+        full_name: "Salma Juma",
+        phone: "+255777000111",
+      })
+    );
+    renderAt("/rch/new/3");
+
+    fireEvent.change(screen.getByLabelText(/Gravida/), { target: { value: "2" } });
+    fireEvent.change(screen.getByLabelText(/Para/), { target: { value: "1" } });
+    fireEvent.change(screen.getByLabelText(/Abortions/), { target: { value: "0" } });
+    fireEvent.change(screen.getByLabelText(/Living children/), { target: { value: "1" } });
+    fireEvent.change(screen.getByLabelText(/Last menstrual period/), { target: { value: "2026-09-20" } });
+    fireEvent.change(screen.getByLabelText(/Last delivery date/), { target: { value: "2023-06-18" } });
+    fireEvent.change(screen.getByLabelText(/Previous complications/), { target: { value: "None" } });
+
+    await waitFor(() => expect(screen.getByLabelText(/Gestational age/)).toBeInTheDocument(), {
       timeout: 4000,
     });
   });
