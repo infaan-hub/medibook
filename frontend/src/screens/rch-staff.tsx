@@ -44,14 +44,6 @@ import {
 
 export type StaffRole = "doctor" | "coordinator" | "admin";
 
-export function DoctorRchScreen() {
-  return <RchStaffScreen role="doctor" />;
-}
-
-export function CoordinatorRchScreen() {
-  return <RchStaffScreen role="coordinator" />;
-}
-
 export function AdminRchScreen() {
   return <RchStaffScreen role="admin" />;
 }

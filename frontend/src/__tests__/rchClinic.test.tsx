@@ -1,5 +1,8 @@
 /**
- * /rch (clinic patient list) and /rch/clinic/:id (one request's clinic page).
+ * Role-scoped RCH clinic pages:
+ *  - /doctor/rch, /coordinator/rch: ANC clinic patient list + Register button
+ *  - /doctor/rch/clinic/:id, /coordinator/rch/clinic/:id: one request's page
+ *  - /rch: role entry redirect
  */
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -21,7 +24,11 @@ vi.mock("../state/app-context", () => ({
   useToast: () => ({ notify: mocks.notify }),
 }));
 
-import { RchClinicDetailScreen, RchClinicListScreen } from "../screens/rch-clinic";
+import {
+  RchClinicDetailScreen,
+  RchClinicListScreen,
+  RchEntryRedirect,
+} from "../screens/rch-clinic";
 
 const T0 = new Date("2026-12-21T09:00:00.000Z");
 
@@ -58,8 +65,11 @@ function renderAt(path: string) {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
-        <Route path="/rch" element={<RchClinicListScreen />} />
-        <Route path="/rch/clinic/:id" element={<RchClinicDetailScreen />} />
+        <Route path="/rch" element={<RchEntryRedirect />} />
+        <Route path="/doctor/rch" element={<RchClinicListScreen basePath="/doctor/rch" />} />
+        <Route path="/doctor/rch/clinic/:id" element={<RchClinicDetailScreen basePath="/doctor/rch" />} />
+        <Route path="/coordinator/rch" element={<RchClinicListScreen basePath="/coordinator/rch" />} />
+        <Route path="/coordinator/rch/clinic/:id" element={<RchClinicDetailScreen basePath="/coordinator/rch" />} />
         <Route path="/mch-clinic" element={<p>mch clinic home</p>} />
       </Routes>
     </MemoryRouter>
@@ -74,34 +84,46 @@ beforeEach(() => {
   mocks.getCoordinatorDoctors.mockResolvedValue({ data: [] });
 });
 
-describe("/rch clinic list", () => {
+describe("RCH clinic list", () => {
   it("lists every patient assigned in the ANC clinic with a register button", async () => {
-    renderAt("/rch");
+    renderAt("/doctor/rch");
 
     expect(await screen.findByRole("link", { name: /Infaan Hameed/ })).toHaveAttribute(
       "href",
-      "/rch/clinic/4"
+      "/doctor/rch/clinic/4"
     );
     expect(screen.getByRole("link", { name: /Register patient/ })).toHaveAttribute("href", "/rch/new");
     expect(screen.getByText(/RCH request #4/)).toBeInTheDocument();
     expect(screen.getByText(/Anc34/)).toBeInTheDocument();
   });
 
+  it("keeps the same style under the coordinator path", async () => {
+    mocks.user.current = { id: 20, role: "coordinator" };
+    renderAt("/coordinator/rch");
+
+    expect(await screen.findByRole("link", { name: /Infaan Hameed/ })).toHaveAttribute(
+      "href",
+      "/coordinator/rch/clinic/4"
+    );
+    expect(screen.getByRole("link", { name: /Register patient/ })).toBeInTheDocument();
+  });
+
   it("sends patients to the MCH Clinic instead", () => {
     mocks.user.current = { id: 7, role: "patient" };
-    renderAt("/rch");
+    renderAt("/doctor/rch");
     expect(screen.getByText("mch clinic home")).toBeInTheDocument();
     expect(mocks.apiGet).not.toHaveBeenCalled();
   });
 });
 
-describe("/rch/clinic/:id", () => {
+describe("RCH clinic request page", () => {
   it("shows the request details, the RCH4 record editor and its actions", async () => {
     mocks.apiGet.mockResolvedValue({ data: requestRow() });
-    renderAt("/rch/clinic/4");
+    renderAt("/doctor/rch/clinic/4");
 
     expect(await screen.findByRole("heading", { name: "RCH request #4", level: 1 })).toBeInTheDocument();
     expect(mocks.apiGet).toHaveBeenCalledWith("/rch/", { id: "4" });
+    expect(screen.getByRole("link", { name: /Back to RCH clinic/ })).toHaveAttribute("href", "/doctor/rch");
     expect(screen.getByText("Request details")).toBeInTheDocument();
     expect(screen.getByText("Infaan Hameed")).toBeInTheDocument();
     expect(screen.getByText("Dr. Feisal khamis")).toBeInTheDocument();
@@ -116,7 +138,26 @@ describe("/rch/clinic/:id", () => {
   });
 
   it("rejects a bad request id", () => {
-    renderAt("/rch/clinic/not-a-number");
+    renderAt("/doctor/rch/clinic/not-a-number");
     expect(screen.queryByText("RCH request #4")).not.toBeInTheDocument();
+  });
+});
+
+describe("/rch entry", () => {
+  it("routes a doctor and a coordinator to their RCH clinic", async () => {
+    mocks.user.current = { id: 5, role: "doctor" };
+    const doctor = renderAt("/rch");
+    expect(await screen.findByRole("heading", { name: "RCH Clinic" })).toBeInTheDocument();
+    doctor.unmount();
+
+    mocks.user.current = { id: 20, role: "coordinator" };
+    renderAt("/rch");
+    expect(await screen.findByRole("heading", { name: "RCH Clinic" })).toBeInTheDocument();
+  });
+
+  it("routes a patient to the MCH Clinic", () => {
+    mocks.user.current = { id: 7, role: "patient" };
+    renderAt("/rch");
+    expect(screen.getByText("mch clinic home")).toBeInTheDocument();
   });
 });

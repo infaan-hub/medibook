@@ -1,10 +1,12 @@
 /**
- * Shared RCH clinic pages:
- *  - /rch            every patient registered in the ANC clinic (all RCH
- *                    requests) with a Register patient button;
- *  - /rch/clinic/:id one request's clinic page: request details, the RCH4
+ * Shared RCH clinic pages, mounted under each staff role's RCH path:
+ *  - /doctor/rch, /coordinator/rch
+ *                    every patient registered in the ANC clinic with a
+ *                    Register patient button;
+ *  - .../clinic/:id  one request's clinic page: request details, the RCH4
  *                    record editor and the accept/complete/card actions.
  *
+ * /rch itself only routes the signed-in user to their role's RCH home.
  * Staff only; patients are sent to their own MCH Clinic screens.
  */
 import { useCallback, useEffect, useState } from "react";
@@ -25,9 +27,23 @@ function staffRoleOf(role: string | undefined): StaffRole {
   return "doctor";
 }
 
-/* --------------------------------- /rch ----------------------------------- */
+/* -------------------------------- /rch entry ------------------------------ */
 
-export function RchClinicListScreen() {
+/** /rch → the signed-in user's RCH home. */
+export function RchEntryRedirect() {
+  const { user } = useSession();
+  // RequireSession already sends guests to /login.
+  if (!user) return null;
+  if (user.role === "patient") return <Navigate to="/mch-clinic" replace />;
+  if (user.role === "coordinator") return <Navigate to="/coordinator/rch" replace />;
+  if (user.role === "admin") return <Navigate to="/admin/rch" replace />;
+  if (user.role === "doctor") return <Navigate to="/doctor/rch" replace />;
+  return <Navigate to="/dashboard" replace />;
+}
+
+/* ---------------------------- RCH clinic list ----------------------------- */
+
+export function RchClinicListScreen({ basePath }: { basePath: string }) {
   const { t } = useTranslation();
   const { user } = useSession();
   const [items, setItems] = useState<any[]>([]);
@@ -140,7 +156,7 @@ export function RchClinicListScreen() {
           {filtered.map((r) => {
             const meta = rchStatusMeta(r.status);
             return (
-              <Link key={r.id} to={`/rch/clinic/${r.id}`} className="rch-clinic-row">
+              <Link key={r.id} to={`${basePath}/clinic/${r.id}`} className="rch-clinic-row">
                 <div className="rch-clinic-row__main">
                   <strong>{rchPatientName(r)}</strong>
                   <small>
@@ -162,9 +178,9 @@ export function RchClinicListScreen() {
   );
 }
 
-/* ----------------------------- /rch/clinic/:id ---------------------------- */
+/* ------------------------------ clinic/:id -------------------------------- */
 
-export function RchClinicDetailScreen() {
+export function RchClinicDetailScreen({ basePath }: { basePath: string }) {
   const { t } = useTranslation();
   const params = useParams();
   const navigate = useNavigate();
@@ -195,13 +211,13 @@ export function RchClinicDetailScreen() {
         }
       } catch (e: any) {
         // A just-deleted request sends the user back to the clinic list.
-        if (e?.status === 404) navigate("/rch", { replace: true });
+        if (e?.status === 404) navigate(basePath, { replace: true });
         else setError(e?.message || t("rch.recordLoadError"));
       } finally {
         if (!silent) setLoading(false);
       }
     },
-    [requestId, navigate, t, user?.role]
+    [requestId, navigate, basePath, t, user?.role]
   );
 
   useEffect(() => {
@@ -234,7 +250,7 @@ export function RchClinicDetailScreen() {
           <p>{t("rch.clinicDetailDesc")}</p>
         </div>
         <div className="doctor-header-actions">
-          <Link to="/rch" className="doctor-outline-button">
+          <Link to={basePath} className="doctor-outline-button">
             <ArrowLeft size={16} /> {t("rch.backToClinic")}
           </Link>
         </div>
