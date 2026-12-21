@@ -144,7 +144,7 @@ export async function createPsychotherapyRequest(actor: AuthUser, body: any) {
   if (!LANGUAGES.includes(language)) throw badRequest("Invalid language preference.");
 
   const request = await prisma.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`medibook:psychotherapy-patient:${actor.id}`}))`;
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`medibook:psychotherapy-patient:${actor.id}`}))`;
     const active = await tx.psychotherapyRequest.findFirst({
       where: { patient_id: actor.id, status: { in: ACTIVE_STATUSES } },
       select: { id: true },
@@ -348,7 +348,7 @@ export async function startPsychotherapySession(actor: AuthUser, requestId: numb
   }
 
   const updatedSession = await prisma.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`medibook:psychotherapy-request:${requestId}`}))`;
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`medibook:psychotherapy-request:${requestId}`}))`;
     const otherActive = await tx.psychotherapySession.findFirst({
       where: { psychotherapy_request_id: requestId, status: "in_progress", id: { not: sessionId } },
       select: { id: true },
@@ -478,7 +478,7 @@ export async function completePsychotherapySession(actor: AuthUser, requestId: n
   }
 
   await prisma.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`medibook:psychotherapy-request:${requestId}`}))`;
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`medibook:psychotherapy-request:${requestId}`}))`;
     const changed = await tx.psychotherapySession.updateMany({
       where: { id: sessionId, psychotherapy_request_id: requestId, status: "in_progress" },
       data: {

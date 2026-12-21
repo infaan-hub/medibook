@@ -41,7 +41,7 @@ const db = vi.hoisted(() => {
     doctor: { findUnique: fn() },
     user: { findUnique: fn(), findMany: fn() },
     ...models(),
-    tx: { $queryRaw: fn(), ...models() },
+    tx: { $executeRaw: fn(), ...models() },
   };
 });
 
@@ -54,7 +54,7 @@ vi.mock("@/lib/notify", () => ({ notify, broadcastPlatformDataUpdated }));
 beforeEach(() => {
   vi.resetAllMocks();
   db.$transaction.mockImplementation(async (cb: (tx: typeof db.tx) => unknown) => cb(db.tx));
-  db.tx.$queryRaw.mockResolvedValue([]);
+  db.tx.$executeRaw.mockResolvedValue(1);
   notify.mockResolvedValue({ id: 1 });
   db.rchRequest.findUnique.mockResolvedValue(null);
   db.rchRequest.findMany.mockResolvedValue([]);
@@ -320,7 +320,7 @@ describe("createRchRequest — patient MCH Clinic request", () => {
         },
       })
     );
-    expect(db.tx.$queryRaw).toHaveBeenCalled();
+    expect(db.tx.$executeRaw).toHaveBeenCalled();
     expect(broadcastPlatformDataUpdated).toHaveBeenCalledWith("rch");
   });
 

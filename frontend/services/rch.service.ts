@@ -21,6 +21,17 @@ import * as doctorsRepo from "@/repositories/doctors.repo";
 const ACTIVE_STATUSES = ["pending", "accepted"];
 const STAFF_ROLES = ["doctor", "coordinator", "admin"];
 
+/**
+ * RCH transactions run several statements (advisory lock, reads, record and
+ * visit writes) against a remote Postgres; Prisma's 5 s interactive default
+ * times out on a slow link and surfaces as a P2028 500.
+ */
+const RCH_TX_OPTIONS = { maxWait: 10_000, timeout: 20_000 } as const;
+
+function rchTransaction<T>(fn: (tx: any) => Promise<T>): Promise<T> {
+  return prisma.$transaction(fn, RCH_TX_OPTIONS) as Promise<T>;
+}
+
 export const RCH_STATUSES = ["pending", "accepted", "completed"] as const;
 
 export function isRchStaff(actor: AuthUser): boolean {
@@ -407,8 +418,8 @@ export async function createRchRequest(actor: AuthUser, body: any) {
     targetPatientId = actor.id;
   }
 
-  const request = await prisma.$transaction(async (tx: any) => {
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`medibook:rch-patient:${targetPatientId}`}))`;
+  const request = await rchTransaction(async (tx: any) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`medibook:rch-patient:${targetPatientId}`}))`;
     const active = await tx.rchRequest.findFirst({
       where: { patient_id: targetPatientId, status: { in: ACTIVE_STATUSES } },
       select: { id: true },
@@ -465,8 +476,8 @@ export async function registerRchPatient(actor: AuthUser, body: any) {
   }
   const acceptedByName = `${actor.first_name ?? ""} ${actor.last_name ?? ""}`.trim() || actor.username;
 
-  const request = await prisma.$transaction(async (tx: any) => {
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`medibook:rch-patient:${patientId}`}))`;
+  const request = await rchTransaction(async (tx: any) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`medibook:rch-patient:${patientId}`}))`;
     const active = await tx.rchRequest.findFirst({
       where: { patient_id: patientId, status: { in: ACTIVE_STATUSES } },
       select: { id: true },
@@ -612,8 +623,8 @@ export async function acceptRchRequest(actor: AuthUser, id: number, body: any = 
   const fullName = `${patientUser?.first_name ?? ""} ${patientUser?.last_name ?? ""}`.trim() || null;
   const year = new Date().getUTCFullYear();
 
-  const updated = await prisma.$transaction(async (tx: any) => {
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`medibook:rch-request:${id}`}))`;
+  const updated = await rchTransaction(async (tx: any) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`medibook:rch-request:${id}`}))`;
     const current = await tx.rchRequest.findUnique({ where: { id }, select: { status: true, doctor_id: true } });
     if (!current) throw notFound("RCH request not found.");
     if (current.status !== "pending") throw conflict("This RCH request has already been accepted or completed.");
@@ -715,8 +726,8 @@ export async function updateRchRecord(actor: AuthUser, id: number, body: any) {
   if (Object.keys(data).length === 0) return serializeRequest(req, actor);
   autoBmi(data, req.record);
 
-  await prisma.$transaction(async (tx: any) => {
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`medibook:rch-request:${id}`}))`;
+  await rchTransaction(async (tx: any) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`medibook:rch-request:${id}`}))`;
     const current = await tx.rchRequest.findUnique({ where: { id }, select: { status: true } });
     if (!current || current.status !== "accepted") throw conflict("This RCH request is no longer editable. Refresh and try again.");
     const existingRecord = await tx.rchRecord.findUnique({
@@ -776,8 +787,8 @@ export async function addRchVisit(actor: AuthUser, id: number, body: any) {
     throw conflict(`ANC ${visitNumber} already exists for this RCH record.`);
   }
 
-  await prisma.$transaction(async (tx: any) => {
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`medibook:rch-request:${id}`}))`;
+  await rchTransaction(async (tx: any) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`medibook:rch-request:${id}`}))`;
     const current = await tx.rchRequest.findUnique({ where: { id }, select: { status: true } });
     if (!current || current.status !== "accepted") throw conflict("This RCH request is no longer editable. Refresh and try again.");
     const record = await ensureRecordForRequest(tx, req);
@@ -832,8 +843,8 @@ export async function updateRchVisit(actor: AuthUser, id: number, body: any) {
   const data = visitUpdateData(body ?? {});
   if (Object.keys(data).length === 0) return serializeRequest(req, actor);
 
-  await prisma.$transaction(async (tx: any) => {
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`medibook:rch-request:${id}`}))`;
+  await rchTransaction(async (tx: any) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`medibook:rch-request:${id}`}))`;
     const current = await tx.rchRequest.findUnique({ where: { id }, select: { status: true } });
     if (!current || current.status !== "accepted") throw conflict("This RCH request is no longer editable. Refresh and try again.");
     await tx.rchVisit.update({ where: { id: visit.id }, data });
@@ -849,8 +860,8 @@ export async function deleteRchVisit(actor: AuthUser, id: number, body: any) {
   if (req.status === "completed") throw conflict("Completed RCH records are read-only.");
   const visit = await resolveVisit(req, body);
 
-  await prisma.$transaction(async (tx: any) => {
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`medibook:rch-request:${id}`}))`;
+  await rchTransaction(async (tx: any) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`medibook:rch-request:${id}`}))`;
     const current = await tx.rchRequest.findUnique({ where: { id }, select: { status: true } });
     if (!current || current.status !== "accepted") throw conflict("This RCH request is no longer editable. Refresh and try again.");
     await tx.rchVisit.delete({ where: { id: visit.id } });
