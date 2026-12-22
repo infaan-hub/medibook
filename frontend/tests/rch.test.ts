@@ -496,7 +496,6 @@ describe("registerRchPatient — the /rch/new wizard", () => {
       data: {
         record_id: 31,
         visit_number: 2,
-        visit_date: new Date("2026-12-01T00:00:00.000Z"),
       },
     });
     expect(broadcastPlatformDataUpdated).toHaveBeenCalledWith("rch");
@@ -1134,7 +1133,10 @@ describe("addRchVisit — ANC 1–6+ auto-numbering and validation", () => {
 
   it("rejects a duplicate ANC visit number", async () => {
     setupVisit(
-      requestRow({ status: "accepted", record: recordRow({ visits: [visitRow({ id: 11, visit_number: 2 })] }) })
+      requestRow({
+        status: "accepted",
+        record: recordRow({ visits: [visitRow({ id: 11, visit_number: 2, next_appointment_date: null })] }),
+      })
     );
 
     const error = await expectStatus(rch.addRchVisit(DOCTOR_ACTOR, 7, { visit_number: 2 }), 409);
@@ -1218,8 +1220,8 @@ describe("addRchVisit — ANC 1–6+ auto-numbering and validation", () => {
 });
 
 describe("updateRchVisit / deleteRchVisit — ANC visit editing by id or number", () => {
-  function setupVisitEdit() {
-    const row = requestRow({
+  function setupVisitEdit(req?: Record<string, unknown>) {
+    const row = req ?? requestRow({
       status: "accepted",
       record: recordRow({
         visits: [
@@ -1350,6 +1352,33 @@ describe("updateRchVisit / deleteRchVisit — ANC visit editing by id or number"
     expect(added.message).toMatch(/ANC 1 is closed/i);
 
     expect(db.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("restricts the record's first visit to the next appointment date whatever its number", async () => {
+    setupVisitEdit(
+      requestRow({
+        status: "accepted",
+        record: recordRow({
+          visits: [visitRow({ id: 12, visit_number: 2, next_appointment_date: null })],
+        }),
+      })
+    );
+
+    const error = await expectStatus(
+      rch.updateRchVisit(DOCTOR_ACTOR, 7, { visit_number: 2, blood_pressure: "120/80" }),
+      400
+    );
+    expect(error.message).toMatch(/Only the next appointment date/i);
+    expect(db.$transaction).not.toHaveBeenCalled();
+
+    await rch.updateRchVisit(DOCTOR_ACTOR, 7, {
+      visit_number: 2,
+      next_appointment_date: "2027-01-05",
+    });
+    expect(db.tx.rchVisit.update).toHaveBeenCalledWith({
+      where: { id: 12 },
+      data: { next_appointment_date: new Date("2027-01-05T00:00:00.000Z") },
+    });
   });
 
   it("locks any visit once its next appointment date is saved", async () => {

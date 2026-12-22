@@ -627,6 +627,48 @@ describe("RCH clinic record section pages", () => {
     expect(screen.getByRole("button", { name: /Open visit/ })).toBeInTheDocument();
   });
 
+  it("treats the record's first visit as the initial visit whatever its number", async () => {
+    mocks.apiGet.mockResolvedValue({
+      data: requestRow({
+        record: {
+          id: 31,
+          request_id: 4,
+          anc_number: "Anc34",
+          full_name: "tertr",
+          visits: [
+            visitRow({
+              id: 12,
+              visit_number: 2,
+              visit_date: "2026-12-23",
+              clinical_observations: "Registration and initial assessment information",
+              next_appointment_date: null,
+            }),
+          ],
+        },
+      }),
+    });
+    renderAt("/doctor/rch/clinic/4/visits");
+
+    expect(await screen.findByRole("heading", { name: "ANC visits", level: 1 })).toBeInTheDocument();
+    expect(screen.getByText("ANC 2")).toBeInTheDocument();
+    expect(screen.getByLabelText("Next appointment date")).toBeInTheDocument();
+    for (const label of [
+      "Visit date",
+      "Gestational age (weeks)",
+      "Weight (kg)",
+      "Blood pressure",
+      "Fundal height",
+      "Fetal heartbeat",
+      "Laboratory results",
+      "Medication given",
+      "Clinical observations",
+      "Healthcare worker name",
+      "Healthcare worker signature",
+    ]) {
+      expect(screen.queryByLabelText(label)).not.toBeInTheDocument();
+    }
+  });
+
   it("opens the next ANC visit automatically on the next appointment day", async () => {
     mocks.apiGet.mockResolvedValue({
       data: requestWithVisit({ next_appointment_date: "2020-01-01" }),

@@ -509,12 +509,12 @@ export async function registerRchPatient(actor: AuthUser, body: any) {
     const record = await tx.rchRecord.create({
       data: { request_id: created.id, ...data },
     });
-    // The first ANC visit only records the next appointment date (which
-    // closes it); its baseline information lives in the Initial Antenatal
-    // record. Later visits keep their own visit date.
-    const visitData: Record<string, unknown> = { record_id: record.id, visit_number: visitNumber };
-    if (visitNumber !== 1) visitData.visit_date = visitDate;
-    await tx.rchVisit.create({ data: visitData });
+    // The first ANC visit of the record only records the next appointment
+    // date (which closes it); its baseline information lives in the Initial
+    // Antenatal record.
+    await tx.rchVisit.create({
+      data: { record_id: record.id, visit_number: visitNumber },
+    });
     return tx.rchRequest.findUniqueOrThrow({ where: { id: created.id }, include: includeFull() });
   });
   broadcastPlatformDataUpdated("rch");
@@ -774,6 +774,15 @@ async function seedAnc1Visit(tx: any, recordId: number): Promise<void> {
   });
 }
 
+/** The record's first ANC visit (lowest visit number) is the initial visit. */
+function initialVisitOf(req: any): any | null {
+  const visits: any[] = req.record?.visits ?? [];
+  if (visits.length === 0) return null;
+  return visits.reduce((first: any, visit: any) =>
+    visit.visit_number < first.visit_number ? visit : first
+  );
+}
+
 export async function addRchVisit(actor: AuthUser, id: number, body: any) {
   const req = await findStaffRequest(actor, id);
   if (req.status === "pending") throw conflict("Register the patient before recording ANC visits.");
@@ -787,10 +796,11 @@ export async function addRchVisit(actor: AuthUser, id: number, body: any) {
     visitNumber = max + 1;
   }
   if (visitNumber < 1 || visitNumber > 99) throw badRequest("Enter an ANC visit number between 1 and 99.");
-  if (visitNumber === 1) {
-    const existingFirst = (req.record?.visits ?? []).find((visit: any) => visit.visit_number === 1);
-    if (existingFirst && isVisitClosed(existingFirst)) {
-      throw conflict("ANC 1 is closed. Add the next ANC visit instead.");
+  const initial = initialVisitOf(req);
+  const initialNumber = initial?.visit_number ?? 1;
+  if (visitNumber === initialNumber) {
+    if (initial && isVisitClosed(initial)) {
+      throw conflict(`ANC ${visitNumber} is closed. Add the next ANC visit instead.`);
     }
     assertFirstVisitUpdate(data);
   }
@@ -855,7 +865,8 @@ export async function updateRchVisit(actor: AuthUser, id: number, body: any) {
   if (Object.keys(data).length === 0) return serializeRequest(req, actor);
   // A closed visit is locked: its saved information can no longer change.
   if (isVisitClosed(visit)) throw conflict("This ANC visit is closed and cannot be edited.");
-  if (visit.visit_number === 1) assertFirstVisitUpdate(data);
+  const initial = initialVisitOf(req);
+  if (initial && visit.id === initial.id) assertFirstVisitUpdate(data);
 
   await rchTransaction(async (tx: any) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`medibook:rch-request:${id}`}))`;
