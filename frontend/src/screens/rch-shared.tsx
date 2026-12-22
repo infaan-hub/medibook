@@ -6,7 +6,7 @@
  * Used by both the patient MCH Clinic screen (view only, after acceptance) and
  * the doctor / coordinator / admin RCH Service workspace.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   AlertTriangle,
@@ -1016,17 +1016,12 @@ function RchVisitsPanel({ request, onChanged }: { request: any; onChanged: () =>
   // At most one visit is open (no next appointment date yet): its form is the
   // active one where pregnancy / examination / labs / medication data is saved.
   const openVisit = visits.find((visit: any) => !visit.next_appointment_date);
-  const latestClosed = [...visits].reverse().find((visit: any) => visit.next_appointment_date);
-  // The next appointment day opens the next ANC visit automatically.
-  const today = new Date().toISOString().slice(0, 10);
-  const nextDue = rchDay(latestClosed?.next_appointment_date);
-  const dueToday = Boolean(nextDue) && nextDue <= today;
   const [creating, setCreating] = useState(false);
   const creatingRef = useRef(false);
-  const autoOpenedRef = useRef(false);
 
-  // Opening a visit establishes it in the record ("Open visit" or the next
-  // appointment day), so the information filled afterwards belongs to it.
+  // Opening a visit establishes it in the record ("Open visit"), so the
+  // information filled afterwards belongs to it. It is only possible once
+  // every previous ANC visit is closed.
   const openNextVisit = useCallback(async () => {
     if (creatingRef.current || openVisit) return;
     creatingRef.current = true;
@@ -1041,12 +1036,6 @@ function RchVisitsPanel({ request, onChanged }: { request: any; onChanged: () =>
       setCreating(false);
     }
   }, [openVisit, request.id, onChanged, notify, t]);
-
-  useEffect(() => {
-    if (autoOpenedRef.current || openVisit || !dueToday) return;
-    autoOpenedRef.current = true;
-    void openNextVisit();
-  }, [openVisit, dueToday, openNextVisit]);
 
   return (
     <div className="rch-visits">

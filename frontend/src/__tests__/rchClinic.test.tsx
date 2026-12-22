@@ -654,47 +654,18 @@ describe("RCH clinic record section pages", () => {
     }
   });
 
-  it("opens the next ANC visit automatically on the next appointment day", async () => {
-    const due = requestWithVisit({ next_appointment_date: "2020-01-01" });
-    const opened = requestRow({
-      record: {
-        id: 31,
-        request_id: 4,
-        anc_number: "Anc34",
-        full_name: "tertr",
-        visits: [
-          visitRow({ id: 11, visit_number: 1, next_appointment_date: "2020-01-01" }),
-          visitRow({ id: 12, visit_number: 2, next_appointment_date: null }),
-        ],
-      },
+  it("does not open a new ANC visit by itself while the next appointment is pending", async () => {
+    mocks.apiGet.mockResolvedValue({
+      data: requestWithVisit({ next_appointment_date: "2020-01-01" }),
     });
-    mocks.apiGet.mockResolvedValueOnce({ data: due }).mockResolvedValue({ data: opened });
     renderAt("/doctor/rch/clinic/4/visits");
 
     expect(await screen.findByRole("heading", { name: "ANC visits", level: 1 })).toBeInTheDocument();
-    // ANC 1 is closed and its next appointment day already passed: ANC 2 is
-    // opened (created) automatically.
-    await waitFor(() =>
-      expect(mocks.apiPost).toHaveBeenCalledWith("/rch/?action=add_visit", { id: 4 })
-    );
-    expect(await screen.findByText("ANC 2")).toBeInTheDocument();
-    for (const label of [
-      "Visit date",
-      "Gestational age (weeks)",
-      "Weight (kg)",
-      "Blood pressure",
-      "Fundal height",
-      "Fetal heartbeat",
-      "Laboratory results",
-      "Medication given",
-      "Clinical observations",
-      "Healthcare worker name",
-      "Healthcare worker signature",
-      "Next appointment date",
-    ]) {
-      expect(screen.getByLabelText(label)).toBeInTheDocument();
-    }
-    expect(screen.queryByRole("button", { name: /Open visit/ })).not.toBeInTheDocument();
+    // Even on/after the next appointment day, the visit is only established
+    // when staff open it.
+    expect(screen.getByRole("button", { name: /Open visit/ })).toBeInTheDocument();
+    expect(screen.queryByText("ANC 2")).not.toBeInTheDocument();
+    expect(mocks.apiPost).not.toHaveBeenCalled();
   });
 
   it("keeps only one visit open at a time and locks closed visits", async () => {

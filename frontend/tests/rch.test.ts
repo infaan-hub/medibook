@@ -1209,6 +1209,23 @@ describe("addRchVisit — ANC 1–6+ auto-numbering and validation", () => {
     expect(db.$transaction).not.toHaveBeenCalled();
   });
 
+  it("refuses to open a new visit while one is still open", async () => {
+    setupVisit(
+      requestRow({
+        status: "accepted",
+        record: recordRow({ visits: [visitRow({ id: 11, visit_number: 1, next_appointment_date: null })] }),
+      })
+    );
+
+    const error = await expectStatus(
+      rch.addRchVisit(DOCTOR_ACTOR, 7, { visit_number: 2, blood_pressure: "120/80" }),
+      409
+    );
+
+    expect(error.message).toMatch(/Close the open ANC visit/i);
+    expect(db.$transaction).not.toHaveBeenCalled();
+  });
+
   it("loses cleanly when the request stops being editable mid-add", async () => {
     setupVisit();
     db.tx.rchRequest.findUnique.mockResolvedValue({ status: "completed" });

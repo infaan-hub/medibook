@@ -804,6 +804,12 @@ export async function addRchVisit(actor: AuthUser, id: number, body: any) {
     }
     assertFirstVisitUpdate(data);
   }
+  // Only one ANC visit is open at a time: the previous visit has to be
+  // closed (next appointment date saved) before a new one is established.
+  const openVisit = (req.record?.visits ?? []).find((visit: any) => !isVisitClosed(visit));
+  if (openVisit && openVisit.visit_number !== visitNumber) {
+    throw conflict("Close the open ANC visit before opening a new one.");
+  }
   if ((req.record?.visits ?? []).some((visit: any) => visit.visit_number === visitNumber)) {
     throw conflict(`ANC ${visitNumber} already exists for this RCH record.`);
   }
