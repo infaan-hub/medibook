@@ -4,7 +4,7 @@
  *  - /doctor/rch/clinic/:id, /coordinator/rch/clinic/:id: one request's page
  *  - /rch: role entry redirect
  */
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -152,8 +152,12 @@ describe("RCH clinic request page", () => {
     expect(screen.queryByText("Preferred clinic / facility")).not.toBeInTheDocument();
     expect(screen.queryByText("cottage")).not.toBeInTheDocument();
     expect(screen.getByText("RCH4 antenatal record")).toBeInTheDocument();
+    const initialLink = screen.getByRole("link", { name: /Initial Antenatal record/ });
+    expect(initialLink).toHaveAttribute("href", "/doctor/rch/clinic/4/initial");
+    expect(initialLink).toHaveClass("rch-details-link");
+    expect(within(initialLink).getByText("Registered on: 2026-12-21")).toBeInTheDocument();
+    expect(within(initialLink).getByText("View details")).toBeInTheDocument();
     for (const [name, slug] of [
-      ["Initial Antenatal record", "initial"],
       ["Mother history", "history"],
       ["Pregnancy", "pregnancy"],
       ["Examination", "exam"],
@@ -252,10 +256,9 @@ describe("RCH record details page (mchdetail)", () => {
       "href",
       "/coordinator/rch/clinic/4/mchdetail"
     );
-    expect(screen.getByRole("link", { name: "Initial Antenatal record" })).toHaveAttribute(
-      "href",
-      "/coordinator/rch/clinic/4/initial"
-    );
+    const initialLink = screen.getByRole("link", { name: /Initial Antenatal record/ });
+    expect(initialLink).toHaveAttribute("href", "/coordinator/rch/clinic/4/initial");
+    expect(within(initialLink).getByText("View details")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Mother history" })).toHaveAttribute(
       "href",
       "/coordinator/rch/clinic/4/history"

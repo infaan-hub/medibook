@@ -47,6 +47,9 @@ import {
 
 export type StaffRole = "doctor" | "coordinator" | "admin";
 
+const INITIAL_SECTION = RCH_RECORD_SECTIONS.find((section) => section.slug === "initial");
+const OTHER_SECTIONS = RCH_RECORD_SECTIONS.filter((section) => section.slug !== "initial");
+
 export function AdminRchScreen() {
   return <RchStaffScreen role="admin" />;
 }
@@ -494,24 +497,42 @@ export function RchRequestCard({
             </div>
           </div>
           {sectionsBase ? (
-            <div className="rch-section-links">
-              {RCH_RECORD_SECTIONS.map((section) => {
-                const Icon = section.icon;
-                return (
-                  <Link
-                    key={section.slug}
-                    to={`${sectionsBase}/${section.slug}`}
-                    className="rch-section-link rch-section-link--row"
-                  >
-                    <span className="rch-section-link__icon">
-                      <Icon size={18} />
-                    </span>
-                    <strong>{rchSectionLabel(section, t)}</strong>
-                    <ChevronRight size={16} className="rch-section-link__chevron" />
-                  </Link>
-                );
-              })}
-            </div>
+            <>
+              {INITIAL_SECTION && (
+                <Link
+                  to={`${sectionsBase}/${INITIAL_SECTION.slug}`}
+                  className="rch-clinic-row rch-details-link"
+                >
+                  <INITIAL_SECTION.icon size={18} />
+                  <div className="rch-clinic-row__main">
+                    <strong>{rchSectionLabel(INITIAL_SECTION, t)}</strong>
+                    <small>
+                      {t("rch.requestedOn")}: {rchDay(r.created_at) || "—"}
+                    </small>
+                  </div>
+                  <span className="rch-hint">{t("rch.viewDetails")}</span>
+                  <ChevronRight size={16} />
+                </Link>
+              )}
+              <div className="rch-section-links">
+                {OTHER_SECTIONS.map((section) => {
+                  const Icon = section.icon;
+                  return (
+                    <Link
+                      key={section.slug}
+                      to={`${sectionsBase}/${section.slug}`}
+                      className="rch-section-link rch-section-link--row"
+                    >
+                      <span className="rch-section-link__icon">
+                        <Icon size={18} />
+                      </span>
+                      <strong>{rchSectionLabel(section, t)}</strong>
+                      <ChevronRight size={16} className="rch-section-link__chevron" />
+                    </Link>
+                  );
+                })}
+              </div>
+            </>
           ) : (
             <RchRecordEditor request={r} onChanged={onChanged} />
           )}
