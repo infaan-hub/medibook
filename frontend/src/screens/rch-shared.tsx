@@ -327,6 +327,37 @@ const INITIAL_EXAMINATION_FIELDS: FieldDef[] = [
   { key: "muac", kind: "number", step: "0.1" },
 ];
 
+/**
+ * Information saved in the other RCH4 sections, shown read-only on the
+ * Initial Antenatal record. Fields already displayed above (baseline
+ * pregnancy data, first measurements, EDD) are left out.
+ */
+const INITIAL_SAVED_SECTIONS: Array<{ id: TabId; fields: FieldDef[] }> = [
+  {
+    id: "c",
+    fields: [
+      { key: "ultrasound", kind: "textarea", wide: true },
+      { key: "fetal_heartbeat" },
+      { key: "fetal_movement" },
+      { key: "fundal_height" },
+    ],
+  },
+  {
+    id: "d",
+    fields: [
+      { key: "bmi", kind: "number", step: "0.1" },
+      { key: "haemoglobin", kind: "number", step: "0.1" },
+      { key: "urine_exam", kind: "textarea", wide: true },
+      { key: "oedema" },
+      { key: "general_findings", kind: "textarea", wide: true },
+      { key: "abdominal_exam", kind: "textarea", wide: true },
+    ],
+  },
+  { id: "e", fields: SECTION_FIELDS.e },
+  { id: "f", fields: SECTION_FIELDS.f },
+  { id: "h", fields: SECTION_FIELDS.h.filter((field) => field.key !== "edd") },
+];
+
 const NOTES_FIELD: FieldDef = { key: "health_education_notes", kind: "textarea", wide: true };
 
 const VISIT_FIELDS: FieldDef[] = [
@@ -773,6 +804,44 @@ export function RchRecordEditor({
 
 /* -------------------------- initial antenatal form ------------------------ */
 
+/** Read-only view of the data saved in the other RCH4 sections. */
+function InitialAntenatalSavedSections({ record }: { record: any }) {
+  const { t } = useTranslation();
+  const dangerActive = DANGER_FIELDS.some((field) => Boolean(record[field.key]));
+  return (
+    <>
+      <p className="rch-hint">{t("rch.initialSavedSectionsHint")}</p>
+      {INITIAL_SAVED_SECTIONS.map(({ id, fields }) => (
+        <section key={id} className="rch-section">
+          <SectionHead letter={id.toUpperCase()} title={t(`rch.sections.${id}`)} />
+          <FieldGrid fields={fields} data={record} />
+        </section>
+      ))}
+      <section className="rch-section">
+        <SectionHead letter="I" title={t("rch.sections.i")} />
+        <div className="rch-check-grid">
+          {DANGER_FIELDS.map((field) => {
+            const active = Boolean(record[field.key]);
+            return (
+              <div key={field.key} className={`rch-check rch-check--static${active ? " rch-check--yes" : ""}`}>
+                <span>{t(`rch.fields.${field.key}`)}</span>
+                <strong>{active ? t("rch.yes") : t("rch.no")}</strong>
+              </div>
+            );
+          })}
+        </div>
+        {dangerActive && <p className="rch-danger-note">{t("rch.dangerSignsNote")}</p>}
+        <div className="rch-grid" style={{ marginTop: 12 }}>
+          <div className="rch-field--wide">
+            <small>{t(`rch.fields.${NOTES_FIELD.key}`)}</small>
+            <strong>{displayValue(NOTES_FIELD, record[NOTES_FIELD.key], t)}</strong>
+          </div>
+        </div>
+      </section>
+    </>
+  );
+}
+
 /** Initial Antenatal record: only the baseline data taken at clinic registration. */
 export function RchInitialAntenatalForm({
   request,
@@ -825,6 +894,7 @@ export function RchInitialAntenatalForm({
                 <FieldGrid fields={INITIAL_EXAMINATION_FIELDS} data={record} />
               </div>
             </div>
+            <InitialAntenatalSavedSections record={record} />
           </div>
         </div>
       </div>
@@ -852,6 +922,7 @@ export function RchInitialAntenatalForm({
               <FieldGrid fields={INITIAL_EXAMINATION_FIELDS} data={record} />
             </div>
           </div>
+          <InitialAntenatalSavedSections record={record} />
         </div>
       </div>
 
@@ -1037,7 +1108,7 @@ function RchVisitEditor({
         {!closed && (
           <div className="rch-visit-card__actions">
             <Button type="button" loading={saving} onClick={() => void save()}>
-              <Save size={15} /> {t("rch.saveVisit")}
+              <Save size={15} /> {isInitial ? t("rch.saveAndCloseVisit") : t("rch.saveVisit")}
             </Button>
             {!isInitial && (
               <Button type="button" variant="secondary" loading={deleting} onClick={() => void remove()}>
@@ -1136,7 +1207,7 @@ function RchVisitAddForm({
       </div>
       <div className="rch-visit-card__actions">
         <Button type="button" loading={saving} onClick={() => void save()}>
-          <Plus size={16} /> {t("rch.saveVisit")}
+          <Plus size={16} /> {isFirstVisit ? t("rch.saveAndCloseVisit") : t("rch.saveVisit")}
         </Button>
       </div>
     </div>

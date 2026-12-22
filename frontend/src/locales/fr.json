@@ -1799,6 +1799,8 @@
     "firstVisitClosed": "La première visite est clôturée. Ajoutez la visite ANC suivante pour le prochain rendez-vous.",
     "visitClosedHint": "Cette visite est clôturée. Les informations enregistrées sont en lecture seule ; ouvrez la visite ANC suivante pour le prochain rendez-vous.",
     "openVisit": "Ouvrir la visite",
+    "saveAndCloseVisit": "Enregistrer et clôturer la visite",
+    "initialSavedSectionsHint": "Les informations enregistrées dans les autres sections du RCH4 apparaissent ici en lecture seule.",
     "initialRecordClosed": "Ce Dossier prénatal initial est clôturé. Il a été clôturé lors de l'enregistrement de la date du prochain rendez-vous ANC 1.",
     "nextAppointmentRequired": "Saisissez la date du prochain rendez-vous.",
     "deleteVisit": "Supprimer",

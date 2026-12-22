@@ -417,9 +417,30 @@ describe("RCH clinic record section pages", () => {
       expect(screen.getByText(value)).toBeInTheDocument();
       expect(screen.queryByLabelText(label)).not.toBeInTheDocument();
     }
-    // Other RCH4 sections and mother details are not part of the initial record.
-    expect(screen.queryByLabelText("HIV")).not.toBeInTheDocument();
-    expect(screen.queryByLabelText("General findings")).not.toBeInTheDocument();
+    // The other RCH4 sections' saved information is shown here read-only.
+    expect(
+      screen.getByText(/Information saved in the other RCH4 sections appears here read-only/)
+    ).toBeInTheDocument();
+    for (const [label, value] of [
+      ["HIV", "Negative"],
+      ["General clinical findings", "Should not be shown here"],
+    ] as const) {
+      expect(screen.getByText(label)).toBeInTheDocument();
+      expect(screen.getByText(value)).toBeInTheDocument();
+      expect(screen.queryByLabelText(label)).not.toBeInTheDocument();
+    }
+    for (const title of [
+      "Current pregnancy",
+      "Medical examination",
+      "Laboratory tests and screening",
+      "Medication and preventive care",
+      "Birth preparedness",
+      "Health education and danger signs",
+    ]) {
+      expect(screen.getByRole("heading", { name: title })).toBeInTheDocument();
+    }
+    expect(screen.getByText("Vaginal bleeding")).toBeInTheDocument();
+    // Mother details stay on the mchdetail page.
     expect(screen.queryByLabelText("Full name")).not.toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText("Gravida (G)"), { target: { value: "10" } });
@@ -564,7 +585,7 @@ describe("RCH clinic record section pages", () => {
 
     expect(await screen.findByRole("heading", { name: "ANC visits", level: 1 })).toBeInTheDocument();
     expect(screen.getByText("No ANC visits recorded yet.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Save visit/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Save & close visit/ })).toBeInTheDocument();
     expect(screen.getByLabelText("Next appointment date")).toBeInTheDocument();
     expect(screen.queryByLabelText("Blood pressure")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Save record/ })).not.toBeInTheDocument();
@@ -602,12 +623,12 @@ describe("RCH clinic record section pages", () => {
     expect(screen.queryByRole("button", { name: /Delete/ })).not.toBeInTheDocument();
 
     // The next appointment date is required to close the first visit.
-    fireEvent.click(screen.getByRole("button", { name: /Save visit/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Save & close visit/ }));
     expect(mocks.apiPost).not.toHaveBeenCalled();
     expect(mocks.notify).toHaveBeenCalledWith("error", "Enter the next appointment date.");
 
     fireEvent.change(nextDate, { target: { value: "2027-01-05" } });
-    fireEvent.click(screen.getByRole("button", { name: /Save visit/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Save & close visit/ }));
     await waitFor(() =>
       expect(mocks.apiPost).toHaveBeenCalledWith("/rch/?action=update_visit", {
         id: 4,
@@ -621,7 +642,7 @@ describe("RCH clinic record section pages", () => {
     expect(screen.queryByLabelText("Next appointment date")).not.toBeInTheDocument();
     expect(screen.getByText("Next appointment date")).toBeInTheDocument();
     expect(screen.getByText("2027-01-05")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Save visit/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Save & close visit/ })).not.toBeInTheDocument();
     expect(screen.getByText(/The first visit is closed/)).toBeInTheDocument();
     // The next appointment is in the future, so the next visit is opened on demand.
     expect(screen.getByRole("button", { name: /Open visit/ })).toBeInTheDocument();
@@ -727,7 +748,7 @@ describe("RCH clinic record section pages", () => {
     expect(screen.getByText("118/74")).toBeInTheDocument();
     expect(screen.getByText("22 cm")).toBeInTheDocument();
     expect(screen.getByText(/This visit is closed/)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Save visit/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Save & close visit/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Delete/ })).not.toBeInTheDocument();
     // The next appointment is in the future, so ANC 3 is opened on demand.
     expect(screen.getByRole("button", { name: /Open visit/ })).toBeInTheDocument();
@@ -792,6 +813,12 @@ describe("RCH clinic record section pages", () => {
     expect(screen.getByText("7")).toBeInTheDocument();
     expect(screen.getByText("2023-06-18")).toBeInTheDocument();
     expect(screen.getByText("120/80")).toBeInTheDocument();
+    // The other sections' saved information stays visible after closing.
+    expect(screen.getByText("Vaginal bleeding")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Laboratory tests and screening" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Medication and preventive care" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Birth preparedness" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Health education and danger signs" })).toBeInTheDocument();
   });
 
   it("marks the Initial Antenatal record card as closed once ANC 1 is closed", async () => {

@@ -1843,6 +1843,8 @@
     "firstVisitClosed": "The first visit is closed. Add the next ANC visit for the follow-up.",
     "visitClosedHint": "This visit is closed. Its saved information is read-only; open the next ANC visit for the follow-up.",
     "openVisit": "Open visit",
+    "saveAndCloseVisit": "Save & close visit",
+    "initialSavedSectionsHint": "Information saved in the other RCH4 sections appears here read-only.",
     "initialRecordClosed": "This Initial Antenatal record is closed. It was closed when the ANC 1 next appointment date was saved.",
     "nextAppointmentRequired": "Enter the next appointment date.",
     "deleteVisit": "Delete",
