@@ -239,6 +239,7 @@ describe("RCH record details page (mchdetail)", () => {
       "Abortions (A)",
       "Living children",
       "Last menstrual period (LMP)",
+      "Pregnancy confirmation",
       "Expected delivery date (EDD)",
       "Gestational age (weeks)",
       "Trimester",
@@ -348,6 +349,7 @@ describe("RCH clinic record section pages", () => {
           abortions: 2,
           living_children: 2,
           lmp: "2026-12-24",
+          pregnancy_confirmation: "Positive",
           edd: "2027-01-29",
           gestational_age_weeks: 9,
           trimester: "first",
@@ -378,6 +380,7 @@ describe("RCH clinic record section pages", () => {
       "Abortions (A)",
       "Living children",
       "Last menstrual period (LMP)",
+      "Pregnancy confirmation",
       "Expected delivery date (EDD)",
       "Gestational age (weeks)",
       "Trimester",
@@ -391,6 +394,7 @@ describe("RCH clinic record section pages", () => {
     }
     expect(screen.getByLabelText("Gravida (G)")).toHaveValue(9);
     expect(screen.getByLabelText("Last menstrual period (LMP)")).toHaveValue("2026-12-24");
+    expect(screen.getByLabelText("Pregnancy confirmation")).toHaveValue("Positive");
     expect(screen.getByLabelText("Expected delivery date (EDD)")).toHaveValue("2027-01-29");
     expect(screen.getByLabelText("Trimester")).toHaveValue("first");
     expect(screen.getByLabelText("Pregnancy type")).toHaveValue("singleton");
@@ -429,6 +433,7 @@ describe("RCH clinic record section pages", () => {
         gravida: "10",
         para: "5",
         lmp: "2026-12-24",
+        pregnancy_confirmation: "Positive",
         edd: "2027-01-29",
         gestational_age_weeks: "9",
         trimester: "first",
@@ -450,6 +455,7 @@ describe("RCH clinic record section pages", () => {
         "living_children",
         "lmp",
         "para",
+        "pregnancy_confirmation",
         "pregnancy_type",
         "previous_c_section",
         "previous_complications",
@@ -465,6 +471,74 @@ describe("RCH clinic record section pages", () => {
     expect(payload).not.toHaveProperty("muac");
     expect(payload).not.toHaveProperty("hiv");
     expect(payload).not.toHaveProperty("full_name");
+  });
+
+  it("shows only the per-visit pregnancy follow-up fields on the Pregnancy page", async () => {
+    mocks.apiGet.mockResolvedValue({
+      data: requestRow({
+        record: {
+          id: 31,
+          request_id: 4,
+          anc_number: "Anc34",
+          full_name: "tertr",
+          pregnancy_confirmation: "Positive",
+          gestational_age_weeks: 12,
+          trimester: "first",
+          edd: "2027-06-27",
+          pregnancy_type: "singleton",
+          ultrasound: "Single viable fetus",
+          fetal_heartbeat: "148 bpm",
+          fetal_movement: "Present",
+          fundal_height: "20 cm",
+          visits: [],
+        },
+      }),
+    });
+    renderAt("/doctor/rch/clinic/4/pregnancy");
+
+    expect(await screen.findByRole("heading", { name: "Pregnancy", level: 1 })).toBeInTheDocument();
+    expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
+    for (const label of [
+      "Gestational age (weeks)",
+      "Ultrasound",
+      "Fetal heartbeat",
+      "Fetal movement",
+      "Fundal height",
+    ]) {
+      expect(screen.getByLabelText(label)).toBeInTheDocument();
+    }
+    expect(screen.getByLabelText("Gestational age (weeks)")).toHaveValue(12);
+    expect(screen.getByLabelText("Ultrasound")).toHaveValue("Single viable fetus");
+    expect(screen.getByLabelText("Fetal heartbeat")).toHaveValue("148 bpm");
+    expect(screen.getByLabelText("Fetal movement")).toHaveValue("Present");
+    expect(screen.getByLabelText("Fundal height")).toHaveValue("20 cm");
+    // The one-time baseline fields stay in the Initial Antenatal record.
+    for (const label of [
+      "Pregnancy confirmation",
+      "Trimester",
+      "Expected delivery date (EDD)",
+      "Pregnancy type",
+    ]) {
+      expect(screen.queryByLabelText(label)).not.toBeInTheDocument();
+    }
+
+    fireEvent.change(screen.getByLabelText("Fundal height"), { target: { value: "22 cm" } });
+    fireEvent.click(screen.getByRole("button", { name: /Save record/ }));
+    await waitFor(() => expect(mocks.apiPost).toHaveBeenCalled());
+    const [url, payload] = mocks.apiPost.mock.calls[0];
+    expect(url).toBe("/rch/?action=update_record");
+    expect(payload).toEqual({
+      id: 4,
+      gestational_age_weeks: "12",
+      ultrasound: "Single viable fetus",
+      fetal_heartbeat: "148 bpm",
+      fetal_movement: "Present",
+      fundal_height: "22 cm",
+    });
+    expect(payload).not.toHaveProperty("pregnancy_confirmation");
+    expect(payload).not.toHaveProperty("trimester");
+    expect(payload).not.toHaveProperty("edd");
+    expect(payload).not.toHaveProperty("pregnancy_type");
   });
 
   it("collects the first measurements on the Examination section", async () => {
@@ -565,6 +639,7 @@ describe("RCH clinic record section pages", () => {
           abortions: 2,
           living_children: 2,
           lmp: "2026-12-24",
+          pregnancy_confirmation: "Positive",
           edd: "2027-01-29",
           gestational_age_weeks: 9,
           trimester: "first",
@@ -594,6 +669,7 @@ describe("RCH clinic record section pages", () => {
       "Abortions (A)",
       "Living children",
       "Last menstrual period (LMP)",
+      "Pregnancy confirmation",
       "Expected delivery date (EDD)",
       "Gestational age (weeks)",
       "Trimester",
@@ -697,5 +773,54 @@ describe("/rch entry", () => {
     mocks.user.current = { id: 7, role: "patient" };
     renderAt("/rch");
     expect(screen.getByText("mch clinic home")).toBeInTheDocument();
+  });
+});
+
+describe("RCH clinic record section pages (open first visit)", () => {
+  it("shows only the next appointment date on the open first visit even if stale data is stored", async () => {
+    mocks.apiGet.mockResolvedValue({
+      data: requestRow({
+        record: {
+          id: 31,
+          request_id: 4,
+          anc_number: "Anc34",
+          full_name: "tertr",
+          visits: [
+            visitRow({
+              visit_date: "2026-12-21",
+              gestational_age_weeks: "9",
+              weight_kg: "80",
+              blood_pressure: "120/80",
+              fundal_height: "20 cm",
+              fetal_heartbeat: "148 bpm",
+              lab_results: "done",
+              medication_given: "None",
+              clinical_observations: "obs",
+              healthcare_worker_name: "Dr X",
+              healthcare_worker_signature: "sig",
+              next_appointment_date: null,
+            }),
+          ],
+        },
+      }),
+    });
+    renderAt("/doctor/rch/clinic/4/visits");
+    expect(await screen.findByRole("heading", { name: "ANC visits", level: 1 })).toBeInTheDocument();
+    for (const label of [
+      "Visit date",
+      "Gestational age (weeks)",
+      "Weight (kg)",
+      "Blood pressure",
+      "Fundal height",
+      "Fetal heartbeat",
+      "Laboratory results",
+      "Medication given",
+      "Clinical observations",
+      "Healthcare worker name",
+      "Healthcare worker signature",
+    ]) {
+      expect(screen.queryByLabelText(label)).not.toBeInTheDocument();
+    }
+    expect(screen.getByLabelText("Next appointment date")).toBeInTheDocument();
   });
 });

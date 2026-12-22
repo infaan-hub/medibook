@@ -111,6 +111,7 @@ export const RCH_MOTHER_SUMMARY_KEYS = [
   "abortions",
   "living_children",
   "lmp",
+  "pregnancy_confirmation",
   "edd",
   "gestational_age_weeks",
   "trimester",
@@ -270,6 +271,19 @@ const SECTION_FIELDS: Record<string, FieldDef[]> = {
   ],
 };
 
+/**
+ * Pregnancy follow-up fields recorded at each visit. The baseline fields
+ * (pregnancy confirmation, GA, trimester, EDD and pregnancy type) are filled
+ * once in the Initial Antenatal record.
+ */
+const PREGNANCY_VISIT_FIELDS: FieldDef[] = [
+  { key: "gestational_age_weeks", kind: "number", step: "1" },
+  { key: "ultrasound", kind: "textarea", wide: true },
+  { key: "fetal_heartbeat" },
+  { key: "fetal_movement" },
+  { key: "fundal_height" },
+];
+
 const DANGER_FIELDS: FieldDef[] = [
   { key: "danger_vaginal_bleeding" },
   { key: "danger_headache_vision" },
@@ -288,6 +302,7 @@ const INITIAL_ANTENATAL_FIELDS: FieldDef[] = [
   { key: "abortions", kind: "number", step: "1" },
   { key: "living_children", kind: "number", step: "1" },
   { key: "lmp", kind: "date" },
+  { key: "pregnancy_confirmation" },
   { key: "edd", kind: "date" },
   { key: "gestational_age_weeks", kind: "number", step: "1" },
   { key: "trimester", kind: "select" },
@@ -642,10 +657,35 @@ export function RchRecordEditor({
     setForm((current) => ({ ...current, [key]: value }));
   }
 
+  const sectionFields =
+    active === "g" || active === "i"
+      ? []
+      : onlyTab === "c"
+        ? PREGNANCY_VISIT_FIELDS
+        : SECTION_FIELDS[active];
+
   async function saveRecord() {
     setSaving(true);
     try {
-      const res = await apiPost<any>("/rch/?action=update_record", { id: request.id, ...form });
+      // Standalone section pages submit only their own fields so the
+      // one-time Initial Antenatal data is never rewritten from another page.
+      const payload = onlyTab
+        ? active === "i"
+          ? {
+              id: request.id,
+              ...Object.fromEntries(
+                [...DANGER_FIELDS.map((field) => field.key), NOTES_FIELD.key].map((key) => [
+                  key,
+                  form[key],
+                ])
+              ),
+            }
+          : {
+              id: request.id,
+              ...Object.fromEntries(sectionFields.map((field) => [field.key, form[field.key]])),
+            }
+        : { id: request.id, ...form };
+      const res = await apiPost<any>("/rch/?action=update_record", payload);
       const updated = res.data;
       if (updated?.record) setForm(initialRecordForm(updated.record));
       notify("success", t("rch.recordSaved"));
@@ -704,7 +744,7 @@ export function RchRecordEditor({
           </div>
         ) : (
           <div className="rch-form-grid">
-            {SECTION_FIELDS[active].map((field) => (
+            {sectionFields.map((field) => (
               <EditorField
                 key={field.key}
                 field={field}

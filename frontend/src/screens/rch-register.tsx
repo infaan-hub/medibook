@@ -70,6 +70,7 @@ const STEP_FIELDS: Record<number, WizardField[]> = {
     { key: "previous_complications", kind: "textarea", wide: true },
   ],
   4: [
+    { key: "pregnancy_confirmation" },
     { key: "gestational_age_weeks", kind: "number", step: "1" },
     { key: "trimester", kind: "select", options: ["first", "second", "third"] },
     { key: "edd", kind: "date" },
@@ -314,6 +315,7 @@ export function RchRegisterScreen() {
         stillbirth_history: form.stillbirth_history,
         previous_c_section: form.previous_c_section,
         previous_complications: form.previous_complications,
+        pregnancy_confirmation: form.pregnancy_confirmation,
         gestational_age_weeks: form.gestational_age_weeks,
         trimester: form.trimester,
         edd: form.edd,

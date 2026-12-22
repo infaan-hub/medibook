@@ -458,8 +458,10 @@ export async function createRchRequest(actor: AuthUser, body: any) {
 /**
  * Register a pregnant mother into the ANC / RCH4 clinic (the /rch/new
  * wizard): opens the RCH request in `accepted` state (staff is registering her
- * in person), creates her RCH4 record from the registration steps, and seeds
- * the registration ANC visit with the initial-assessment note.
+ * in person), creates her RCH4 record from the registration steps, and
+ * seeds the first ANC visit (which only records the next appointment date
+ * that closes it; the baseline information lives in the Initial Antenatal
+ * record).
  */
 export async function registerRchPatient(actor: AuthUser, body: any) {
   assertStaff(actor);
@@ -507,14 +509,12 @@ export async function registerRchPatient(actor: AuthUser, body: any) {
     const record = await tx.rchRecord.create({
       data: { request_id: created.id, ...data },
     });
-    await tx.rchVisit.create({
-      data: {
-        record_id: record.id,
-        visit_number: visitNumber,
-        visit_date: visitDate,
-        clinical_observations: ANC1_REGISTRATION_NOTE,
-      },
-    });
+    // The first ANC visit only records the next appointment date (which
+    // closes it); its baseline information lives in the Initial Antenatal
+    // record. Later visits keep their own visit date.
+    const visitData: Record<string, unknown> = { record_id: record.id, visit_number: visitNumber };
+    if (visitNumber !== 1) visitData.visit_date = visitDate;
+    await tx.rchVisit.create({ data: visitData });
     return tx.rchRequest.findUniqueOrThrow({ where: { id: created.id }, include: includeFull() });
   });
   broadcastPlatformDataUpdated("rch");
@@ -761,19 +761,15 @@ export async function updateRchRecord(actor: AuthUser, id: number, body: any) {
 /* ------------------------------- ANC visits ------------------------------- */
 
 /**
- * Note stored on the ANC 1 visit when an RCH record is first created. The
- * visit is seeded (visit_number 1) alongside the record, so the first ANC
- * visit already carries the registration / initial assessment information.
+ * Seed the ANC 1 visit for a freshly created RCH record. The first visit
+ * only records the next appointment date (which closes it); its baseline
+ * information lives in the Initial Antenatal record.
  */
-export const ANC1_REGISTRATION_NOTE = "Registration and initial assessment information";
-
-/** Seed the ANC 1 visit for a freshly created RCH record. */
 async function seedAnc1Visit(tx: any, recordId: number): Promise<void> {
   await tx.rchVisit.create({
     data: {
       record_id: recordId,
       visit_number: 1,
-      clinical_observations: ANC1_REGISTRATION_NOTE,
     },
   });
 }

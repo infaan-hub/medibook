@@ -77,6 +77,7 @@ describe("wizardStepComplete", () => {
 
   it("rejects invalid dates, out-of-range numbers and unknown options", () => {
     const step4 = {
+      pregnancy_confirmation: "Positive",
       gestational_age_weeks: "14",
       trimester: "second",
       edd: "2027-06-27",
@@ -170,10 +171,16 @@ describe("/rch/new registration wizard", () => {
         stillbirth_history: "None",
         previous_c_section: "No",
         previous_complications: "None",
+        pregnancy_confirmation: "Positive",
+        gestational_age_weeks: "14",
+        trimester: "second",
+        edd: "2027-06-27",
+        pregnancy_type: "singleton",
       })
     );
     renderAt("/rch/new/4");
 
+    expect(screen.getByLabelText(/Pregnancy confirmation/)).toHaveValue("Positive");
     expect(screen.getByLabelText(/Gestational age/)).toBeInTheDocument();
     // Physical examination is no longer a registration step.
     expect(screen.getAllByRole("tab")).toHaveLength(4);
@@ -195,6 +202,7 @@ describe("/rch/new registration wizard", () => {
         stillbirth_history: "None",
         previous_c_section: "No",
         previous_complications: "None",
+        pregnancy_confirmation: "Positive",
       })
     );
     for (const key of [

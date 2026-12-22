@@ -415,6 +415,7 @@ describe("registerRchPatient — the /rch/new wizard", () => {
     abortions: "0",
     living_children: "1",
     lmp: "2026-09-20",
+    pregnancy_confirmation: "Positive",
     last_delivery_date: "2023-06-18",
     previous_complications: "None",
     gestational_age_weeks: "14",
@@ -473,6 +474,7 @@ describe("registerRchPatient — the /rch/new wizard", () => {
         abortions: 0,
         living_children: 1,
         lmp: new Date("2026-09-20T00:00:00.000Z"),
+        pregnancy_confirmation: "Positive",
         last_delivery_date: new Date("2023-06-18T00:00:00.000Z"),
         previous_complications: "None",
         gestational_age_weeks: 14,
@@ -495,7 +497,6 @@ describe("registerRchPatient — the /rch/new wizard", () => {
         record_id: 31,
         visit_number: 2,
         visit_date: new Date("2026-12-01T00:00:00.000Z"),
-        clinical_observations: "Registration and initial assessment information",
       },
     });
     expect(broadcastPlatformDataUpdated).toHaveBeenCalledWith("rch");
@@ -742,7 +743,6 @@ describe("acceptRchRequest — staff acceptance and RCH4 record auto-fill", () =
       data: {
         record_id: 31,
         visit_number: 1,
-        clinical_observations: "Registration and initial assessment information",
       },
     });
     expect(result.status).toBe("accepted");
@@ -960,7 +960,6 @@ describe("updateRchRecord — sections A–I editing, validation and auto BMI", 
       data: {
         record_id: 31,
         visit_number: 1,
-        clinical_observations: "Registration and initial assessment information",
       },
     });
   });
@@ -1183,12 +1182,11 @@ describe("addRchVisit — ANC 1–6+ auto-numbering and validation", () => {
         clinic_facility: "Kivunge MCH Clinic",
       },
     });
-    // The seeded ANC 1 visit is created with the registration note.
+    // The seeded ANC 1 visit is created without any visit data.
     expect(db.tx.rchVisit.create).toHaveBeenCalledWith({
       data: {
         record_id: 55,
         visit_number: 1,
-        clinical_observations: "Registration and initial assessment information",
       },
     });
     // The visit being added merges into the seeded ANC 1 visit.
