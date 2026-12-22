@@ -1959,6 +1959,7 @@
     "recordLoadError": "Imeshindikana kupakia taarifa za RCH4.",
     "recordSections": "Sehemu za taarifa za RCH4",
     "initialAntenatal": "Taarifa ya awali ya kabla ya kujifungua",
+    "initialExaminationHint": "Shinikizo la damu, uzito, urefu, joto la mwili, mapigo ya moyo na MUAC hurekodiwa katika sehemu ya Uchunguzi na huonyeshwa hapa kama thamani za awali.",
     "recordSection": {
       "lab": "6 · Maabara",
       "med": "7 · Dawa",

@@ -1789,6 +1789,7 @@
     "recordLoadError": "Could not load the RCH4 record.",
     "recordSections": "RCH4 record sections",
     "initialAntenatal": "Initial Antenatal record",
+    "initialExaminationHint": "Blood pressure, weight, height, temperature, pulse and MUAC are recorded in the Examination section and shown here as the initial values.",
     "recordSection": {
       "lab": "6 · Laboratory",
       "med": "7 · Medication",

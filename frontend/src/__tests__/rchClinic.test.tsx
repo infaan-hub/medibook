@@ -306,7 +306,7 @@ describe("RCH clinic record section pages", () => {
     expect(screen.getByRole("button", { name: "Edit mother information" })).toBeInTheDocument();
   });
 
-  it("shows only the registration baseline fields on the Initial Antenatal record page", async () => {
+  it("shows the registration baseline fields and first examination values on the Initial Antenatal record page", async () => {
     mocks.apiGet.mockResolvedValue({
       data: requestRow({
         record: {
@@ -349,12 +349,6 @@ describe("RCH clinic record section pages", () => {
       "Gestational age (weeks)",
       "Trimester",
       "Pregnancy type",
-      "Blood pressure",
-      "Weight (kg)",
-      "Height (cm)",
-      "Temperature (°C)",
-      "Pulse (bpm)",
-      "MUAC (cm)",
     ]) {
       expect(screen.getByLabelText(label)).toBeInTheDocument();
     }
@@ -363,6 +357,21 @@ describe("RCH clinic record section pages", () => {
     expect(screen.getByLabelText("Expected delivery date (EDD)")).toHaveValue("2027-01-29");
     expect(screen.getByLabelText("Trimester")).toHaveValue("first");
     expect(screen.getByLabelText("Pregnancy type")).toHaveValue("singleton");
+    // The first examination measurements are taken in Examination and shown
+    // here read-only, not entered on registration.
+    expect(screen.getByText(/recorded in the Examination section/)).toBeInTheDocument();
+    for (const [label, value] of [
+      ["Blood pressure", "120/80"],
+      ["Weight (kg)", "80.2"],
+      ["Height (cm)", "230"],
+      ["Temperature (°C)", "37"],
+      ["Pulse (bpm)", "120"],
+      ["MUAC (cm)", "22.5"],
+    ] as const) {
+      expect(screen.getByText(label)).toBeInTheDocument();
+      expect(screen.getByText(value)).toBeInTheDocument();
+      expect(screen.queryByLabelText(label)).not.toBeInTheDocument();
+    }
     // Other RCH4 sections and mother details are not part of the initial record.
     expect(screen.queryByLabelText("HIV")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("General findings")).not.toBeInTheDocument();
@@ -373,9 +382,57 @@ describe("RCH clinic record section pages", () => {
     await waitFor(() => expect(mocks.apiPost).toHaveBeenCalled());
     const [url, payload] = mocks.apiPost.mock.calls[0];
     expect(url).toBe("/rch/?action=update_record");
-    expect(payload).toEqual(expect.objectContaining({ id: 4, gravida: "10", muac: "22.5" }));
+    expect(payload).toEqual(
+      expect.objectContaining({
+        id: 4,
+        gravida: "10",
+        para: "5",
+        lmp: "2026-12-24",
+        edd: "2027-01-29",
+        gestational_age_weeks: "9",
+        trimester: "first",
+        pregnancy_type: "singleton",
+      })
+    );
+    expect(Object.keys(payload).sort()).toEqual(
+      [
+        "abortions",
+        "edd",
+        "gestational_age_weeks",
+        "gravida",
+        "id",
+        "living_children",
+        "lmp",
+        "para",
+        "pregnancy_type",
+        "trimester",
+      ].sort()
+    );
+    expect(payload).not.toHaveProperty("blood_pressure");
+    expect(payload).not.toHaveProperty("weight_kg");
+    expect(payload).not.toHaveProperty("height_cm");
+    expect(payload).not.toHaveProperty("temperature");
+    expect(payload).not.toHaveProperty("pulse");
+    expect(payload).not.toHaveProperty("muac");
     expect(payload).not.toHaveProperty("hiv");
     expect(payload).not.toHaveProperty("full_name");
+  });
+
+  it("collects the first measurements on the Examination section", async () => {
+    mocks.apiGet.mockResolvedValue({ data: requestRow() });
+    renderAt("/doctor/rch/clinic/4/exam");
+
+    expect(await screen.findByRole("heading", { name: "Examination", level: 1 })).toBeInTheDocument();
+    for (const label of [
+      "Blood pressure",
+      "Weight (kg)",
+      "Height (cm)",
+      "Temperature (°C)",
+      "Pulse (bpm)",
+      "MUAC (cm)",
+    ]) {
+      expect(screen.getByLabelText(label)).toBeInTheDocument();
+    }
   });
 
   it("shows the ANC visits form without the record save footer", async () => {

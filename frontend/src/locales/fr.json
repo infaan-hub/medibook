@@ -1959,6 +1959,7 @@
     "recordLoadError": "Impossible de charger le dossier RCH4.",
     "recordSections": "Sections du dossier RCH4",
     "initialAntenatal": "Dossier prénatal initial",
+    "initialExaminationHint": "La tension artérielle, le poids, la taille, la température, le pouls et le MUAC sont saisis dans la section Examen et affichés ici comme valeurs initiales.",
     "recordSection": {
       "lab": "6 · Laboratoire",
       "med": "7 · Médicaments",

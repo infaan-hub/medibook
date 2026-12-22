@@ -1959,6 +1959,7 @@
     "recordLoadError": "Die RCH4-Akte konnte nicht geladen werden.",
     "recordSections": "RCH4-Abschnitte",
     "initialAntenatal": "Erstbefund Schwangerschaftsvorsorge",
+    "initialExaminationHint": "Blutdruck, Gewicht, Größe, Temperatur, Puls und MUAC werden im Abschnitt Untersuchung erfasst und hier als Ausgangswerte angezeigt.",
     "recordSection": {
       "lab": "6 · Labor",
       "med": "7 · Medikamente",

@@ -269,7 +269,7 @@ const DANGER_FIELDS: FieldDef[] = [
   { key: "danger_fluid_leak" },
 ];
 
-/** Initial antenatal record: only the baseline data captured at clinic registration. */
+/** Initial antenatal record: baseline data captured at clinic registration. */
 const INITIAL_ANTENATAL_FIELDS: FieldDef[] = [
   { key: "gravida", kind: "number", step: "1" },
   { key: "para", kind: "number", step: "1" },
@@ -280,6 +280,13 @@ const INITIAL_ANTENATAL_FIELDS: FieldDef[] = [
   { key: "gestational_age_weeks", kind: "number", step: "1" },
   { key: "trimester", kind: "select" },
   { key: "pregnancy_type", kind: "select" },
+];
+
+/**
+ * First examination measurements: taken in the Examination section and shown
+ * read-only on the Initial Antenatal record as the initial values.
+ */
+const INITIAL_EXAMINATION_FIELDS: FieldDef[] = [
   { key: "blood_pressure" },
   { key: "weight_kg", kind: "number", step: "0.1" },
   { key: "height_cm", kind: "number", step: "0.1" },
@@ -738,16 +745,24 @@ export function RchInitialAntenatalForm({
   return (
     <div className="rch-editor">
       <div className="rch-tab-panel" role="tabpanel">
-        <div className="rch-form-grid">
-          {INITIAL_ANTENATAL_FIELDS.map((field) => (
-            <EditorField
-              key={field.key}
-              field={field}
-              value={form[field.key]}
-              onChange={(value) => update(field.key, value)}
-              idPrefix={idPrefix}
-            />
-          ))}
+        <div className="rch-form-stack">
+          <div className="rch-form-grid">
+            {INITIAL_ANTENATAL_FIELDS.map((field) => (
+              <EditorField
+                key={field.key}
+                field={field}
+                value={form[field.key]}
+                onChange={(value) => update(field.key, value)}
+                idPrefix={idPrefix}
+              />
+            ))}
+          </div>
+          <div>
+            <small className="rch-hint">{t("rch.initialExaminationHint")}</small>
+            <div style={{ marginTop: 8 }}>
+              <FieldGrid fields={INITIAL_EXAMINATION_FIELDS} data={record} />
+            </div>
+          </div>
         </div>
       </div>
 

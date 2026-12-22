@@ -1959,6 +1959,7 @@
     "recordLoadError": "No se pudo cargar el expediente RCH4.",
     "recordSections": "Secciones del expediente RCH4",
     "initialAntenatal": "Registro prenatal inicial",
+    "initialExaminationHint": "La presión arterial, el peso, la talla, la temperatura, el pulso y el MUAC se registran en la sección Examen y se muestran aquí como valores iniciales.",
     "recordSection": {
       "lab": "6 · Laboratorio",
       "med": "7 · Medicación",
