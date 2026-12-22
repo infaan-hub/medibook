@@ -1016,6 +1016,12 @@ function RchVisitsPanel({ request, onChanged }: { request: any; onChanged: () =>
   // At most one visit is open (no next appointment date yet): its form is the
   // active one where pregnancy / examination / labs / medication data is saved.
   const openVisit = visits.find((visit: any) => !visit.next_appointment_date);
+  // The open visit is shown first so it is immediately visible; the closed
+  // visits follow in ANC order.
+  const orderedVisits = openVisit
+    ? [openVisit, ...visits.filter((visit: any) => visit.id !== openVisit.id)]
+    : visits;
+  const initialVisit = visits[0];
   const [creating, setCreating] = useState(false);
   const creatingRef = useRef(false);
 
@@ -1040,12 +1046,12 @@ function RchVisitsPanel({ request, onChanged }: { request: any; onChanged: () =>
   return (
     <div className="rch-visits">
       {visits.length === 0 && <p className="rch-empty">{t("rch.noVisits")}</p>}
-      {visits.map((visit: any, index: number) => (
+      {orderedVisits.map((visit: any) => (
         <RchVisitEditor
           key={`${visit.id}-${visit.updated_at}`}
           requestId={request.id}
           visit={visit}
-          isInitial={index === 0}
+          isInitial={visit.id === initialVisit?.id}
           onChanged={onChanged}
         />
       ))}
