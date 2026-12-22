@@ -412,7 +412,7 @@ export async function createRchRequest(actor: AuthUser, body: any) {
   const preferredDate = optDate(input, "preferred_date", "preferred date") ?? null;
   const phone = optText(input, "phone", 32) ?? null;
   const notes = optText(input, "notes", 5000) ?? null;
-  const targetPatientId = await resolveRequestPatient(input, "Choose the patient for this RCH request.");
+  const targetPatientId = await resolveRequestPatient(input, "Choose the patient for this RCH record.");
 
   const request = await rchTransaction(async (tx: any) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`medibook:rch-patient:${targetPatientId}`}))`;
@@ -528,9 +528,9 @@ export async function listRchRequests(
 }
 
 export async function getRchRequest(actor: AuthUser, id: number) {
-  if (!Number.isInteger(id) || id <= 0) throw badRequest("Invalid RCH request id.");
+  if (!Number.isInteger(id) || id <= 0) throw badRequest("Invalid RCH record id.");
   const req = await prisma.rchRequest.findUnique({ where: { id }, include: includeFull() });
-  if (!req) throw notFound("RCH request not found.");
+  if (!req) throw notFound("RCH record not found.");
   if (actor.role === "patient" && req.patient_id !== actor.id) throw forbidden();
   if (actor.role !== "patient") assertStaff(actor);
   return serializeRequest(req, actor);
@@ -588,13 +588,13 @@ export async function listPatients(search = "") {
 
 export async function acceptRchRequest(actor: AuthUser, id: number, body: any = {}) {
   assertStaff(actor);
-  if (!Number.isInteger(id) || id <= 0) throw badRequest("Invalid RCH request id.");
+  if (!Number.isInteger(id) || id <= 0) throw badRequest("Invalid RCH record id.");
   const existing = await prisma.rchRequest.findUnique({
     where: { id },
     include: { patient: { include: { patient: true } }, doctor: { include: { user: true } } },
   });
-  if (!existing) throw notFound("RCH request not found.");
-  if (existing.status !== "pending") throw conflict("This RCH request has already been accepted or completed.");
+  if (!existing) throw notFound("RCH record not found.");
+  if (existing.status !== "pending") throw conflict("This RCH record has already been registered or completed.");
 
   let doctorId: number | null = existing.doctor_id ?? null;
   if (actor.role === "doctor") {
@@ -618,8 +618,8 @@ export async function acceptRchRequest(actor: AuthUser, id: number, body: any = 
   const updated = await rchTransaction(async (tx: any) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`medibook:rch-request:${id}`}))`;
     const current = await tx.rchRequest.findUnique({ where: { id }, select: { status: true, doctor_id: true } });
-    if (!current) throw notFound("RCH request not found.");
-    if (current.status !== "pending") throw conflict("This RCH request has already been accepted or completed.");
+    if (!current) throw notFound("RCH record not found.");
+    if (current.status !== "pending") throw conflict("This RCH record has already been registered or completed.");
     const changed = await tx.rchRequest.updateMany({
       where: { id, status: "pending" },
       data: {
@@ -630,7 +630,7 @@ export async function acceptRchRequest(actor: AuthUser, id: number, body: any = 
         accepted_at: new Date(),
       },
     });
-    if (changed.count !== 1) throw conflict("This RCH request changed before it could be accepted. Refresh and try again.");
+    if (changed.count !== 1) throw conflict("This RCH record changed before it could be registered. Refresh and try again.");
     const existingRecord = await tx.rchRecord.findUnique({
       where: { request_id: id },
       select: { id: true },
@@ -660,18 +660,18 @@ export async function acceptRchRequest(actor: AuthUser, id: number, body: any = 
     notify(
       existing.patient_id,
       "appointment_confirmed",
-      "Your Maternal and Child Health (MCH) Clinic request has been accepted. You can now view your information and download your RCH4 card.",
+      "Your MCH Clinic registration is complete. You can now view your information and download your RCH4 card.",
       null,
-      "MCH Clinic request accepted"
+      "MCH Clinic registration complete"
     ),
     ...(doctorId && doctorId !== (actor.role === "doctor" ? doctorId : -1) && updated.doctor?.user?.id && actor.role !== "doctor"
       ? [
           notify(
             updated.doctor.user.id,
             "appointment_request",
-            "An RCH request has been assigned to you. Open the Reproductive and Child Health (RCH) Service to maintain the RCH4 record.",
+            "An RCH record has been assigned to you. Open the Reproductive and Child Health (RCH) Service to maintain the RCH4 record.",
             null,
-            "RCH request assigned"
+            "RCH record assigned"
           ),
         ]
       : []),
@@ -686,9 +686,9 @@ export async function acceptRchRequest(actor: AuthUser, id: number, body: any = 
 
 async function findStaffRequest(actor: AuthUser, id: number) {
   assertStaff(actor);
-  if (!Number.isInteger(id) || id <= 0) throw badRequest("Invalid RCH request id.");
+  if (!Number.isInteger(id) || id <= 0) throw badRequest("Invalid RCH record id.");
   const req = await prisma.rchRequest.findUnique({ where: { id }, include: includeFull() });
-  if (!req) throw notFound("RCH request not found.");
+  if (!req) throw notFound("RCH record not found.");
   return req;
 }
 
@@ -712,7 +712,7 @@ async function ensureRecordForRequest(tx: any, req: any): Promise<any> {
 
 export async function updateRchRecord(actor: AuthUser, id: number, body: any) {
   const req = await findStaffRequest(actor, id);
-  if (req.status === "pending") throw conflict("Accept the RCH request before editing the RCH4 record.");
+  if (req.status === "pending") throw conflict("Register the patient before editing the RCH4 record.");
   if (req.status === "completed") throw conflict("Completed RCH records are read-only.");
   const data = recordUpdateData(body ?? {});
   if (Object.keys(data).length === 0) return serializeRequest(req, actor);
@@ -721,7 +721,7 @@ export async function updateRchRecord(actor: AuthUser, id: number, body: any) {
   await rchTransaction(async (tx: any) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`medibook:rch-request:${id}`}))`;
     const current = await tx.rchRequest.findUnique({ where: { id }, select: { status: true } });
-    if (!current || current.status !== "accepted") throw conflict("This RCH request is no longer editable. Refresh and try again.");
+    if (!current || current.status !== "accepted") throw conflict("This RCH record is no longer editable. Refresh and try again.");
     const existingRecord = await tx.rchRecord.findUnique({
       where: { request_id: id },
       select: { id: true },
@@ -764,7 +764,7 @@ async function seedAnc1Visit(tx: any, recordId: number): Promise<void> {
 
 export async function addRchVisit(actor: AuthUser, id: number, body: any) {
   const req = await findStaffRequest(actor, id);
-  if (req.status === "pending") throw conflict("Accept the RCH request before recording ANC visits.");
+  if (req.status === "pending") throw conflict("Register the patient before recording ANC visits.");
   if (req.status === "completed") throw conflict("Completed RCH records are read-only.");
   const input = sourceOf(body ?? {}, "visit");
   const data = visitUpdateData(input);
@@ -782,7 +782,7 @@ export async function addRchVisit(actor: AuthUser, id: number, body: any) {
   await rchTransaction(async (tx: any) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`medibook:rch-request:${id}`}))`;
     const current = await tx.rchRequest.findUnique({ where: { id }, select: { status: true } });
-    if (!current || current.status !== "accepted") throw conflict("This RCH request is no longer editable. Refresh and try again.");
+    if (!current || current.status !== "accepted") throw conflict("This RCH record is no longer editable. Refresh and try again.");
     const record = await ensureRecordForRequest(tx, req);
     // A freshly created record is seeded with ANC 1; adding a visit for
     // that already-seeded number folds the new data into the seed visit
@@ -829,7 +829,7 @@ async function resolveVisit(req: any, body: any): Promise<any> {
 
 export async function updateRchVisit(actor: AuthUser, id: number, body: any) {
   const req = await findStaffRequest(actor, id);
-  if (req.status === "pending") throw conflict("Accept the RCH request before editing ANC visits.");
+  if (req.status === "pending") throw conflict("Register the patient before editing ANC visits.");
   if (req.status === "completed") throw conflict("Completed RCH records are read-only.");
   const visit = await resolveVisit(req, body);
   const data = visitUpdateData(body ?? {});
@@ -838,7 +838,7 @@ export async function updateRchVisit(actor: AuthUser, id: number, body: any) {
   await rchTransaction(async (tx: any) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`medibook:rch-request:${id}`}))`;
     const current = await tx.rchRequest.findUnique({ where: { id }, select: { status: true } });
-    if (!current || current.status !== "accepted") throw conflict("This RCH request is no longer editable. Refresh and try again.");
+    if (!current || current.status !== "accepted") throw conflict("This RCH record is no longer editable. Refresh and try again.");
     await tx.rchVisit.update({ where: { id: visit.id }, data });
   });
   const updated = await prisma.rchRequest.findUniqueOrThrow({ where: { id }, include: includeFull() });
@@ -848,14 +848,14 @@ export async function updateRchVisit(actor: AuthUser, id: number, body: any) {
 
 export async function deleteRchVisit(actor: AuthUser, id: number, body: any) {
   const req = await findStaffRequest(actor, id);
-  if (req.status === "pending") throw conflict("Accept the RCH request before editing ANC visits.");
+  if (req.status === "pending") throw conflict("Register the patient before editing ANC visits.");
   if (req.status === "completed") throw conflict("Completed RCH records are read-only.");
   const visit = await resolveVisit(req, body);
 
   await rchTransaction(async (tx: any) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`medibook:rch-request:${id}`}))`;
     const current = await tx.rchRequest.findUnique({ where: { id }, select: { status: true } });
-    if (!current || current.status !== "accepted") throw conflict("This RCH request is no longer editable. Refresh and try again.");
+    if (!current || current.status !== "accepted") throw conflict("This RCH record is no longer editable. Refresh and try again.");
     await tx.rchVisit.delete({ where: { id: visit.id } });
   });
   const updated = await prisma.rchRequest.findUniqueOrThrow({ where: { id }, include: includeFull() });
@@ -867,13 +867,13 @@ export async function deleteRchVisit(actor: AuthUser, id: number, body: any) {
 
 export async function completeRchRequest(actor: AuthUser, id: number) {
   const req = await findStaffRequest(actor, id);
-  if (req.status === "pending") throw conflict("Accept the RCH request before completing it.");
-  if (req.status === "completed") throw conflict("This RCH request is already completed.");
+  if (req.status === "pending") throw conflict("Register the patient before completing the record.");
+  if (req.status === "completed") throw conflict("This RCH record is already completed.");
   const changed = await prisma.rchRequest.updateMany({
     where: { id, status: "accepted" },
     data: { status: "completed", completed_at: new Date() },
   });
-  if (changed.count !== 1) throw conflict("This RCH request changed before it could be completed. Refresh and try again.");
+  if (changed.count !== 1) throw conflict("This RCH record changed before it could be completed. Refresh and try again.");
   const updated = await prisma.rchRequest.findUniqueOrThrow({ where: { id }, include: includeFull() });
   broadcastPlatformDataUpdated("rch");
   await notify(
@@ -887,10 +887,11 @@ export async function completeRchRequest(actor: AuthUser, id: number) {
 }
 
 export async function deleteRchRequest(actor: AuthUser, id: number) {
-  if (actor.role !== "admin") throw forbidden("Only administrators can delete RCH requests.");
-  if (!Number.isInteger(id) || id <= 0) throw badRequest("Invalid RCH request id.");
+  // Doctors, coordinators and administrators may delete an RCH record.
+  assertStaff(actor);
+  if (!Number.isInteger(id) || id <= 0) throw badRequest("Invalid RCH record id.");
   const req = await prisma.rchRequest.findUnique({ where: { id } });
-  if (!req) throw notFound("RCH request not found.");
+  if (!req) throw notFound("RCH record not found.");
   await prisma.rchRequest.delete({ where: { id } });
   broadcastPlatformDataUpdated("rch");
   return { id };

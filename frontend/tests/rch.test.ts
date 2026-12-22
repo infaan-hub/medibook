@@ -753,9 +753,9 @@ describe("acceptRchRequest — staff acceptance and RCH4 record auto-fill", () =
     expect(notify).toHaveBeenCalledWith(
       7,
       "appointment_confirmed",
-      expect.stringMatching(/accepted/i),
+      expect.stringMatching(/registration is complete/i),
       null,
-      "MCH Clinic request accepted"
+      "MCH Clinic registration complete"
     );
   });
 
@@ -798,9 +798,9 @@ describe("acceptRchRequest — staff acceptance and RCH4 record auto-fill", () =
       1,
       7,
       "appointment_confirmed",
-      expect.stringMatching(/accepted/i),
+      expect.stringMatching(/registration is complete/i),
       null,
-      "MCH Clinic request accepted"
+      "MCH Clinic registration complete"
     );
     expect(notify).toHaveBeenNthCalledWith(
       2,
@@ -808,7 +808,7 @@ describe("acceptRchRequest — staff acceptance and RCH4 record auto-fill", () =
       "appointment_request",
       expect.stringMatching(/assigned/i),
       null,
-      "RCH request assigned"
+      "RCH record assigned"
     );
   });
 
@@ -849,7 +849,7 @@ describe("acceptRchRequest — staff acceptance and RCH4 record auto-fill", () =
 
     const error = await expectStatus(rch.acceptRchRequest(COORDINATOR_ACTOR, 7), 409);
 
-    expect(error.message).toMatch(/already been accepted or completed/i);
+    expect(error.message).toMatch(/already been registered or completed/i);
     expect(db.$transaction).not.toHaveBeenCalled();
   });
 
@@ -1042,7 +1042,7 @@ describe("updateRchRecord — sections A–I editing, validation and auto BMI", 
   it("refuses editing while pending or completed", async () => {
     db.rchRequest.findUnique.mockResolvedValue(requestRow({ status: "pending", record: recordRow() }));
     const pending = await expectStatus(rch.updateRchRecord(DOCTOR_ACTOR, 7, { age: 30 }), 409);
-    expect(pending.message).toMatch(/Accept the RCH request before editing/i);
+    expect(pending.message).toMatch(/Register the patient before editing/i);
     expect(db.$transaction).not.toHaveBeenCalled();
 
     db.rchRequest.findUnique.mockResolvedValue(requestRow({ status: "completed", record: recordRow() }));
@@ -1378,21 +1378,21 @@ describe("completeRchRequest / deleteRchRequest — closing the case", () => {
     expect(db.rchRequest.findUnique).not.toHaveBeenCalled();
   });
 
-  it("lets only administrators delete a request", async () => {
+  it("lets doctors, coordinators and administrators delete a record", async () => {
     db.rchRequest.findUnique.mockResolvedValue(requestRow({ status: "accepted", record: recordRow() }));
     db.rchRequest.delete.mockResolvedValue(requestRow());
 
-    const result = await rch.deleteRchRequest(ADMIN_ACTOR, 7);
-
-    expect(result).toEqual({ id: 7 });
+    for (const staff of [DOCTOR_ACTOR, COORDINATOR_ACTOR, ADMIN_ACTOR]) {
+      const result = await rch.deleteRchRequest(staff, 7);
+      expect(result).toEqual({ id: 7 });
+    }
     expect(db.rchRequest.delete).toHaveBeenCalledWith({ where: { id: 7 } });
     expect(broadcastPlatformDataUpdated).toHaveBeenCalledWith("rch");
   });
 
-  it("blocks non-admin staff from deleting and 404s missing requests", async () => {
-    await expectStatus(rch.deleteRchRequest(DOCTOR_ACTOR, 7), 403);
-    await expectStatus(rch.deleteRchRequest(COORDINATOR_ACTOR, 7), 403);
+  it("blocks patients from deleting and 404s missing records", async () => {
     await expectStatus(rch.deleteRchRequest(PATIENT_ACTOR, 7), 403);
+    await expectStatus(rch.deleteRchRequest(UNKNOWN_ACTOR, 7), 403);
     expect(db.rchRequest.delete).not.toHaveBeenCalled();
 
     db.rchRequest.findUnique.mockResolvedValue(null);
@@ -1442,7 +1442,7 @@ describe("collectRchReport — authorization and auto-filled RCH4 card", () => {
   it("lets a patient print only her own card and only after acceptance", async () => {
     db.rchRequest.findUnique.mockResolvedValue(reportRow({ status: "pending" }));
     const pending = await expectStatus(collectRchReport(PATIENT_ACTOR, 7), 409);
-    expect(pending.message).toMatch(/after your Maternal and Child Health/);
+    expect(pending.message).toMatch(/after your MCH Clinic registration/);
 
     db.rchRequest.findUnique.mockResolvedValue(reportRow());
     const other = await expectStatus(collectRchReport(OTHER_PATIENT_ACTOR, 7), 403);
@@ -1464,7 +1464,7 @@ describe("collectRchReport — authorization and auto-filled RCH4 card", () => {
     db.rchRequest.findUnique.mockResolvedValue(reportRow({ status: "pending" }));
     for (const staff of [DOCTOR_ACTOR, COORDINATOR_ACTOR, ADMIN_ACTOR]) {
       const error = await expectStatus(collectRchReport(staff, 7), 409);
-      expect(error.message).toMatch(/Accept the Maternal and Child Health/);
+      expect(error.message).toMatch(/Complete the patient's registration/);
     }
 
     db.rchRequest.findUnique.mockResolvedValue(reportRow());

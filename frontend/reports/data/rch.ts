@@ -242,16 +242,16 @@ export async function collectRchReport(actor: AuthUser, requestId: number): Prom
       record: { include: { visits: { orderBy: { visit_number: "asc" } } } },
     },
   });
-  if (!req) throw notFound("RCH request not found.");
+  if (!req) throw notFound("RCH record not found.");
 
   if (actor.role === "patient") {
     if (req.patient_id !== actor.id) throw forbidden("You can only download your own RCH4 card.");
     if (!["accepted", "completed"].includes(req.status)) {
-      throw conflict("Your RCH4 card is available after your Maternal and Child Health (MCH) Clinic request is accepted.");
+      throw conflict("Your RCH4 card is available after your MCH Clinic registration is complete.");
     }
   } else if (["doctor", "coordinator", "admin"].includes(actor.role)) {
     if (req.status === "pending") {
-      throw conflict("Accept the Maternal and Child Health (MCH) Clinic request before generating the RCH4 card.");
+      throw conflict("Complete the patient's registration before generating the RCH4 card.");
     }
   } else {
     throw forbidden();

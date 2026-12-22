@@ -93,7 +93,7 @@ describe("RCH clinic list", () => {
       "/doctor/rch/clinic/4"
     );
     expect(screen.getByRole("link", { name: /Register patient/ })).toHaveAttribute("href", "/rch/new");
-    expect(screen.getByText(/RCH request #4/)).toBeInTheDocument();
+    expect(screen.getByText(/RCH record #4/)).toBeInTheDocument();
     expect(screen.getByText(/Anc34/)).toBeInTheDocument();
   });
 
@@ -121,10 +121,10 @@ describe("RCH clinic request page", () => {
     mocks.apiGet.mockResolvedValue({ data: requestRow() });
     renderAt("/doctor/rch/clinic/4");
 
-    expect(await screen.findByRole("heading", { name: "RCH request #4", level: 1 })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "RCH record #4", level: 1 })).toBeInTheDocument();
     expect(mocks.apiGet).toHaveBeenCalledWith("/rch/", { id: "4" });
     expect(screen.getByRole("link", { name: /Back to RCH clinic/ })).toHaveAttribute("href", "/doctor/rch");
-    expect(screen.getByText("Request details")).toBeInTheDocument();
+    expect(screen.getByText("Record details")).toBeInTheDocument();
     expect(screen.getByText("Infaan Hameed")).toBeInTheDocument();
     expect(screen.getByText("Dr. Feisal khamis")).toBeInTheDocument();
     expect(screen.getByText("cottage")).toBeInTheDocument();
@@ -139,7 +139,7 @@ describe("RCH clinic request page", () => {
 
   it("rejects a bad request id", () => {
     renderAt("/doctor/rch/clinic/not-a-number");
-    expect(screen.queryByText("RCH request #4")).not.toBeInTheDocument();
+    expect(screen.queryByText("RCH record #4")).not.toBeInTheDocument();
   });
 });
 

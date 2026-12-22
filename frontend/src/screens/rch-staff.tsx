@@ -497,11 +497,9 @@ export function RchRequestCard({
             </Button>
           </>
         )}
-        {role === "admin" && (
-          <Button variant="secondary" loading={deleting} onClick={() => void remove()}>
-            <Trash2 size={16} /> {t("rch.delete")}
-          </Button>
-        )}
+        <Button variant="secondary" loading={deleting} onClick={() => void remove()}>
+          <Trash2 size={16} /> {t("rch.delete")}
+        </Button>
       </div>
     </Card>
   );

@@ -8,27 +8,13 @@
  */
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  Baby,
-  CalendarClock,
-  CheckCircle2,
-  Clock3,
-  Download,
-  FileText,
-  Lock,
-} from "lucide-react";
+import { Baby, CheckCircle2, Clock3, Download, FileText } from "lucide-react";
 import { apiGet } from "../api/client";
 import { downloadRchCard, viewRchCard } from "../api/reports";
 import { Button, Card, EmptyState, ErrorState, Skeleton } from "../components/ui";
 import { useToast } from "../state/app-context";
 import { useRealtimeSync } from "../realtime/socket";
-import {
-  RchRecordView,
-  rchDay,
-  rchDoctorName,
-  rchStatusLabel,
-  rchStatusMeta,
-} from "./rch-shared";
+import { RchRecordView } from "./rch-shared";
 
 export function MchClinicScreen() {
   const { t } = useTranslation();
@@ -113,9 +99,7 @@ export function MchClinicScreen() {
       )}
 
       {items.map((r) => {
-        const meta = rchStatusMeta(r.status);
-        const doctor = rchDoctorName(r);
-        const revealed = r.status === "accepted" || r.status === "completed";
+        const registered = r.status === "accepted" || r.status === "completed";
         return (
           <Card key={r.id} className="psych-case-card">
             <div className="psych-case-card__head">
@@ -124,13 +108,10 @@ export function MchClinicScreen() {
                   <Baby size={20} />
                 </span>
                 <div>
-                  <span className="psych-case-card__eyebrow">{t("mch.requestDetails")}</span>
+                  <span className="psych-case-card__eyebrow">{t("mch.eyebrow")}</span>
                   <h2>{t("mch.reference", { id: r.id })}</h2>
                 </div>
               </div>
-              <span className={`psych-case-status psych-case-status--${meta.tone}`}>
-                {rchStatusLabel(r.status, t)}
-              </span>
             </div>
 
             {r.status === "pending" && (
@@ -139,15 +120,6 @@ export function MchClinicScreen() {
                 <div>
                   <strong>{t("mch.pendingTitle")}</strong>
                   <p>{t("mch.pendingDesc")}</p>
-                </div>
-              </div>
-            )}
-            {r.status === "accepted" && (
-              <div className="rch-notice rch-notice--success">
-                <CheckCircle2 size={17} />
-                <div>
-                  <strong>{t("mch.acceptedTitle")}</strong>
-                  <p>{t("mch.acceptedDesc")}</p>
                 </div>
               </div>
             )}
@@ -161,59 +133,7 @@ export function MchClinicScreen() {
               </div>
             )}
 
-            <div className="psych-plan-summary">
-              <div className="psych-section-heading">
-                <span>
-                  <CalendarClock size={18} />
-                </span>
-                <div>
-                  <h3>{t("mch.requestDetails")}</h3>
-                  <p>
-                    {t("mch.requestedOn")}: {rchDay(r.created_at) || "—"}
-                  </p>
-                </div>
-              </div>
-              <div className="psych-plan-summary__grid">
-                <div>
-                  <small>{t("rch.preferredClinic")}</small>
-                  <strong>{r.preferred_clinic || t("rch.notRecorded")}</strong>
-                </div>
-                <div>
-                  <small>{t("rch.preferredDate")}</small>
-                  <strong>{rchDay(r.preferred_date) || t("rch.notRecorded")}</strong>
-                </div>
-                <div>
-                  <small>{t("rch.phone")}</small>
-                  <strong>{r.phone || r.patient?.phone || t("rch.notRecorded")}</strong>
-                </div>
-                {r.accepted_by_name && (
-                  <div>
-                    <small>{t("mch.acceptedBy")}</small>
-                    <strong>{r.accepted_by_name}</strong>
-                  </div>
-                )}
-                {r.accepted_at && (
-                  <div>
-                    <small>{t("rch.acceptedAt")}</small>
-                    <strong>{rchDay(r.accepted_at)}</strong>
-                  </div>
-                )}
-                {doctor && (
-                  <div>
-                    <small>{t("mch.doctor")}</small>
-                    <strong>{doctor}</strong>
-                  </div>
-                )}
-                {r.notes && (
-                  <div style={{ gridColumn: "1 / -1" }}>
-                    <small>{t("rch.notes")}</small>
-                    <strong>{r.notes}</strong>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {revealed && (
+            {registered && (
               <>
                 <div className="rch-card-panel">
                   <div>
@@ -245,13 +165,6 @@ export function MchClinicScreen() {
                   </div>
                 )}
               </>
-            )}
-
-            {r.status === "pending" && (
-              <div className="rch-notice">
-                <Lock size={17} />
-                <p>{t("mch.lockedNote")}</p>
-              </div>
             )}
           </Card>
         );
