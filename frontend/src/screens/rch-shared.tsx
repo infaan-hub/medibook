@@ -669,7 +669,7 @@ export function RchMotherInformationCard({
         </Button>
       </div>
       {editing ? (
-        <RchRecordEditor request={request} onChanged={onChanged} />
+        <RchRecordEditor request={request} onChanged={onChanged} onlyTab="a" />
       ) : (
         <div className="rch-grid">
           {RCH_MOTHER_SUMMARY_KEYS.map((key) => (

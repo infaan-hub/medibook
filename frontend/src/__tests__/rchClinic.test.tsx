@@ -211,6 +211,21 @@ describe("RCH record details page (mchdetail)", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Edit mother information" }));
     const fullName = await screen.findByLabelText("Full name");
     expect(fullName).toHaveValue("tertr");
+    // Only the personal/mother information form is shown; the other RCH4
+    // section forms stay out of the mchdetail mother card editor.
+    expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
+    for (const name of [
+      "Mother history",
+      "Pregnancy",
+      "Examination",
+      "Labs",
+      "Medication",
+      "ANC visits",
+      "Birth plan",
+      "Danger signs",
+    ]) {
+      expect(screen.queryByRole("tab", { name })).not.toBeInTheDocument();
+    }
     fireEvent.change(fullName, { target: { value: "Salma Juma" } });
     fireEvent.click(screen.getByRole("button", { name: /Save record/ }));
 
