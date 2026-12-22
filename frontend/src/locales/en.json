@@ -1823,6 +1823,10 @@
     "clinicCount": "{{count}} patients",
     "clinicDetailDesc": "Record details, the RCH4 record and the care actions for this patient.",
     "backToClinic": "Back to RCH clinic",
+
+    "viewDetails": "View details",
+
+    "backToRecord": "Back to RCH record",
     "unableToLoadRecords": "Could not load RCH records.",
     "recordSaveHint": "Your entries are saved together when you press Save record.",
     "saveRecord": "Save record",

@@ -19,6 +19,7 @@ import {
   CalendarClock,
   Check,
   CheckCircle2,
+  ChevronRight,
   Download,
   FileText,
   Search,
@@ -240,16 +241,77 @@ export function RchStaffScreen({ role }: { role: StaffRole }) {
   );
 }
 
+/** Full "Record details" block (registration summary for one RCH record). */
+export function RchRecordDetails({ r }: { r: any }) {
+  const { t } = useTranslation();
+  return (
+    <div className="psych-plan-summary">
+      <div className="psych-section-heading">
+        <span>
+          <CalendarClock size={18} />
+        </span>
+        <div>
+          <h3>{t("rch.requestDetails")}</h3>
+          <p>
+            {t("rch.requestedOn")}: {rchDay(r.created_at) || "—"}
+          </p>
+        </div>
+      </div>
+      <div className="psych-plan-summary__grid">
+        <div>
+          <small>{t("rch.preferredClinic")}</small>
+          <strong>{r.preferred_clinic || t("rch.notRecorded")}</strong>
+        </div>
+        <div>
+          <small>{t("rch.preferredDate")}</small>
+          <strong>{rchDay(r.preferred_date) || t("rch.notRecorded")}</strong>
+        </div>
+        <div>
+          <small>{t("rch.phone")}</small>
+          <strong>{r.phone || r.patient?.phone || t("rch.notRecorded")}</strong>
+        </div>
+        {r.accepted_by_name && (
+          <div>
+            <small>{t("rch.acceptedBy")}</small>
+            <strong>{r.accepted_by_name}</strong>
+          </div>
+        )}
+        {r.accepted_at && (
+          <div>
+            <small>{t("rch.acceptedAt")}</small>
+            <strong>{rchDay(r.accepted_at)}</strong>
+          </div>
+        )}
+        {r.completed_at && (
+          <div>
+            <small>{t("rch.completedAt")}</small>
+            <strong>{rchDay(r.completed_at)}</strong>
+          </div>
+        )}
+        {r.notes && (
+          <div style={{ gridColumn: "1 / -1" }}>
+            <small>{t("rch.notes")}</small>
+            <strong>{r.notes}</strong>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function RchRequestCard({
   r,
   role,
   doctors,
   onChanged,
+  detailsHref,
 }: {
   r: any;
   role: StaffRole;
   doctors: any[];
   onChanged: () => void;
+  /** When set, "Record details" is minimized into a link to the full details page. */
+  detailsHref?: string;
 }) {
   const { t } = useTranslation();
   const { notify } = useToast();
@@ -372,57 +434,21 @@ export function RchRequestCard({
         )}
       </div>
 
-      <div className="psych-plan-summary">
-        <div className="psych-section-heading">
-          <span>
-            <CalendarClock size={18} />
-          </span>
-          <div>
-            <h3>{t("rch.requestDetails")}</h3>
-            <p>
+      {detailsHref ? (
+        <Link to={detailsHref} className="rch-clinic-row rch-details-link">
+          <CalendarClock size={18} />
+          <div className="rch-clinic-row__main">
+            <strong>{t("rch.requestDetails")}</strong>
+            <small>
               {t("rch.requestedOn")}: {rchDay(r.created_at) || "—"}
-            </p>
+            </small>
           </div>
-        </div>
-        <div className="psych-plan-summary__grid">
-          <div>
-            <small>{t("rch.preferredClinic")}</small>
-            <strong>{r.preferred_clinic || t("rch.notRecorded")}</strong>
-          </div>
-          <div>
-            <small>{t("rch.preferredDate")}</small>
-            <strong>{rchDay(r.preferred_date) || t("rch.notRecorded")}</strong>
-          </div>
-          <div>
-            <small>{t("rch.phone")}</small>
-            <strong>{r.phone || r.patient?.phone || t("rch.notRecorded")}</strong>
-          </div>
-          {r.accepted_by_name && (
-            <div>
-              <small>{t("rch.acceptedBy")}</small>
-              <strong>{r.accepted_by_name}</strong>
-            </div>
-          )}
-          {r.accepted_at && (
-            <div>
-              <small>{t("rch.acceptedAt")}</small>
-              <strong>{rchDay(r.accepted_at)}</strong>
-            </div>
-          )}
-          {r.completed_at && (
-            <div>
-              <small>{t("rch.completedAt")}</small>
-              <strong>{rchDay(r.completed_at)}</strong>
-            </div>
-          )}
-          {r.notes && (
-            <div style={{ gridColumn: "1 / -1" }}>
-              <small>{t("rch.notes")}</small>
-              <strong>{r.notes}</strong>
-            </div>
-          )}
-        </div>
-      </div>
+          <span className="rch-hint">{t("rch.viewDetails")}</span>
+          <ChevronRight size={16} />
+        </Link>
+      ) : (
+        <RchRecordDetails r={r} />
+      )}
 
       {r.status === "pending" && (
         <div className="rch-accept-row">

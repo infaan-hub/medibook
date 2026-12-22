@@ -1993,6 +1993,8 @@
     "clinicCount": "{{count}} pacientes",
     "clinicDetailDesc": "Detalles del expediente, el expediente RCH4 y las acciones de atención de esta paciente.",
     "backToClinic": "Volver a la clínica RCH",
+    "viewDetails": "Ver detalles",
+    "backToRecord": "Volver al expediente RCH",
     "unableToLoadRecords": "No se pudieron cargar los expedientes RCH.",
     "med": {
       "ironFolic": "Hierro y ácido fólico",

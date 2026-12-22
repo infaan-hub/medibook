@@ -1993,6 +1993,8 @@
     "clinicCount": "Wagonjwa {{count}}",
     "clinicDetailDesc": "Taarifa za rekodi, rekodi ya RCH4 na hatua za huduma kwa mhusika huyu.",
     "backToClinic": "Rudi kwenye kliniki ya RCH",
+    "viewDetails": "Tazama taarifa",
+    "backToRecord": "Rudi kwenye rekodi ya RCH",
     "unableToLoadRecords": "Imeshindikana kupakia taarifa za RCH.",
     "med": {
       "ironFolic": "Chuma na asidi ya foliki",

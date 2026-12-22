@@ -1993,6 +1993,8 @@
     "clinicCount": "{{count}} patientes",
     "clinicDetailDesc": "Détails du dossier, dossier RCH4 et actions de soins pour cette patiente.",
     "backToClinic": "Retour à la clinique RCH",
+    "viewDetails": "Voir les détails",
+    "backToRecord": "Retour au dossier RCH",
     "unableToLoadRecords": "Impossible de charger les dossiers RCH.",
     "med": {
       "ironFolic": "Fer et acide folique",

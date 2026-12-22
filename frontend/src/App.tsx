@@ -144,6 +144,7 @@ const AdminRchScreen = lazyWithRetry(() => import("./screens/rch-staff").then((m
 const RchEntryRedirect = lazyWithRetry(() => import("./screens/rch-clinic").then((m) => ({ default: m.RchEntryRedirect })));
 const RchClinicListScreen = lazyWithRetry(() => import("./screens/rch-clinic").then((m) => ({ default: m.RchClinicListScreen })));
 const RchClinicDetailScreen = lazyWithRetry(() => import("./screens/rch-clinic").then((m) => ({ default: m.RchClinicDetailScreen })));
+const RchClinicRecordDetailsScreen = lazyWithRetry(() => import("./screens/rch-clinic").then((m) => ({ default: m.RchClinicRecordDetailsScreen })));
 const RchRegisterScreen = lazyWithRetry(() => import("./screens/rch-register").then((m) => ({ default: m.RchRegisterScreen })));
 const RchRecordScreen = lazyWithRetry(() => import("./screens/rch-record").then((m) => ({ default: m.RchRecordScreen })));
 const SpecialtyListPage = lazyWithRetry(() => import("./screens").then((m) => ({ default: m.SpecialtyListPage })));
@@ -365,6 +366,7 @@ export default function App() {
 <Route path="/doctor/training" element={<RequireRole role="doctor"><DoctorTrainingScreen /></RequireRole>} />
 <Route path="/doctor/psychotherapy" element={<RequireRole role="doctor"><DoctorPsychotherapyScreen /></RequireRole>} />
 <Route path="/doctor/rch" element={<RequireRole role="doctor"><RchClinicListScreen basePath="/doctor/rch" /></RequireRole>} />
+<Route path="/doctor/rch/clinic/:id/mchdetail" element={<RequireRole role="doctor"><RchClinicRecordDetailsScreen basePath="/doctor/rch" /></RequireRole>} />
 <Route path="/doctor/rch/clinic/:id" element={<RequireRole role="doctor"><RchClinicDetailScreen basePath="/doctor/rch" /></RequireRole>} />
                 <Route path="/notifications" element={<NotificationsScreen />} />
           <Route path="/emergency" element={<RequirePatient><PatientEmergencyScreen /></RequirePatient>} />
@@ -385,6 +387,7 @@ export default function App() {
 <Route path="/coordinator/training" element={<RequireRole role="coordinator"><CoordinatorTrainingScreen /></RequireRole>} />
 <Route path="/coordinator/psychotherapy" element={<RequireRole role="coordinator"><CoordinatorPsychotherapyScreen /></RequireRole>} />
 <Route path="/coordinator/rch" element={<RequireRole role="coordinator"><RchClinicListScreen basePath="/coordinator/rch" /></RequireRole>} />
+<Route path="/coordinator/rch/clinic/:id/mchdetail" element={<RequireRole role="coordinator"><RchClinicRecordDetailsScreen basePath="/coordinator/rch" /></RequireRole>} />
 <Route path="/coordinator/rch/clinic/:id" element={<RequireRole role="coordinator"><RchClinicDetailScreen basePath="/coordinator/rch" /></RequireRole>} />
                 <Route path="/admin" element={<RequireRole role="admin"><AdminDashboardScreen /></RequireRole>} />
                 <Route path="/admin/users" element={<RequireRole role="admin"><AdminUsersScreen /></RequireRole>} />
