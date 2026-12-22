@@ -6,7 +6,7 @@
  * Used by both the patient MCH Clinic screen (view only, after acceptance) and
  * the doctor / coordinator / admin RCH Service workspace.
  */
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   AlertTriangle,
@@ -315,24 +315,12 @@ const INITIAL_ANTENATAL_FIELDS: FieldDef[] = [
 ];
 
 /**
- * First examination measurements: taken in the Examination section and shown
- * read-only on the Initial Antenatal record as the initial values.
+ * The other RCH4 sections editable from the Initial Antenatal record. They
+ * write to the same RCH record as their own section pages, so the values are
+ * filled in both places. Fields already shown above (baseline pregnancy data,
+ * EDD) are left out.
  */
-const INITIAL_EXAMINATION_FIELDS: FieldDef[] = [
-  { key: "blood_pressure" },
-  { key: "weight_kg", kind: "number", step: "0.1" },
-  { key: "height_cm", kind: "number", step: "0.1" },
-  { key: "temperature", kind: "number", step: "0.1" },
-  { key: "pulse", kind: "number", step: "1" },
-  { key: "muac", kind: "number", step: "0.1" },
-];
-
-/**
- * Information saved in the other RCH4 sections, shown read-only on the
- * Initial Antenatal record. Fields already displayed above (baseline
- * pregnancy data, first measurements, EDD) are left out.
- */
-const INITIAL_SAVED_SECTIONS: Array<{ id: TabId; fields: FieldDef[] }> = [
+const INITIAL_SECTION_FIELDS: Array<{ id: TabId; fields: FieldDef[] }> = [
   {
     id: "c",
     fields: [
@@ -342,23 +330,24 @@ const INITIAL_SAVED_SECTIONS: Array<{ id: TabId; fields: FieldDef[] }> = [
       { key: "fundal_height" },
     ],
   },
-  {
-    id: "d",
-    fields: [
-      { key: "bmi", kind: "number", step: "0.1" },
-      { key: "haemoglobin", kind: "number", step: "0.1" },
-      { key: "urine_exam", kind: "textarea", wide: true },
-      { key: "oedema" },
-      { key: "general_findings", kind: "textarea", wide: true },
-      { key: "abdominal_exam", kind: "textarea", wide: true },
-    ],
-  },
+  { id: "d", fields: SECTION_FIELDS.d },
   { id: "e", fields: SECTION_FIELDS.e },
   { id: "f", fields: SECTION_FIELDS.f },
   { id: "h", fields: SECTION_FIELDS.h.filter((field) => field.key !== "edd") },
 ];
 
 const NOTES_FIELD: FieldDef = { key: "health_education_notes", kind: "textarea", wide: true };
+
+/** Every field rendered by the Initial Antenatal record form. */
+const INITIAL_FORM_FIELDS: FieldDef[] = [
+  ...INITIAL_ANTENATAL_FIELDS,
+  ...INITIAL_SECTION_FIELDS.flatMap((section) => section.fields),
+  ...DANGER_FIELDS,
+  NOTES_FIELD,
+];
+
+/** Every field saved by the Initial Antenatal record form. */
+export const INITIAL_ANTENATAL_FORM_KEYS: string[] = INITIAL_FORM_FIELDS.map((field) => field.key);
 
 const VISIT_FIELDS: FieldDef[] = [
   { key: "visit_date", kind: "date" },
@@ -453,11 +442,12 @@ function initialRecordForm(record: any): Record<string, string | boolean> {
   return form;
 }
 
-function initialAntenatalForm(record: any): Record<string, string> {
-  const form: Record<string, string> = {};
-  for (const field of INITIAL_ANTENATAL_FIELDS) {
+function initialAntenatalForm(record: any): Record<string, string | boolean> {
+  const form: Record<string, string | boolean> = {};
+  for (const field of INITIAL_FORM_FIELDS) {
     const value = record?.[field.key];
-    if (value === null || value === undefined) form[field.key] = "";
+    if (DANGER_KEYS.has(field.key)) form[field.key] = Boolean(value);
+    else if (value === null || value === undefined) form[field.key] = "";
     else if (field.kind === "date") form[field.key] = rchDay(value);
     else form[field.key] = String(value);
   }
@@ -804,14 +794,14 @@ export function RchRecordEditor({
 
 /* -------------------------- initial antenatal form ------------------------ */
 
-/** Read-only view of the data saved in the other RCH4 sections. */
+/** Read-only view of the Initial Antenatal record once the first visit closed. */
 function InitialAntenatalSavedSections({ record }: { record: any }) {
   const { t } = useTranslation();
   const dangerActive = DANGER_FIELDS.some((field) => Boolean(record[field.key]));
   return (
     <>
-      <p className="rch-hint">{t("rch.initialSavedSectionsHint")}</p>
-      {INITIAL_SAVED_SECTIONS.map(({ id, fields }) => (
+      <FieldGrid fields={INITIAL_ANTENATAL_FIELDS} data={record} />
+      {INITIAL_SECTION_FIELDS.map(({ id, fields }) => (
         <section key={id} className="rch-section">
           <SectionHead letter={id.toUpperCase()} title={t(`rch.sections.${id}`)} />
           <FieldGrid fields={fields} data={record} />
@@ -842,7 +832,11 @@ function InitialAntenatalSavedSections({ record }: { record: any }) {
   );
 }
 
-/** Initial Antenatal record: only the baseline data taken at clinic registration. */
+/**
+ * Initial Antenatal record: the first-visit assessment. Every field saves to
+ * the same RCH record as its own section page, so information filled here is
+ * instantly present there and vice versa.
+ */
 export function RchInitialAntenatalForm({
   request,
   onChanged,
@@ -854,10 +848,10 @@ export function RchInitialAntenatalForm({
   const { notify } = useToast();
   const record = request.record ?? {};
   const closed = rchFirstVisitClosed(record);
-  const [form, setForm] = useState<Record<string, string>>(() => initialAntenatalForm(record));
+  const [form, setForm] = useState<Record<string, string | boolean>>(() => initialAntenatalForm(record));
   const [saving, setSaving] = useState(false);
 
-  function update(key: string, value: string) {
+  function update(key: string, value: string | boolean) {
     setForm((current) => ({ ...current, [key]: value }));
   }
 
@@ -887,13 +881,6 @@ export function RchInitialAntenatalForm({
         </div>
         <div className="rch-tab-panel" role="tabpanel">
           <div className="rch-form-stack">
-            <FieldGrid fields={INITIAL_ANTENATAL_FIELDS} data={record} />
-            <div>
-              <small className="rch-hint">{t("rch.initialExaminationHint")}</small>
-              <div style={{ marginTop: 8 }}>
-                <FieldGrid fields={INITIAL_EXAMINATION_FIELDS} data={record} />
-              </div>
-            </div>
             <InitialAntenatalSavedSections record={record} />
           </div>
         </div>
@@ -916,13 +903,43 @@ export function RchInitialAntenatalForm({
               />
             ))}
           </div>
-          <div>
-            <small className="rch-hint">{t("rch.initialExaminationHint")}</small>
-            <div style={{ marginTop: 8 }}>
-              <FieldGrid fields={INITIAL_EXAMINATION_FIELDS} data={record} />
+          {INITIAL_SECTION_FIELDS.map(({ id, fields }) => (
+            <section key={id} className="rch-section">
+              <SectionHead letter={id.toUpperCase()} title={t(`rch.sections.${id}`)} />
+              <div className="rch-form-grid">
+                {fields.map((field) => (
+                  <EditorField
+                    key={field.key}
+                    field={field}
+                    value={form[field.key]}
+                    onChange={(value) => update(field.key, value)}
+                    idPrefix={idPrefix}
+                  />
+                ))}
+              </div>
+            </section>
+          ))}
+          <section className="rch-section">
+            <SectionHead letter="I" title={t("rch.sections.i")} />
+            <div className="rch-check-grid">
+              {DANGER_FIELDS.map((field) => (
+                <label key={field.key} className="rch-check">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(form[field.key])}
+                    onChange={(e) => update(field.key, e.target.checked)}
+                  />
+                  <span>{t(`rch.fields.${field.key}`)}</span>
+                </label>
+              ))}
             </div>
-          </div>
-          <InitialAntenatalSavedSections record={record} />
+            <EditorField
+              field={NOTES_FIELD}
+              value={form[NOTES_FIELD.key]}
+              onChange={(value) => update(NOTES_FIELD.key, value)}
+              idPrefix={idPrefix}
+            />
+          </section>
         </div>
       </div>
 
@@ -992,6 +1009,7 @@ export function RchMotherInformationCard({
 
 function RchVisitsPanel({ request, onChanged }: { request: any; onChanged: () => void }) {
   const { t } = useTranslation();
+  const { notify } = useToast();
   const visits: any[] = [...(request.record?.visits ?? [])].sort(
     (a: any, b: any) => a.visit_number - b.visit_number
   );
@@ -999,16 +1017,36 @@ function RchVisitsPanel({ request, onChanged }: { request: any; onChanged: () =>
   // active one where pregnancy / examination / labs / medication data is saved.
   const openVisit = visits.find((visit: any) => !visit.next_appointment_date);
   const latestClosed = [...visits].reverse().find((visit: any) => visit.next_appointment_date);
-  const nextNumber = visits.reduce((max: number, visit: any) => Math.max(max, visit.visit_number), 0) + 1;
   // The next appointment day opens the next ANC visit automatically.
   const today = new Date().toISOString().slice(0, 10);
   const nextDue = rchDay(latestClosed?.next_appointment_date);
   const dueToday = Boolean(nextDue) && nextDue <= today;
-  const [adding, setAdding] = useState(visits.length === 0 || (!openVisit && dueToday));
+  const [creating, setCreating] = useState(false);
+  const creatingRef = useRef(false);
+  const autoOpenedRef = useRef(false);
+
+  // Opening a visit establishes it in the record ("Open visit" or the next
+  // appointment day), so the information filled afterwards belongs to it.
+  const openNextVisit = useCallback(async () => {
+    if (creatingRef.current || openVisit) return;
+    creatingRef.current = true;
+    setCreating(true);
+    try {
+      await apiPost("/rch/?action=add_visit", { id: request.id });
+      onChanged();
+    } catch (e: any) {
+      notify("error", e?.message || t("rch.visitAddError"));
+    } finally {
+      creatingRef.current = false;
+      setCreating(false);
+    }
+  }, [openVisit, request.id, onChanged, notify, t]);
 
   useEffect(() => {
-    if (!openVisit && dueToday) setAdding(true);
-  }, [openVisit, dueToday]);
+    if (autoOpenedRef.current || openVisit || !dueToday) return;
+    autoOpenedRef.current = true;
+    void openNextVisit();
+  }, [openVisit, dueToday, openNextVisit]);
 
   return (
     <div className="rch-visits">
@@ -1023,16 +1061,11 @@ function RchVisitsPanel({ request, onChanged }: { request: any; onChanged: () =>
         />
       ))}
 
-      {openVisit ? null : adding ? (
-        <RchVisitAddForm
-          requestId={request.id}
-          nextNumber={nextNumber}
-          onChanged={onChanged}
-          onClose={visits.length === 0 ? undefined : () => setAdding(false)}
-        />
+      {openVisit ? null : visits.length === 0 ? (
+        <RchVisitAddForm requestId={request.id} nextNumber={1} onChanged={onChanged} />
       ) : (
         <div>
-          <Button type="button" variant="secondary" onClick={() => setAdding(true)}>
+          <Button type="button" variant="secondary" loading={creating} onClick={() => void openNextVisit()}>
             <Plus size={16} /> {t("rch.openVisit")}
           </Button>
         </div>

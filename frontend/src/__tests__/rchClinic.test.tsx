@@ -31,6 +31,7 @@ import {
   RchClinicSectionScreen,
   RchEntryRedirect,
 } from "../screens/rch-clinic";
+import { INITIAL_ANTENATAL_FORM_KEYS } from "../screens/rch-shared";
 
 const T0 = new Date("2026-12-21T09:00:00.000Z");
 
@@ -402,32 +403,19 @@ describe("RCH clinic record section pages", () => {
     expect(screen.getByLabelText("Stillbirth history")).toHaveValue("None");
     expect(screen.getByLabelText("Previous caesarean section")).toHaveValue("No");
     expect(screen.getByLabelText("Previous complications")).toHaveValue("None");
-    // The first examination measurements are taken in Examination and shown
-    // here read-only, not entered on registration.
-    expect(screen.getByText(/recorded in the Examination section/)).toBeInTheDocument();
+    // Examination and the other sections are editable here too: they save to
+    // the same RCH record as their own section pages.
     for (const [label, value] of [
       ["Blood pressure", "120/80"],
-      ["Weight (kg)", "80.2"],
-      ["Height (cm)", "230"],
-      ["Temperature (°C)", "37"],
-      ["Pulse (bpm)", "120"],
-      ["MUAC (cm)", "22.5"],
-    ] as const) {
-      expect(screen.getByText(label)).toBeInTheDocument();
-      expect(screen.getByText(value)).toBeInTheDocument();
-      expect(screen.queryByLabelText(label)).not.toBeInTheDocument();
-    }
-    // The other RCH4 sections' saved information is shown here read-only.
-    expect(
-      screen.getByText(/Information saved in the other RCH4 sections appears here read-only/)
-    ).toBeInTheDocument();
-    for (const [label, value] of [
+      ["Weight (kg)", 80.2],
+      ["Height (cm)", 230],
+      ["Temperature (°C)", 37],
+      ["Pulse (bpm)", 120],
+      ["MUAC (cm)", 22.5],
       ["HIV", "Negative"],
       ["General clinical findings", "Should not be shown here"],
     ] as const) {
-      expect(screen.getByText(label)).toBeInTheDocument();
-      expect(screen.getByText(value)).toBeInTheDocument();
-      expect(screen.queryByLabelText(label)).not.toBeInTheDocument();
+      expect(screen.getByLabelText(label)).toHaveValue(value);
     }
     for (const title of [
       "Current pregnancy",
@@ -465,33 +453,9 @@ describe("RCH clinic record section pages", () => {
         previous_complications: "None",
       })
     );
-    expect(Object.keys(payload).sort()).toEqual(
-      [
-        "abortions",
-        "edd",
-        "gestational_age_weeks",
-        "gravida",
-        "id",
-        "last_delivery_date",
-        "living_children",
-        "lmp",
-        "para",
-        "pregnancy_confirmation",
-        "pregnancy_type",
-        "previous_c_section",
-        "previous_complications",
-        "stillbirth_history",
-        "trimester",
-      ].sort()
-    );
-    expect(payload).not.toHaveProperty("blood_pressure");
-    expect(payload).not.toHaveProperty("weight_kg");
-    expect(payload).not.toHaveProperty("height_cm");
-    expect(payload).not.toHaveProperty("temperature");
-    expect(payload).not.toHaveProperty("pulse");
-    expect(payload).not.toHaveProperty("muac");
-    expect(payload).not.toHaveProperty("hiv");
+    expect(Object.keys(payload).sort()).toEqual(["id", ...INITIAL_ANTENATAL_FORM_KEYS].sort());
     expect(payload).not.toHaveProperty("full_name");
+    expect(payload).not.toHaveProperty("anc_number");
   });
 
   it("shows only the per-visit pregnancy follow-up fields on the Pregnancy page", async () => {
@@ -691,14 +655,29 @@ describe("RCH clinic record section pages", () => {
   });
 
   it("opens the next ANC visit automatically on the next appointment day", async () => {
-    mocks.apiGet.mockResolvedValue({
-      data: requestWithVisit({ next_appointment_date: "2020-01-01" }),
+    const due = requestWithVisit({ next_appointment_date: "2020-01-01" });
+    const opened = requestRow({
+      record: {
+        id: 31,
+        request_id: 4,
+        anc_number: "Anc34",
+        full_name: "tertr",
+        visits: [
+          visitRow({ id: 11, visit_number: 1, next_appointment_date: "2020-01-01" }),
+          visitRow({ id: 12, visit_number: 2, next_appointment_date: null }),
+        ],
+      },
     });
+    mocks.apiGet.mockResolvedValueOnce({ data: due }).mockResolvedValue({ data: opened });
     renderAt("/doctor/rch/clinic/4/visits");
 
     expect(await screen.findByRole("heading", { name: "ANC visits", level: 1 })).toBeInTheDocument();
-    // ANC 1 is closed and its next appointment day already passed: ANC 2 is open.
-    expect(screen.getByText("ANC 2")).toBeInTheDocument();
+    // ANC 1 is closed and its next appointment day already passed: ANC 2 is
+    // opened (created) automatically.
+    await waitFor(() =>
+      expect(mocks.apiPost).toHaveBeenCalledWith("/rch/?action=add_visit", { id: 4 })
+    );
+    expect(await screen.findByText("ANC 2")).toBeInTheDocument();
     for (const label of [
       "Visit date",
       "Gestational age (weeks)",
@@ -831,15 +810,29 @@ describe("RCH clinic record section pages", () => {
     expect(within(initialLink).getByText("Closed")).toBeInTheDocument();
   });
 
-  it("shows the full visit form when adding ANC 2", async () => {
-    mocks.apiGet.mockResolvedValue({
-      data: requestWithVisit({ next_appointment_date: "2027-01-05" }),
+  it("establishes the next ANC visit when Open visit is clicked", async () => {
+    const closed = requestWithVisit({ next_appointment_date: "2027-01-05" });
+    const opened = requestRow({
+      record: {
+        id: 31,
+        request_id: 4,
+        anc_number: "Anc34",
+        full_name: "tertr",
+        visits: [
+          visitRow({ id: 11, visit_number: 1, next_appointment_date: "2027-01-05" }),
+          visitRow({ id: 12, visit_number: 2, next_appointment_date: null }),
+        ],
+      },
     });
+    mocks.apiGet.mockResolvedValueOnce({ data: closed }).mockResolvedValue({ data: opened });
     renderAt("/doctor/rch/clinic/4/visits");
 
     expect(await screen.findByRole("heading", { name: "ANC visits", level: 1 })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Open visit/ }));
-    expect(screen.getByText("ANC 2")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(mocks.apiPost).toHaveBeenCalledWith("/rch/?action=add_visit", { id: 4 })
+    );
+    expect(await screen.findByText("ANC 2")).toBeInTheDocument();
     for (const label of [
       "Visit date",
       "Gestational age (weeks)",
