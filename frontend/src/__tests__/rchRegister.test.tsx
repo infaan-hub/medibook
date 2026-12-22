@@ -138,12 +138,16 @@ describe("/rch/new registration wizard", () => {
     );
     renderAt("/rch/new/3");
 
+    expect(screen.getByLabelText(/Stillbirth history/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Previous caesarean section/)).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText(/Gravida/), { target: { value: "2" } });
     fireEvent.change(screen.getByLabelText(/Para/), { target: { value: "1" } });
     fireEvent.change(screen.getByLabelText(/Abortions/), { target: { value: "0" } });
     fireEvent.change(screen.getByLabelText(/Living children/), { target: { value: "1" } });
     fireEvent.change(screen.getByLabelText(/Last menstrual period/), { target: { value: "2026-09-20" } });
     fireEvent.change(screen.getByLabelText(/Last delivery date/), { target: { value: "2023-06-18" } });
+    fireEvent.change(screen.getByLabelText(/Stillbirth history/), { target: { value: "None" } });
+    fireEvent.change(screen.getByLabelText(/Previous caesarean section/), { target: { value: "No" } });
     fireEvent.change(screen.getByLabelText(/Previous complications/), { target: { value: "None" } });
 
     await waitFor(() => expect(screen.getByLabelText(/Gestational age/)).toBeInTheDocument(), {
@@ -162,6 +166,10 @@ describe("/rch/new registration wizard", () => {
         clinic_facility: "Kivunge MCH Clinic",
         full_name: "Salma Juma",
         phone: "+255777000111",
+        last_delivery_date: "2023-06-18",
+        stillbirth_history: "None",
+        previous_c_section: "No",
+        previous_complications: "None",
       })
     );
     renderAt("/rch/new/4");
@@ -183,6 +191,10 @@ describe("/rch/new registration wizard", () => {
         visit_date: "2026-12-01",
         full_name: "Salma Juma",
         phone: "+255777000111",
+        last_delivery_date: "2023-06-18",
+        stillbirth_history: "None",
+        previous_c_section: "No",
+        previous_complications: "None",
       })
     );
     for (const key of [

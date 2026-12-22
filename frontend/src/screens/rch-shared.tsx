@@ -15,7 +15,6 @@ import {
   ClipboardCheck,
   ClipboardList,
   FlaskConical,
-  History,
   Pill,
   Plus,
   Save,
@@ -35,11 +34,11 @@ export type RchRecordTab = (typeof RCH_RECORD_TABS)[number];
 /**
  * The section list shown on the clinic record card: each entry has its own
  * page slug and icon and opens that section's form. Personal information is
- * edited from the mchdetail mother-information card instead.
+ * edited from the mchdetail mother-information card instead, and the
+ * obstetric history fields live in the initial antenatal record.
  */
 export const RCH_RECORD_SECTIONS = [
   { slug: "initial", tab: null, labelKey: "rch.initialAntenatal", icon: ClipboardCheck },
-  { slug: "history", tab: "b", labelKey: "rch.tabs.b", icon: History },
   { slug: "pregnancy", tab: "c", labelKey: "rch.tabs.c", icon: Baby },
   { slug: "exam", tab: "d", labelKey: "rch.tabs.d", icon: Stethoscope },
   { slug: "labs", tab: "e", labelKey: "rch.tabs.e", icon: FlaskConical },
@@ -280,6 +279,10 @@ const INITIAL_ANTENATAL_FIELDS: FieldDef[] = [
   { key: "gestational_age_weeks", kind: "number", step: "1" },
   { key: "trimester", kind: "select" },
   { key: "pregnancy_type", kind: "select" },
+  { key: "last_delivery_date", kind: "date" },
+  { key: "stillbirth_history", kind: "textarea", wide: true },
+  { key: "previous_c_section", kind: "textarea", wide: true },
+  { key: "previous_complications", kind: "textarea", wide: true },
 ];
 
 /**

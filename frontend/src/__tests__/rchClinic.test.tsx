@@ -158,7 +158,6 @@ describe("RCH clinic request page", () => {
     expect(within(initialLink).getByText("Registered on: 2026-12-21")).toBeInTheDocument();
     expect(within(initialLink).getByText("View details")).toBeInTheDocument();
     for (const [name, slug] of [
-      ["Mother history", "history"],
       ["Pregnancy", "pregnancy"],
       ["Examination", "exam"],
       ["Labs", "labs"],
@@ -169,6 +168,7 @@ describe("RCH clinic request page", () => {
     ] as const) {
       expect(screen.getByRole("link", { name })).toHaveAttribute("href", `/doctor/rch/clinic/4/${slug}`);
     }
+    expect(screen.queryByRole("link", { name: "Mother history" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Personal" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "History" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Save record/ })).not.toBeInTheDocument();
@@ -279,10 +279,7 @@ describe("RCH record details page (mchdetail)", () => {
     const initialLink = screen.getByRole("link", { name: /Initial Antenatal record/ });
     expect(initialLink).toHaveAttribute("href", "/coordinator/rch/clinic/4/initial");
     expect(within(initialLink).getByText("View details")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Mother history" })).toHaveAttribute(
-      "href",
-      "/coordinator/rch/clinic/4/history"
-    );
+    expect(screen.queryByRole("link", { name: "Mother history" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Personal" })).not.toBeInTheDocument();
     clinic.unmount();
 
@@ -306,6 +303,13 @@ describe("RCH clinic record section pages", () => {
     expect(screen.getByRole("button", { name: "Edit mother information" })).toBeInTheDocument();
   });
 
+  it("redirects the removed mother history section to the Initial Antenatal record", async () => {
+    mocks.apiGet.mockResolvedValue({ data: requestRow() });
+    renderAt("/doctor/rch/clinic/4/history");
+
+    expect(await screen.findByRole("heading", { name: "Initial Antenatal record", level: 1 })).toBeInTheDocument();
+  });
+
   it("shows the registration baseline fields and first examination values on the Initial Antenatal record page", async () => {
     mocks.apiGet.mockResolvedValue({
       data: requestRow({
@@ -323,6 +327,10 @@ describe("RCH clinic record section pages", () => {
           gestational_age_weeks: 9,
           trimester: "first",
           pregnancy_type: "singleton",
+          last_delivery_date: "2023-06-18",
+          stillbirth_history: "None",
+          previous_c_section: "No",
+          previous_complications: "None",
           blood_pressure: "120/80",
           weight_kg: 80.2,
           height_cm: 230,
@@ -349,6 +357,10 @@ describe("RCH clinic record section pages", () => {
       "Gestational age (weeks)",
       "Trimester",
       "Pregnancy type",
+      "Last delivery date",
+      "Stillbirth history",
+      "Previous caesarean section",
+      "Previous complications",
     ]) {
       expect(screen.getByLabelText(label)).toBeInTheDocument();
     }
@@ -357,6 +369,10 @@ describe("RCH clinic record section pages", () => {
     expect(screen.getByLabelText("Expected delivery date (EDD)")).toHaveValue("2027-01-29");
     expect(screen.getByLabelText("Trimester")).toHaveValue("first");
     expect(screen.getByLabelText("Pregnancy type")).toHaveValue("singleton");
+    expect(screen.getByLabelText("Last delivery date")).toHaveValue("2023-06-18");
+    expect(screen.getByLabelText("Stillbirth history")).toHaveValue("None");
+    expect(screen.getByLabelText("Previous caesarean section")).toHaveValue("No");
+    expect(screen.getByLabelText("Previous complications")).toHaveValue("None");
     // The first examination measurements are taken in Examination and shown
     // here read-only, not entered on registration.
     expect(screen.getByText(/recorded in the Examination section/)).toBeInTheDocument();
@@ -392,6 +408,10 @@ describe("RCH clinic record section pages", () => {
         gestational_age_weeks: "9",
         trimester: "first",
         pregnancy_type: "singleton",
+        last_delivery_date: "2023-06-18",
+        stillbirth_history: "None",
+        previous_c_section: "No",
+        previous_complications: "None",
       })
     );
     expect(Object.keys(payload).sort()).toEqual(
@@ -401,10 +421,14 @@ describe("RCH clinic record section pages", () => {
         "gestational_age_weeks",
         "gravida",
         "id",
+        "last_delivery_date",
         "living_children",
         "lmp",
         "para",
         "pregnancy_type",
+        "previous_c_section",
+        "previous_complications",
+        "stillbirth_history",
         "trimester",
       ].sort()
     );
@@ -461,9 +485,9 @@ describe("RCH clinic record section pages", () => {
   it("renders the coordinator section pages under the coordinator path", async () => {
     mocks.user.current = { id: 20, role: "coordinator" };
     mocks.apiGet.mockResolvedValue({ data: requestRow() });
-    renderAt("/coordinator/rch/clinic/4/history");
+    renderAt("/coordinator/rch/clinic/4/initial");
 
-    expect(await screen.findByRole("heading", { name: "Mother history", level: 1 })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Initial Antenatal record", level: 1 })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Back to RCH record/ })).toHaveAttribute(
       "href",
       "/coordinator/rch/clinic/4"

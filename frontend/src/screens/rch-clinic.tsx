@@ -6,10 +6,10 @@
  *  - .../clinic/:id  one request's clinic page: minimized record details link,
  *                    the RCH4 record editor and the accept/complete/card actions;
  *  - .../clinic/:id/mchdetail  the full Record details for one record;
- *  - .../clinic/:id/:section   one RCH4 section form (initial, history,
- *                    pregnancy, exam, labs, medi, visits, plan, danger);
- *                    personal information is edited from the mchdetail
- *                    mother card.
+ *  - .../clinic/:id/:section   one RCH4 section form (initial, pregnancy,
+ *                    exam, labs, medi, visits, plan, danger); personal
+ *                    information is edited from the mchdetail mother card,
+ *                    and obstetric history lives in the initial record.
  *
  * /rch itself only routes the signed-in user to their role's RCH home.
  * Staff only; patients are sent to their own MCH Clinic screens.
@@ -407,11 +407,14 @@ export function RchClinicSectionScreen({ basePath }: { basePath: string }) {
   if (user?.role === "patient") return <Navigate to="/mch-clinic" replace />;
   if (!Number.isInteger(requestId) || requestId <= 0) return <Navigate to="/rch" replace />;
   if (!sectionDef) {
-    // The personal form now lives in the mother-information card on mchdetail.
+    // The personal form now lives in the mother-information card on mchdetail
+    // and the obstetric history lives in the initial antenatal record.
     const target =
       params.section === "personal"
         ? `${basePath}/clinic/${requestId}/mchdetail`
-        : `${basePath}/clinic/${requestId}`;
+        : params.section === "history"
+          ? `${basePath}/clinic/${requestId}/initial`
+          : `${basePath}/clinic/${requestId}`;
     return <Navigate to={target} replace />;
   }
   if (loading) {

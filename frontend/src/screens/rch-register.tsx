@@ -65,6 +65,8 @@ const STEP_FIELDS: Record<number, WizardField[]> = {
     { key: "living_children", kind: "number", step: "1" },
     { key: "lmp", kind: "date" },
     { key: "last_delivery_date", kind: "date" },
+    { key: "stillbirth_history", kind: "textarea", wide: true },
+    { key: "previous_c_section", kind: "textarea", wide: true },
     { key: "previous_complications", kind: "textarea", wide: true },
   ],
   4: [
@@ -309,6 +311,8 @@ export function RchRegisterScreen() {
         living_children: form.living_children,
         lmp: form.lmp,
         last_delivery_date: form.last_delivery_date,
+        stillbirth_history: form.stillbirth_history,
+        previous_c_section: form.previous_c_section,
         previous_complications: form.previous_complications,
         gestational_age_weeks: form.gestational_age_weeks,
         trimester: form.trimester,
