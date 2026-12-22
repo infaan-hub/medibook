@@ -20,7 +20,6 @@ import {
   Save,
   Stethoscope,
   Trash2,
-  UserRound,
 } from "lucide-react";
 import { apiPost } from "../api/client";
 import { Button } from "../components/ui";
@@ -33,11 +32,11 @@ export const RCH_RECORD_TABS = ["a", "b", "c", "d", "e", "f", "g", "h", "i"] as 
 export type RchRecordTab = (typeof RCH_RECORD_TABS)[number];
 
 /**
- * The A–I section list shown on the clinic record card: each entry has its
- * own page slug and icon and opens that section's form.
+ * The section list shown on the clinic record card: each entry has its own
+ * page slug and icon and opens that section's form. Personal information is
+ * edited from the mchdetail mother-information card instead.
  */
 export const RCH_RECORD_SECTIONS = [
-  { slug: "personal", tab: "a", icon: UserRound },
   { slug: "history", tab: "b", icon: History },
   { slug: "pregnancy", tab: "c", icon: Baby },
   { slug: "exam", tab: "d", icon: Stethoscope },

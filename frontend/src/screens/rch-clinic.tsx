@@ -6,8 +6,9 @@
  *  - .../clinic/:id  one request's clinic page: minimized record details link,
  *                    the RCH4 record editor and the accept/complete/card actions;
  *  - .../clinic/:id/mchdetail  the full Record details for one record;
- *  - .../clinic/:id/:section   one RCH4 section form (personal, history,
- *                    pregnancy, exam, labs, medi, visits, plan, danger).
+ *  - .../clinic/:id/:section   one RCH4 section form (history, pregnancy,
+ *                    exam, labs, medi, visits, plan, danger); personal
+ *                    information is edited from the mchdetail mother card.
  *
  * /rch itself only routes the signed-in user to their role's RCH home.
  * Staff only; patients are sent to their own MCH Clinic screens.
@@ -402,7 +403,14 @@ export function RchClinicSectionScreen({ basePath }: { basePath: string }) {
 
   if (user?.role === "patient") return <Navigate to="/mch-clinic" replace />;
   if (!Number.isInteger(requestId) || requestId <= 0) return <Navigate to="/rch" replace />;
-  if (!sectionDef) return <Navigate to={`${basePath}/clinic/${requestId}`} replace />;
+  if (!sectionDef) {
+    // The personal form now lives in the mother-information card on mchdetail.
+    const target =
+      params.section === "personal"
+        ? `${basePath}/clinic/${requestId}/mchdetail`
+        : `${basePath}/clinic/${requestId}`;
+    return <Navigate to={target} replace />;
+  }
   if (loading) {
     return (
       <div className="page admin-form-page">
