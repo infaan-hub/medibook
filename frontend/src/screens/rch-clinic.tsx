@@ -22,7 +22,14 @@ import { Card, EmptyState, ErrorState, Skeleton } from "../components/ui";
 import { useSession } from "../state/app-context";
 import { useRealtimeSync } from "../realtime/socket";
 import { RchRecordDetails, RchRequestCard, type StaffRole } from "./rch-staff";
-import { RCH_RECORD_SECTIONS, RchRecordEditor, rchPatientName, rchStatusLabel, rchStatusMeta } from "./rch-shared";
+import {
+  RCH_RECORD_SECTIONS,
+  RchMotherInformationCard,
+  RchRecordEditor,
+  rchPatientName,
+  rchStatusLabel,
+  rchStatusMeta,
+} from "./rch-shared";
 
 function staffRoleOf(role: string | undefined): StaffRole {
   if (role === "admin") return "admin";
@@ -283,6 +290,7 @@ export function RchClinicRecordDetailsScreen({ basePath }: { basePath: string })
   const [request, setRequest] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [editing, setEditing] = useState(false);
 
   const load = useCallback(
     async (silent = false) => {
@@ -339,6 +347,18 @@ export function RchClinicRecordDetailsScreen({ basePath }: { basePath: string })
       </div>
 
       <RchRecordDetails r={request} />
+
+      <Card className="admin-table-card">
+        <RchMotherInformationCard
+          request={request}
+          editing={editing}
+          onToggleEdit={() => setEditing((value) => !value)}
+          onChanged={() => {
+            setEditing(false);
+            void load(true);
+          }}
+        />
+      </Card>
     </div>
   );
 }

@@ -194,11 +194,36 @@ describe("RCH record details page (mchdetail)", () => {
     expect(screen.getByText("cottage")).toBeInTheDocument();
     expect(screen.getByText("Preferred date")).toBeInTheDocument();
     expect(screen.getByText("2026-12-23")).toBeInTheDocument();
-    expect(screen.getByText("Phone")).toBeInTheDocument();
-    expect(screen.getByText("0711252758")).toBeInTheDocument();
+    expect(screen.getAllByText("Phone").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("0711252758").length).toBeGreaterThan(0);
     expect(screen.getByText("Accepted by")).toBeInTheDocument();
     expect(screen.getByText("Feisal khamis")).toBeInTheDocument();
     expect(screen.getByText("Accepted on")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Mother information card" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Edit mother information" })).toBeInTheDocument();
+  });
+
+  it("edits mother information from mchdetail and returns to the details view", async () => {
+    mocks.apiGet.mockResolvedValue({ data: requestRow() });
+    renderAt("/doctor/rch/clinic/4/mchdetail");
+
+    fireEvent.click(await screen.findByRole("button", { name: "Edit mother information" }));
+    const fullName = await screen.findByLabelText("Full name");
+    expect(fullName).toHaveValue("tertr");
+    fireEvent.change(fullName, { target: { value: "Salma Juma" } });
+    fireEvent.click(screen.getByRole("button", { name: /Save record/ }));
+
+    await waitFor(() =>
+      expect(mocks.apiPost).toHaveBeenCalledWith(
+        "/rch/?action=update_record",
+        expect.objectContaining({ id: 4, full_name: "Salma Juma" })
+      )
+    );
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Edit mother information" })).toBeInTheDocument()
+    );
+    expect(screen.getByRole("heading", { name: "Record details", level: 1 })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Mother information card" })).toBeInTheDocument();
   });
 
   it("keeps the coordinator path", async () => {

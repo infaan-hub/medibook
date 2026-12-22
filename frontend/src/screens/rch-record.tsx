@@ -18,7 +18,15 @@ import { apiGet, apiPost } from "../api/client";
 import { downloadRchCard, viewRchCard } from "../api/reports";
 import { Button, Card, ErrorState, Skeleton } from "../components/ui";
 import { useSession, useToast } from "../state/app-context";
-import { RchRecordEditor, rchDay, rchPatientName, rchStatusLabel } from "./rch-shared";
+import {
+  RCH_MOTHER_DATE_KEYS,
+  RCH_MOTHER_SUMMARY_KEYS,
+  RchMotherInformationCard,
+  rchDay,
+  rchPatientName,
+  rchStatusLabel,
+  rchText,
+} from "./rch-shared";
 
 const SECTIONS = ["lab", "med", "plan", "doc"] as const;
 type Section = (typeof SECTIONS)[number];
@@ -48,39 +56,9 @@ const MED_FIELDS: Array<{ key: string; labelKey: string; options: string[] }> = 
   { key: "tt_vaccination", labelKey: "rch.med.tt", options: ["Not given", "TT1", "TT2", "TT3", "TT4", "TT5"] },
 ];
 
-const SUMMARY_KEYS = [
-  "anc_number",
-  "full_name",
-  "date_of_birth",
-  "age",
-  "phone",
-  "marital_status",
-  "residential_address",
-  "gravida",
-  "para",
-  "abortions",
-  "living_children",
-  "lmp",
-  "edd",
-  "gestational_age_weeks",
-  "trimester",
-  "pregnancy_type",
-  "blood_pressure",
-  "weight_kg",
-  "height_cm",
-  "temperature",
-  "pulse",
-  "muac",
-  "general_findings",
-  "clinic_facility",
-];
-
-const DATE_KEYS = new Set(["date_of_birth", "lmp", "edd", "last_delivery_date", "next_anc_date"]);
-
-function asText(value: unknown): string {
-  if (value === null || value === undefined) return "";
-  return String(value);
-}
+const SUMMARY_KEYS = RCH_MOTHER_SUMMARY_KEYS;
+const DATE_KEYS = RCH_MOTHER_DATE_KEYS;
+const asText = rchText;
 
 /** Has this RCH4 section been filled (any of its fields carries data)? */
 function sectionFilled(record: any, section: Section): boolean {
@@ -260,7 +238,7 @@ export function RchRecordScreen() {
         {isMchCard ? (
           <MchClinicCard request={request} />
         ) : isMotherCard ? (
-          <MotherInformationCard
+          <RchMotherInformationCard
             request={request}
             editing={editing}
             onToggleEdit={() => setEditing((value) => !value)}
@@ -343,56 +321,6 @@ export function RchRecordScreen() {
         )}
       </Card>
     </div>
-  );
-}
-
-/* --------------------------- mother information --------------------------- */
-
-/** The A–D mother card, editable in place, shown at /rch/:id/mif. */
-function MotherInformationCard({
-  request,
-  editing,
-  onToggleEdit,
-  onChanged,
-}: {
-  request: any;
-  editing: boolean;
-  onToggleEdit: () => void;
-  onChanged: () => void;
-}) {
-  const { t } = useTranslation();
-  const record = request.record;
-  return (
-    <section className="rch-section">
-      <div className="rch-section__head">
-        <span className="rch-section__letter">A–D</span>
-        <h3>{t("rch.motherInformationCard")}</h3>
-        <Button type="button" variant="secondary" onClick={onToggleEdit}>
-          {editing ? t("rch.closeEditor") : t("rch.editMotherInformation")}
-        </Button>
-      </div>
-      {editing ? (
-        <RchRecordEditor request={request} onChanged={onChanged} />
-      ) : (
-        <div className="rch-grid">
-          {SUMMARY_KEYS.map((key) => (
-            <div
-              key={key}
-              className={
-                ["residential_address", "general_findings"].includes(key)
-                  ? "rch-field--wide"
-                  : undefined
-              }
-            >
-              <small>{t(`rch.fields.${key}`)}</small>
-              <strong>
-                {DATE_KEYS.has(key) ? rchDay(record?.[key]) : asText(record?.[key]) || t("rch.notRecorded")}
-              </strong>
-            </div>
-          ))}
-        </div>
-      )}
-    </section>
   );
 }
 
