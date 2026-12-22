@@ -102,6 +102,8 @@ describe("RchRecordScreen", () => {
     expect(await screen.findByRole("heading", { name: "Mother information card" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Edit mother information" })).toBeInTheDocument();
     expect(screen.getByText("Residential address")).toBeInTheDocument();
+    expect(screen.queryByText("Gravida (G)")).not.toBeInTheDocument();
+    expect(screen.queryByText("MUAC (cm)")).not.toBeInTheDocument();
   });
 
   it("swaps the 6–9 list for the MCH card once every section is filled", async () => {

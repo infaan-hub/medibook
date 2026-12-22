@@ -207,6 +207,26 @@ describe("RCH record details page (mchdetail)", () => {
     expect(screen.getByText("Accepted on")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Mother information card" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Edit mother information" })).toBeInTheDocument();
+    // Baseline antenatal data is not part of the mother information card.
+    for (const label of [
+      "Gravida (G)",
+      "Para (P)",
+      "Abortions (A)",
+      "Living children",
+      "Last menstrual period (LMP)",
+      "Expected delivery date (EDD)",
+      "Gestational age (weeks)",
+      "Trimester",
+      "Pregnancy type",
+      "Blood pressure",
+      "Weight (kg)",
+      "Height (cm)",
+      "Temperature (°C)",
+      "Pulse (bpm)",
+      "MUAC (cm)",
+    ]) {
+      expect(screen.queryByText(label)).not.toBeInTheDocument();
+    }
   });
 
   it("edits mother information from mchdetail and returns to the details view", async () => {

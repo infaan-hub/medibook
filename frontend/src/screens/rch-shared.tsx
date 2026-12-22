@@ -85,7 +85,7 @@ export function rchVisitLabel(number: number, t: RchTranslate): string {
   return t("rch.visitLabel6PlusN", { number });
 }
 
-/** A–D mother-information summary fields shown on the mother card. */
+/** Mother-information and MCH card summary fields. */
 export const RCH_MOTHER_SUMMARY_KEYS = [
   "anc_number",
   "full_name",
@@ -109,6 +109,22 @@ export const RCH_MOTHER_SUMMARY_KEYS = [
   "temperature",
   "pulse",
   "muac",
+  "general_findings",
+  "clinic_facility",
+];
+
+/**
+ * Personal mother-information fields shown on the mother card. The baseline
+ * antenatal measurements live in the Initial Antenatal record section.
+ */
+export const RCH_MOTHER_CARD_KEYS = [
+  "anc_number",
+  "full_name",
+  "date_of_birth",
+  "age",
+  "phone",
+  "marital_status",
+  "residential_address",
   "general_findings",
   "clinic_facility",
 ];
@@ -774,7 +790,7 @@ export function RchMotherInformationCard({
         <RchRecordEditor request={request} onChanged={onChanged} onlyTab="a" />
       ) : (
         <div className="rch-grid">
-          {RCH_MOTHER_SUMMARY_KEYS.map((key) => (
+          {RCH_MOTHER_CARD_KEYS.map((key) => (
             <div
               key={key}
               className={
