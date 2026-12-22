@@ -1958,6 +1958,7 @@
     },
     "recordLoadError": "Die RCH4-Akte konnte nicht geladen werden.",
     "recordSections": "RCH4-Abschnitte",
+    "initialAntenatal": "Erstbefund Schwangerschaftsvorsorge",
     "recordSection": {
       "lab": "6 · Labor",
       "med": "7 · Medikamente",
@@ -2009,7 +2010,6 @@
       "step2": "Angaben zur Mutter",
       "step3": "Geburtsgeschichte",
       "step4": "Aktuelle Schwangerschaft",
-      "step5": "Körperliche Untersuchung",
       "missingRequired": "Füllen Sie die mit * markierten Pflichtfelder aus, bevor Sie fortfahren.",
       "back": "Zurück",
       "continue": "Weiter",

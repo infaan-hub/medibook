@@ -1788,6 +1788,7 @@
     "recordSaveError": "Could not save the RCH4 record.",
     "recordLoadError": "Could not load the RCH4 record.",
     "recordSections": "RCH4 record sections",
+    "initialAntenatal": "Initial Antenatal record",
     "recordSection": {
       "lab": "6 · Laboratory",
       "med": "7 · Medication",
@@ -1909,7 +1910,6 @@
       "step2": "Mother's information",
       "step3": "Obstetric history",
       "step4": "Current pregnancy",
-      "step5": "Physical examination",
       "missingRequired": "Fill the required fields marked * before continuing.",
       "back": "Back",
       "continue": "Continue",

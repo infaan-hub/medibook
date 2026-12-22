@@ -6,9 +6,10 @@
  *  - .../clinic/:id  one request's clinic page: minimized record details link,
  *                    the RCH4 record editor and the accept/complete/card actions;
  *  - .../clinic/:id/mchdetail  the full Record details for one record;
- *  - .../clinic/:id/:section   one RCH4 section form (history, pregnancy,
- *                    exam, labs, medi, visits, plan, danger); personal
- *                    information is edited from the mchdetail mother card.
+ *  - .../clinic/:id/:section   one RCH4 section form (initial, history,
+ *                    pregnancy, exam, labs, medi, visits, plan, danger);
+ *                    personal information is edited from the mchdetail
+ *                    mother card.
  *
  * /rch itself only routes the signed-in user to their role's RCH home.
  * Staff only; patients are sent to their own MCH Clinic screens.
@@ -25,9 +26,11 @@ import { useRealtimeSync } from "../realtime/socket";
 import { RchRecordDetails, RchRequestCard, type StaffRole } from "./rch-staff";
 import {
   RCH_RECORD_SECTIONS,
+  RchInitialAntenatalForm,
   RchMotherInformationCard,
   RchRecordEditor,
   rchPatientName,
+  rchSectionLabel,
   rchStatusLabel,
   rchStatusMeta,
 } from "./rch-shared";
@@ -431,7 +434,7 @@ export function RchClinicSectionScreen({ basePath }: { basePath: string }) {
       <div className="doctor-page-header">
         <div>
           <p className="doctor-eyebrow">{t("rch.caseNumber", { id: request.id })}</p>
-          <h1>{t(`rch.tabs.${sectionDef.tab}`)}</h1>
+          <h1>{rchSectionLabel(sectionDef, t)}</h1>
           <p>{rchPatientName(request)}</p>
         </div>
         <div className="doctor-header-actions">
@@ -442,12 +445,16 @@ export function RchClinicSectionScreen({ basePath }: { basePath: string }) {
       </div>
 
       <Card className="admin-table-card">
-        <RchRecordEditor
-          key={sectionDef.tab}
-          request={request}
-          onChanged={() => void load(true)}
-          onlyTab={sectionDef.tab}
-        />
+        {sectionDef.slug === "initial" ? (
+          <RchInitialAntenatalForm request={request} onChanged={() => void load(true)} />
+        ) : (
+          <RchRecordEditor
+            key={sectionDef.tab}
+            request={request}
+            onChanged={() => void load(true)}
+            onlyTab={sectionDef.tab}
+          />
+        )}
       </Card>
     </div>
   );

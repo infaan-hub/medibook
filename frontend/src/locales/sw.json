@@ -1958,6 +1958,7 @@
     },
     "recordLoadError": "Imeshindikana kupakia taarifa za RCH4.",
     "recordSections": "Sehemu za taarifa za RCH4",
+    "initialAntenatal": "Taarifa ya awali ya kabla ya kujifungua",
     "recordSection": {
       "lab": "6 · Maabara",
       "med": "7 · Dawa",
@@ -2009,7 +2010,6 @@
       "step2": "Taarifa za mama",
       "step3": "Historia ya uzazi",
       "step4": "Mimba ya sasa",
-      "step5": "Uchunguzi wa mwili",
       "missingRequired": "Jaza sehemu zinazohitajika zilizo na * kabla ya kuendelea.",
       "back": "Rudi",
       "continue": "Endelea",

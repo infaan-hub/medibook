@@ -341,7 +341,7 @@ export default function App() {
 <Route path="/mch-clinic/request" element={<Navigate to="/mch-clinic" replace />} />
 <Route path="/mch-clinic/success" element={<Navigate to="/mch-clinic" replace />} />
 {/* /rch → the user's RCH home (the clinic list lives under each staff
-    role path); /rch/new/* → the 5-step ANC-RCH4 registration wizard;
+    role path); /rch/new/* → the 4-step ANC-RCH4 registration wizard;
     /rch/:id/* → one mother's record (mif, lab, med, plan, worker
     confirmation, mch). */}
 <Route path="/rch" element={<RchEntryRedirect />} />

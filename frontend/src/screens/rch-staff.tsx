@@ -40,6 +40,7 @@ import {
   rchDay,
   rchDoctorName,
   rchPatientName,
+  rchSectionLabel,
   rchStatusLabel,
   rchStatusMeta,
 } from "./rch-shared";
@@ -494,19 +495,22 @@ export function RchRequestCard({
           </div>
           {sectionsBase ? (
             <div className="rch-section-links">
-              {RCH_RECORD_SECTIONS.map(({ slug, tab, icon: Icon }) => (
-                <Link
-                  key={slug}
-                  to={`${sectionsBase}/${slug}`}
-                  className="rch-section-link rch-section-link--row"
-                >
-                  <span className="rch-section-link__icon">
-                    <Icon size={18} />
-                  </span>
-                  <strong>{t(`rch.tabs.${tab}`)}</strong>
-                  <ChevronRight size={16} className="rch-section-link__chevron" />
-                </Link>
-              ))}
+              {RCH_RECORD_SECTIONS.map((section) => {
+                const Icon = section.icon;
+                return (
+                  <Link
+                    key={section.slug}
+                    to={`${sectionsBase}/${section.slug}`}
+                    className="rch-section-link rch-section-link--row"
+                  >
+                    <span className="rch-section-link__icon">
+                      <Icon size={18} />
+                    </span>
+                    <strong>{rchSectionLabel(section, t)}</strong>
+                    <ChevronRight size={16} className="rch-section-link__chevron" />
+                  </Link>
+                );
+              })}
             </div>
           ) : (
             <RchRecordEditor request={r} onChanged={onChanged} />

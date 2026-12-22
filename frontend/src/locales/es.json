@@ -1958,6 +1958,7 @@
     },
     "recordLoadError": "No se pudo cargar el expediente RCH4.",
     "recordSections": "Secciones del expediente RCH4",
+    "initialAntenatal": "Registro prenatal inicial",
     "recordSection": {
       "lab": "6 · Laboratorio",
       "med": "7 · Medicación",
@@ -2009,7 +2010,6 @@
       "step2": "Información de la madre",
       "step3": "Historia obstétrica",
       "step4": "Embarazo actual",
-      "step5": "Examen físico",
       "missingRequired": "Complete los campos obligatorios marcados con * antes de continuar.",
       "back": "Atrás",
       "continue": "Continuar",

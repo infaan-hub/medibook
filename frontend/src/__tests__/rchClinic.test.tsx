@@ -153,6 +153,7 @@ describe("RCH clinic request page", () => {
     expect(screen.queryByText("cottage")).not.toBeInTheDocument();
     expect(screen.getByText("RCH4 antenatal record")).toBeInTheDocument();
     for (const [name, slug] of [
+      ["Initial Antenatal record", "initial"],
       ["Mother history", "history"],
       ["Pregnancy", "pregnancy"],
       ["Examination", "exam"],
@@ -251,6 +252,10 @@ describe("RCH record details page (mchdetail)", () => {
       "href",
       "/coordinator/rch/clinic/4/mchdetail"
     );
+    expect(screen.getByRole("link", { name: "Initial Antenatal record" })).toHaveAttribute(
+      "href",
+      "/coordinator/rch/clinic/4/initial"
+    );
     expect(screen.getByRole("link", { name: "Mother history" })).toHaveAttribute(
       "href",
       "/coordinator/rch/clinic/4/history"
@@ -276,6 +281,78 @@ describe("RCH clinic record section pages", () => {
     expect(await screen.findByRole("heading", { name: "Record details", level: 1 })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Mother information card" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Edit mother information" })).toBeInTheDocument();
+  });
+
+  it("shows only the registration baseline fields on the Initial Antenatal record page", async () => {
+    mocks.apiGet.mockResolvedValue({
+      data: requestRow({
+        record: {
+          id: 31,
+          request_id: 4,
+          anc_number: "Anc34",
+          full_name: "tertr",
+          gravida: 9,
+          para: 5,
+          abortions: 2,
+          living_children: 2,
+          lmp: "2026-12-24",
+          edd: "2027-01-29",
+          gestational_age_weeks: 9,
+          trimester: "first",
+          pregnancy_type: "singleton",
+          blood_pressure: "120/80",
+          weight_kg: 80.2,
+          height_cm: 230,
+          temperature: 37,
+          pulse: 120,
+          muac: 22.5,
+          hiv: "Negative",
+          general_findings: "Should not be shown here",
+          visits: [],
+        },
+      }),
+    });
+    renderAt("/doctor/rch/clinic/4/initial");
+
+    expect(await screen.findByRole("heading", { name: "Initial Antenatal record", level: 1 })).toBeInTheDocument();
+    expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
+    for (const label of [
+      "Gravida (G)",
+      "Para (P)",
+      "Abortions (A)",
+      "Living children",
+      "Last menstrual period (LMP)",
+      "Expected delivery date (EDD)",
+      "Gestational age (weeks)",
+      "Trimester",
+      "Pregnancy type",
+      "Blood pressure",
+      "Weight (kg)",
+      "Height (cm)",
+      "Temperature (°C)",
+      "Pulse (bpm)",
+      "MUAC (cm)",
+    ]) {
+      expect(screen.getByLabelText(label)).toBeInTheDocument();
+    }
+    expect(screen.getByLabelText("Gravida (G)")).toHaveValue(9);
+    expect(screen.getByLabelText("Last menstrual period (LMP)")).toHaveValue("2026-12-24");
+    expect(screen.getByLabelText("Expected delivery date (EDD)")).toHaveValue("2027-01-29");
+    expect(screen.getByLabelText("Trimester")).toHaveValue("first");
+    expect(screen.getByLabelText("Pregnancy type")).toHaveValue("singleton");
+    // Other RCH4 sections and mother details are not part of the initial record.
+    expect(screen.queryByLabelText("HIV")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("General findings")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Full name")).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Gravida (G)"), { target: { value: "10" } });
+    fireEvent.click(screen.getByRole("button", { name: /Save record/ }));
+    await waitFor(() => expect(mocks.apiPost).toHaveBeenCalled());
+    const [url, payload] = mocks.apiPost.mock.calls[0];
+    expect(url).toBe("/rch/?action=update_record");
+    expect(payload).toEqual(expect.objectContaining({ id: 4, gravida: "10", muac: "22.5" }));
+    expect(payload).not.toHaveProperty("hiv");
+    expect(payload).not.toHaveProperty("full_name");
   });
 
   it("shows the ANC visits form without the record save footer", async () => {

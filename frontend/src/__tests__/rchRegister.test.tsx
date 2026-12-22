@@ -151,7 +151,7 @@ describe("/rch/new registration wizard", () => {
     });
   });
 
-  it("registers from the final step and opens the record's laboratory section", async () => {
+  it("registers from the final step and opens the record", async () => {
     sessionStorage.setItem(
       STORAGE_KEY,
       JSON.stringify({
@@ -162,27 +162,40 @@ describe("/rch/new registration wizard", () => {
         clinic_facility: "Kivunge MCH Clinic",
         full_name: "Salma Juma",
         phone: "+255777000111",
-        blood_pressure: "112/70",
       })
     );
-    renderAt("/rch/new/5");
+    renderAt("/rch/new/4");
 
-    expect(screen.getByLabelText(/Pulse/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Gestational age/)).toBeInTheDocument();
+    // Physical examination is no longer a registration step.
+    expect(screen.getAllByRole("tab")).toHaveLength(4);
+    expect(screen.queryByRole("tab", { name: /Physical examination/ })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Pulse/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Register & open RCH" }));
 
-    await waitFor(() =>
-      expect(mocks.apiPost).toHaveBeenCalledWith(
-        "/rch/?action=register",
-        expect.objectContaining({
-          patient_id: 7,
-          anc_number: "ANC-2026-00042",
-          visit_date: "2026-12-01",
-          full_name: "Salma Juma",
-          phone: "+255777000111",
-          blood_pressure: "112/70",
-        })
-      )
+    await waitFor(() => expect(mocks.apiPost).toHaveBeenCalled());
+    const [url, payload] = mocks.apiPost.mock.calls[0];
+    expect(url).toBe("/rch/?action=register");
+    expect(payload).toEqual(
+      expect.objectContaining({
+        patient_id: 7,
+        anc_number: "ANC-2026-00042",
+        visit_date: "2026-12-01",
+        full_name: "Salma Juma",
+        phone: "+255777000111",
+      })
     );
+    for (const key of [
+      "blood_pressure",
+      "weight_kg",
+      "height_cm",
+      "temperature",
+      "pulse",
+      "muac",
+      "general_findings",
+    ]) {
+      expect(payload).not.toHaveProperty(key);
+    }
     expect(await screen.findByText("record page")).toBeInTheDocument();
     expect(sessionStorage.getItem(STORAGE_KEY)).toBeNull();
   });

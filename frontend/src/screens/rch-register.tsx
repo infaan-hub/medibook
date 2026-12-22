@@ -1,5 +1,5 @@
 /**
- * ANC-RCH4 registration wizard (/rch/new → /rch/new/2 … /rch/new/5) and the
+ * ANC-RCH4 registration wizard (/rch/new → /rch/new/2 … /rch/new/4) and the
  * /rch entry redirect.
  *
  * Staff (doctor, coordinator, admin) register a pregnant mother step by step:
@@ -7,10 +7,9 @@
  *   2. Mother's personal information
  *   3. Obstetric history
  *   4. Current pregnancy assessment
- *   5. Initial physical examination
  * A step advances automatically once its required fields are filled (a
  * Continue button covers the optional steps); the final step registers the
- * request + RCH4 record and opens the record's laboratory section.
+ * request + RCH4 record and opens the record.
  * Patients are sent to their own MCH Clinic screens.
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -74,19 +73,10 @@ const STEP_FIELDS: Record<number, WizardField[]> = {
     { key: "edd", kind: "date" },
     { key: "pregnancy_type", kind: "select", options: ["singleton", "multiple"] },
   ],
-  5: [
-    { key: "blood_pressure" },
-    { key: "weight_kg", kind: "number", step: "0.1" },
-    { key: "height_cm", kind: "number", step: "0.1" },
-    { key: "temperature", kind: "number", step: "0.1" },
-    { key: "pulse", kind: "number", step: "1" },
-    { key: "muac", kind: "number", step: "0.1" },
-    { key: "general_findings", kind: "textarea", wide: true },
-  ],
 };
 
 /**
- * Required fields per step (the user's * markers). Steps 3–5 are optional
+ * Required fields per step (the user's * markers). Steps 3–4 are optional
  * and use the Continue button.
  */
 const REQUIRED_BY_STEP: Record<number, string[]> = {
@@ -94,10 +84,9 @@ const REQUIRED_BY_STEP: Record<number, string[]> = {
   2: ["full_name", "phone"],
   3: [],
   4: [],
-  5: [],
 };
 
-const STEP_COUNT = 5;
+const STEP_COUNT = 4;
 
 /** Every field rendered on a step (step 1 also carries the patient picker). */
 const STEP_KEYS: Record<number, string[]> = {
@@ -105,7 +94,6 @@ const STEP_KEYS: Record<number, string[]> = {
   2: STEP_FIELDS[2].map((field) => field.key),
   3: STEP_FIELDS[3].map((field) => field.key),
   4: STEP_FIELDS[4].map((field) => field.key),
-  5: STEP_FIELDS[5].map((field) => field.key),
 };
 
 const OPTION_LABEL_KEYS: Record<string, string> = {
@@ -130,11 +118,6 @@ const NUMBER_RANGES: Record<string, [number, number]> = {
   abortions: [0, 30],
   living_children: [0, 30],
   gestational_age_weeks: [0, 60],
-  weight_kg: [1, 400],
-  height_cm: [30, 250],
-  temperature: [20, 45],
-  pulse: [20, 250],
-  muac: [5, 50],
 };
 
 function isValidDateText(text: string): boolean {
@@ -331,13 +314,6 @@ export function RchRegisterScreen() {
         trimester: form.trimester,
         edd: form.edd,
         pregnancy_type: form.pregnancy_type,
-        blood_pressure: form.blood_pressure,
-        weight_kg: form.weight_kg,
-        height_cm: form.height_cm,
-        temperature: form.temperature,
-        pulse: form.pulse,
-        muac: form.muac,
-        general_findings: form.general_findings,
       });
       try {
         sessionStorage.removeItem(storageKey);

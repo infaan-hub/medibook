@@ -1958,6 +1958,7 @@
     },
     "recordLoadError": "Impossible de charger le dossier RCH4.",
     "recordSections": "Sections du dossier RCH4",
+    "initialAntenatal": "Dossier prénatal initial",
     "recordSection": {
       "lab": "6 · Laboratoire",
       "med": "7 · Médicaments",
@@ -2009,7 +2010,6 @@
       "step2": "Informations sur la mère",
       "step3": "Antécédents obstétricaux",
       "step4": "Grossesse actuelle",
-      "step5": "Examen physique",
       "missingRequired": "Remplissez les champs obligatoires marqués * avant de continuer.",
       "back": "Retour",
       "continue": "Continuer",

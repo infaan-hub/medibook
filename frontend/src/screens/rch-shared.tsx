@@ -12,6 +12,7 @@ import {
   AlertTriangle,
   Baby,
   CalendarClock,
+  ClipboardCheck,
   ClipboardList,
   FlaskConical,
   History,
@@ -37,15 +38,23 @@ export type RchRecordTab = (typeof RCH_RECORD_TABS)[number];
  * edited from the mchdetail mother-information card instead.
  */
 export const RCH_RECORD_SECTIONS = [
-  { slug: "history", tab: "b", icon: History },
-  { slug: "pregnancy", tab: "c", icon: Baby },
-  { slug: "exam", tab: "d", icon: Stethoscope },
-  { slug: "labs", tab: "e", icon: FlaskConical },
-  { slug: "medi", tab: "f", icon: Pill },
-  { slug: "visits", tab: "g", icon: CalendarClock },
-  { slug: "plan", tab: "h", icon: ClipboardList },
-  { slug: "danger", tab: "i", icon: AlertTriangle },
+  { slug: "initial", tab: null, labelKey: "rch.initialAntenatal", icon: ClipboardCheck },
+  { slug: "history", tab: "b", labelKey: "rch.tabs.b", icon: History },
+  { slug: "pregnancy", tab: "c", labelKey: "rch.tabs.c", icon: Baby },
+  { slug: "exam", tab: "d", labelKey: "rch.tabs.d", icon: Stethoscope },
+  { slug: "labs", tab: "e", labelKey: "rch.tabs.e", icon: FlaskConical },
+  { slug: "medi", tab: "f", labelKey: "rch.tabs.f", icon: Pill },
+  { slug: "visits", tab: "g", labelKey: "rch.tabs.g", icon: CalendarClock },
+  { slug: "plan", tab: "h", labelKey: "rch.tabs.h", icon: ClipboardList },
+  { slug: "danger", tab: "i", labelKey: "rch.tabs.i", icon: AlertTriangle },
 ] as const;
+
+export function rchSectionLabel(
+  section: (typeof RCH_RECORD_SECTIONS)[number],
+  t: RchTranslate
+): string {
+  return t(section.labelKey);
+}
 
 const STATUS_META: Record<string, { labelKey: string; tone: string }> = {
   pending: { labelKey: "rch.statusPending", tone: "pending" },
@@ -244,6 +253,25 @@ const DANGER_FIELDS: FieldDef[] = [
   { key: "danger_fluid_leak" },
 ];
 
+/** Initial antenatal record: only the baseline data captured at clinic registration. */
+const INITIAL_ANTENATAL_FIELDS: FieldDef[] = [
+  { key: "gravida", kind: "number", step: "1" },
+  { key: "para", kind: "number", step: "1" },
+  { key: "abortions", kind: "number", step: "1" },
+  { key: "living_children", kind: "number", step: "1" },
+  { key: "lmp", kind: "date" },
+  { key: "edd", kind: "date" },
+  { key: "gestational_age_weeks", kind: "number", step: "1" },
+  { key: "trimester", kind: "select" },
+  { key: "pregnancy_type", kind: "select" },
+  { key: "blood_pressure" },
+  { key: "weight_kg", kind: "number", step: "0.1" },
+  { key: "height_cm", kind: "number", step: "0.1" },
+  { key: "temperature", kind: "number", step: "0.1" },
+  { key: "pulse", kind: "number", step: "1" },
+  { key: "muac", kind: "number", step: "0.1" },
+];
+
 const NOTES_FIELD: FieldDef = { key: "health_education_notes", kind: "textarea", wide: true };
 
 const VISIT_FIELDS: FieldDef[] = [
@@ -333,6 +361,17 @@ function initialRecordForm(record: any): Record<string, string | boolean> {
     if (DANGER_KEYS.has(key)) form[key] = Boolean(value);
     else if (value === null || value === undefined) form[key] = "";
     else form[key] = String(value);
+  }
+  return form;
+}
+
+function initialAntenatalForm(record: any): Record<string, string> {
+  const form: Record<string, string> = {};
+  for (const field of INITIAL_ANTENATAL_FIELDS) {
+    const value = record?.[field.key];
+    if (value === null || value === undefined) form[field.key] = "";
+    else if (field.kind === "date") form[field.key] = rchDay(value);
+    else form[field.key] = String(value);
   }
   return form;
 }
@@ -639,6 +678,69 @@ export function RchRecordEditor({
           </Button>
         </div>
       )}
+    </div>
+  );
+}
+
+/* -------------------------- initial antenatal form ------------------------ */
+
+/** Initial Antenatal record: only the baseline data taken at clinic registration. */
+export function RchInitialAntenatalForm({
+  request,
+  onChanged,
+}: {
+  request: any;
+  onChanged: () => void;
+}) {
+  const { t } = useTranslation();
+  const { notify } = useToast();
+  const record = request.record ?? {};
+  const [form, setForm] = useState<Record<string, string>>(() => initialAntenatalForm(record));
+  const [saving, setSaving] = useState(false);
+
+  function update(key: string, value: string) {
+    setForm((current) => ({ ...current, [key]: value }));
+  }
+
+  async function save() {
+    setSaving(true);
+    try {
+      const res = await apiPost<any>("/rch/?action=update_record", { id: request.id, ...form });
+      const updated = res.data;
+      if (updated?.record) setForm(initialAntenatalForm(updated.record));
+      notify("success", t("rch.recordSaved"));
+      onChanged();
+    } catch (e: any) {
+      notify("error", e?.message || t("rch.recordSaveError"));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const idPrefix = `rch-initial-${request.id}`;
+
+  return (
+    <div className="rch-editor">
+      <div className="rch-tab-panel" role="tabpanel">
+        <div className="rch-form-grid">
+          {INITIAL_ANTENATAL_FIELDS.map((field) => (
+            <EditorField
+              key={field.key}
+              field={field}
+              value={form[field.key]}
+              onChange={(value) => update(field.key, value)}
+              idPrefix={idPrefix}
+            />
+          ))}
+        </div>
+      </div>
+
+      <div className="rch-form__foot">
+        <small>{t("rch.recordSaveHint")}</small>
+        <Button type="button" loading={saving} onClick={() => void save()}>
+          <Save size={16} /> {t("rch.saveRecord")}
+        </Button>
+      </div>
     </div>
   );
 }
