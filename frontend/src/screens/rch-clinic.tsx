@@ -5,7 +5,9 @@
  *                    Register patient button;
  *  - .../clinic/:id  one request's clinic page: minimized record details link,
  *                    the RCH4 record editor and the accept/complete/card actions;
- *  - .../clinic/:id/mchdetail  the full Record details for one record.
+ *  - .../clinic/:id/mchdetail  the full Record details for one record;
+ *  - .../clinic/:id/:section   one RCH4 section form (personal, history,
+ *                    pregnancy, exam, labs, medi, visits, plan, danger).
  *
  * /rch itself only routes the signed-in user to their role's RCH home.
  * Staff only; patients are sent to their own MCH Clinic screens.
@@ -20,7 +22,7 @@ import { Card, EmptyState, ErrorState, Skeleton } from "../components/ui";
 import { useSession } from "../state/app-context";
 import { useRealtimeSync } from "../realtime/socket";
 import { RchRecordDetails, RchRequestCard, type StaffRole } from "./rch-staff";
-import { rchPatientName, rchStatusLabel, rchStatusMeta } from "./rch-shared";
+import { RCH_RECORD_SECTIONS, RchRecordEditor, rchPatientName, rchStatusLabel, rchStatusMeta } from "./rch-shared";
 
 function staffRoleOf(role: string | undefined): StaffRole {
   if (role === "admin") return "admin";
@@ -263,6 +265,7 @@ export function RchClinicDetailScreen({ basePath }: { basePath: string }) {
         doctors={doctors.filter((doctor: any) => doctor.is_available)}
         onChanged={() => void load(true)}
         detailsHref={`${basePath}/clinic/${request.id}/mchdetail`}
+        sectionsBase={`${basePath}/clinic/${request.id}`}
       />
     </div>
   );
@@ -336,6 +339,88 @@ export function RchClinicRecordDetailsScreen({ basePath }: { basePath: string })
       </div>
 
       <RchRecordDetails r={request} />
+    </div>
+  );
+}
+
+/* ----------------------- clinic/:id/:section form -------------------------- */
+
+export function RchClinicSectionScreen({ basePath }: { basePath: string }) {
+  const { t } = useTranslation();
+  const params = useParams();
+  const navigate = useNavigate();
+  const { user } = useSession();
+  const requestId = Number(params.id);
+  const sectionDef = RCH_RECORD_SECTIONS.find((item) => item.slug === params.section);
+
+  const [request, setRequest] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  const load = useCallback(
+    async (silent = false) => {
+      if (!sectionDef) return;
+      if (!silent) setLoading(true);
+      setError("");
+      try {
+        const res = await apiGet<any>("/rch/", { id: String(requestId) });
+        setRequest(res.data);
+      } catch (e: any) {
+        // A just-deleted record sends the user back to the clinic list.
+        if (e?.status === 404) navigate(basePath, { replace: true });
+        else setError(e?.message || t("rch.recordLoadError"));
+      } finally {
+        if (!silent) setLoading(false);
+      }
+    },
+    [requestId, navigate, basePath, t, sectionDef]
+  );
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  if (user?.role === "patient") return <Navigate to="/mch-clinic" replace />;
+  if (!Number.isInteger(requestId) || requestId <= 0) return <Navigate to="/rch" replace />;
+  if (!sectionDef) return <Navigate to={`${basePath}/clinic/${requestId}`} replace />;
+  if (loading) {
+    return (
+      <div className="page admin-form-page">
+        <Skeleton lines={6} />
+      </div>
+    );
+  }
+  if (error || !request) {
+    return (
+      <div className="page admin-form-page">
+        <ErrorState message={error || t("rch.recordLoadError")} onRetry={() => void load()} />
+      </div>
+    );
+  }
+
+  return (
+    <div className="page admin-form-page">
+      <div className="doctor-page-header">
+        <div>
+          <p className="doctor-eyebrow">{t("rch.caseNumber", { id: request.id })}</p>
+          <h1>{t(`rch.tabs.${sectionDef.tab}`)}</h1>
+          <p>{rchPatientName(request)}</p>
+        </div>
+        <div className="doctor-header-actions">
+          <Link to={`${basePath}/clinic/${request.id}`} className="doctor-outline-button">
+            <ArrowLeft size={16} /> {t("rch.backToRecord")}
+          </Link>
+        </div>
+      </div>
+
+      <Card className="admin-table-card">
+        <RchRecordEditor
+          key={sectionDef.tab}
+          request={request}
+          onChanged={() => void load(true)}
+          onlyTab={sectionDef.tab}
+        />
+      </Card>
     </div>
   );
 }

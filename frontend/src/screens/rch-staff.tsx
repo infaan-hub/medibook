@@ -34,6 +34,7 @@ import { Button, Card, EmptyState, ErrorState, Skeleton } from "../components/ui
 import { useToast } from "../state/app-context";
 import { useRealtimeSync } from "../realtime/socket";
 import {
+  RCH_RECORD_SECTIONS,
   RchRecordEditor,
   RchRecordView,
   rchDay,
@@ -305,6 +306,7 @@ export function RchRequestCard({
   doctors,
   onChanged,
   detailsHref,
+  sectionsBase,
 }: {
   r: any;
   role: StaffRole;
@@ -312,6 +314,8 @@ export function RchRequestCard({
   onChanged: () => void;
   /** When set, "Record details" is minimized into a link to the full details page. */
   detailsHref?: string;
+  /** When set, the RCH4 record section shows the A–I list linking under this base path. */
+  sectionsBase?: string;
 }) {
   const { t } = useTranslation();
   const { notify } = useToast();
@@ -488,7 +492,25 @@ export function RchRequestCard({
               <p>{t("rch.recordDesc")}</p>
             </div>
           </div>
-          <RchRecordEditor request={r} onChanged={onChanged} />
+          {sectionsBase ? (
+            <div className="rch-section-links">
+              {RCH_RECORD_SECTIONS.map(({ slug, tab, icon: Icon }) => (
+                <Link
+                  key={slug}
+                  to={`${sectionsBase}/${slug}`}
+                  className="rch-section-link rch-section-link--row"
+                >
+                  <span className="rch-section-link__icon">
+                    <Icon size={18} />
+                  </span>
+                  <strong>{t(`rch.tabs.${tab}`)}</strong>
+                  <ChevronRight size={16} className="rch-section-link__chevron" />
+                </Link>
+              ))}
+            </div>
+          ) : (
+            <RchRecordEditor request={r} onChanged={onChanged} />
+          )}
         </div>
       )}
 

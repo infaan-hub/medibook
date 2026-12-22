@@ -4,7 +4,7 @@
  *  - /doctor/rch/clinic/:id, /coordinator/rch/clinic/:id: one request's page
  *  - /rch: role entry redirect
  */
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -28,6 +28,7 @@ import {
   RchClinicDetailScreen,
   RchClinicListScreen,
   RchClinicRecordDetailsScreen,
+  RchClinicSectionScreen,
   RchEntryRedirect,
 } from "../screens/rch-clinic";
 
@@ -73,11 +74,19 @@ function renderAt(path: string) {
           path="/doctor/rch/clinic/:id/mchdetail"
           element={<RchClinicRecordDetailsScreen basePath="/doctor/rch" />}
         />
+        <Route
+          path="/doctor/rch/clinic/:id/:section"
+          element={<RchClinicSectionScreen basePath="/doctor/rch" />}
+        />
         <Route path="/coordinator/rch" element={<RchClinicListScreen basePath="/coordinator/rch" />} />
         <Route path="/coordinator/rch/clinic/:id" element={<RchClinicDetailScreen basePath="/coordinator/rch" />} />
         <Route
           path="/coordinator/rch/clinic/:id/mchdetail"
           element={<RchClinicRecordDetailsScreen basePath="/coordinator/rch" />}
+        />
+        <Route
+          path="/coordinator/rch/clinic/:id/:section"
+          element={<RchClinicSectionScreen basePath="/coordinator/rch" />}
         />
         <Route path="/mch-clinic" element={<p>mch clinic home</p>} />
       </Routes>
@@ -143,8 +152,20 @@ describe("RCH clinic request page", () => {
     expect(screen.queryByText("Preferred clinic / facility")).not.toBeInTheDocument();
     expect(screen.queryByText("cottage")).not.toBeInTheDocument();
     expect(screen.getByText("RCH4 antenatal record")).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: "A · Personal" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Save record/ })).toBeInTheDocument();
+    for (const [name, slug] of [
+      ["A · Personal", "personal"],
+      ["B · History", "history"],
+      ["C · Pregnancy", "pregnancy"],
+      ["D · Examination", "exam"],
+      ["E · Labs", "labs"],
+      ["F · Medication", "medi"],
+      ["G · ANC visits", "visits"],
+      ["H · Birth plan", "plan"],
+      ["I · Danger signs", "danger"],
+    ] as const) {
+      expect(screen.getByRole("link", { name })).toHaveAttribute("href", `/doctor/rch/clinic/4/${slug}`);
+    }
+    expect(screen.queryByRole("button", { name: /Save record/ })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Open record/ })).toHaveAttribute("href", "/rch/4");
     expect(screen.getByRole("button", { name: /Complete care/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /View RCH4 card/ })).toBeInTheDocument();
@@ -189,6 +210,10 @@ describe("RCH record details page (mchdetail)", () => {
       "href",
       "/coordinator/rch/clinic/4/mchdetail"
     );
+    expect(screen.getByRole("link", { name: "A · Personal" })).toHaveAttribute(
+      "href",
+      "/coordinator/rch/clinic/4/personal"
+    );
     clinic.unmount();
 
     renderAt("/coordinator/rch/clinic/4/mchdetail");
@@ -198,6 +223,73 @@ describe("RCH record details page (mchdetail)", () => {
       "/coordinator/rch/clinic/4"
     );
     expect(screen.getByText("cottage")).toBeInTheDocument();
+  });
+});
+
+describe("RCH clinic record section pages", () => {
+  it("opens the personal form, prefills it and saves it", async () => {
+    mocks.apiGet.mockResolvedValue({ data: requestRow() });
+    renderAt("/doctor/rch/clinic/4/personal");
+
+    expect(await screen.findByRole("heading", { name: "A · Personal", level: 1 })).toBeInTheDocument();
+    expect(mocks.apiGet).toHaveBeenCalledWith("/rch/", { id: "4" });
+    expect(screen.getByRole("link", { name: /Back to RCH record/ })).toHaveAttribute(
+      "href",
+      "/doctor/rch/clinic/4"
+    );
+    const fullName = screen.getByLabelText("Full name");
+    expect(fullName).toHaveValue("tertr");
+    fireEvent.change(fullName, { target: { value: "Salma Juma" } });
+    fireEvent.click(screen.getByRole("button", { name: /Save record/ }));
+    await waitFor(() =>
+      expect(mocks.apiPost).toHaveBeenCalledWith(
+        "/rch/?action=update_record",
+        expect.objectContaining({ id: 4, full_name: "Salma Juma" })
+      )
+    );
+    expect(mocks.notify).toHaveBeenCalledWith("success", "RCH4 record saved.");
+  });
+
+  it("shows the ANC visits form without the record save footer", async () => {
+    mocks.apiGet.mockResolvedValue({ data: requestRow() });
+    renderAt("/doctor/rch/clinic/4/visits");
+
+    expect(await screen.findByRole("heading", { name: "G · ANC visits", level: 1 })).toBeInTheDocument();
+    expect(screen.getByText("No ANC visits recorded yet.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Add ANC visit/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Save record/ })).not.toBeInTheDocument();
+  });
+
+  it("renders the labs and danger-signs forms", async () => {
+    mocks.apiGet.mockResolvedValue({ data: requestRow() });
+    const labs = renderAt("/doctor/rch/clinic/4/labs");
+    expect(await screen.findByRole("heading", { name: "E · Labs", level: 1 })).toBeInTheDocument();
+    expect(screen.getByLabelText("HIV")).toBeInTheDocument();
+    labs.unmount();
+
+    renderAt("/doctor/rch/clinic/4/danger");
+    expect(await screen.findByRole("heading", { name: "I · Danger signs", level: 1 })).toBeInTheDocument();
+    expect(screen.getByText("Vaginal bleeding")).toBeInTheDocument();
+    expect(screen.getByLabelText("Health education notes")).toBeInTheDocument();
+  });
+
+  it("renders the coordinator section pages under the coordinator path", async () => {
+    mocks.user.current = { id: 20, role: "coordinator" };
+    mocks.apiGet.mockResolvedValue({ data: requestRow() });
+    renderAt("/coordinator/rch/clinic/4/history");
+
+    expect(await screen.findByRole("heading", { name: "B · History", level: 1 })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Back to RCH record/ })).toHaveAttribute(
+      "href",
+      "/coordinator/rch/clinic/4"
+    );
+    expect(screen.getByLabelText("Gravida (G)")).toBeInTheDocument();
+  });
+
+  it("redirects an unknown section back to the clinic record", async () => {
+    mocks.apiGet.mockResolvedValue({ data: requestRow() });
+    renderAt("/doctor/rch/clinic/4/unknown");
+    expect(await screen.findByRole("heading", { name: "RCH record #4", level: 1 })).toBeInTheDocument();
   });
 });
 

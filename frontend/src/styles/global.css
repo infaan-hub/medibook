@@ -4919,6 +4919,10 @@ button.treat-rec-link:disabled { opacity: 0.55; cursor: not-allowed; }
 .rch-section-link small { color: #82909d; font-size: 11px; font-weight: 600; }
 .rch-section-link--filled { border-color: #bfe6d5; background: #f1fbf6; }
 .rch-section-link--filled small { color: #146c50; }
+.rch-section-link--row { flex-direction: row; align-items: center; gap: 10px; padding: 11px 12px; }
+.rch-section-link--row strong { flex: 1; min-width: 0; }
+.rch-section-link__icon { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 10px; background: #e4f8f5; color: #087f79; flex: 0 0 auto; }
+.rch-section-link__chevron { color: #82909d; flex: 0 0 auto; }
 .rch-lab-row { display: grid; grid-column: 1 / -1; grid-template-columns: 1fr 1fr auto; gap: 10px; align-items: end; padding-bottom: 10px; border-bottom: 1px solid #edf1f4; }
 .rch-med-row { display: flex; flex-direction: column; gap: 6px; }
 .rch-med-row strong { color: #17384a; font-size: 13px; }

@@ -8,12 +8,45 @@
  */
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Plus, Save, Trash2 } from "lucide-react";
+import {
+  AlertTriangle,
+  Baby,
+  CalendarClock,
+  ClipboardList,
+  FlaskConical,
+  History,
+  Pill,
+  Plus,
+  Save,
+  Stethoscope,
+  Trash2,
+  UserRound,
+} from "lucide-react";
 import { apiPost } from "../api/client";
 import { Button } from "../components/ui";
 import { useToast } from "../state/app-context";
 
 export type RchTranslate = (key: string, options?: Record<string, unknown>) => string;
+
+/** RCH4 record sections A–I, in card order. */
+export const RCH_RECORD_TABS = ["a", "b", "c", "d", "e", "f", "g", "h", "i"] as const;
+export type RchRecordTab = (typeof RCH_RECORD_TABS)[number];
+
+/**
+ * The A–I section list shown on the clinic record card: each entry has its
+ * own page slug and icon and opens that section's form.
+ */
+export const RCH_RECORD_SECTIONS = [
+  { slug: "personal", tab: "a", icon: UserRound },
+  { slug: "history", tab: "b", icon: History },
+  { slug: "pregnancy", tab: "c", icon: Baby },
+  { slug: "exam", tab: "d", icon: Stethoscope },
+  { slug: "labs", tab: "e", icon: FlaskConical },
+  { slug: "medi", tab: "f", icon: Pill },
+  { slug: "visits", tab: "g", icon: CalendarClock },
+  { slug: "plan", tab: "h", icon: ClipboardList },
+  { slug: "danger", tab: "i", icon: AlertTriangle },
+] as const;
 
 const STATUS_META: Record<string, { labelKey: string; tone: string }> = {
   pending: { labelKey: "rch.statusPending", tone: "pending" },
@@ -229,8 +262,8 @@ const ENUM_LABEL_KEYS: Record<string, string> = {
   ),
 };
 
-const TAB_IDS = ["a", "b", "c", "d", "e", "f", "g", "h", "i"] as const;
-type TabId = (typeof TAB_IDS)[number];
+const TAB_IDS = RCH_RECORD_TABS;
+type TabId = RchRecordTab;
 
 const RECORD_KEYS: string[] = [
   ...TAB_IDS.filter((id) => id !== "g" && id !== "i").flatMap((id) => SECTION_FIELDS[id].map((field) => field.key)),
@@ -450,11 +483,20 @@ function EditorField({
   );
 }
 
-export function RchRecordEditor({ request, onChanged }: { request: any; onChanged: () => void }) {
+export function RchRecordEditor({
+  request,
+  onChanged,
+  onlyTab,
+}: {
+  request: any;
+  onChanged: () => void;
+  /** Render just one section's form (standalone section page) without the tab bar. */
+  onlyTab?: RchRecordTab;
+}) {
   const { t } = useTranslation();
   const { notify } = useToast();
   const record = request.record ?? {};
-  const [active, setActive] = useState<TabId>("a");
+  const [active, setActive] = useState<TabId>(onlyTab ?? "a");
   const [form, setForm] = useState<Record<string, string | boolean>>(() => initialRecordForm(record));
   const [saving, setSaving] = useState(false);
 
@@ -491,20 +533,22 @@ export function RchRecordEditor({ request, onChanged }: { request: any; onChange
 
   return (
     <div className="rch-editor">
-      <div className="rch-tabs" role="tablist" aria-label={t("rch.recordTitle")}>
-        {TAB_IDS.map((id) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            aria-selected={active === id}
-            className={`rch-tab${active === id ? " rch-tab--active" : ""}`}
-            onClick={() => setActive(id)}
-          >
-            {t(`rch.tabs.${id}`)}
-          </button>
-        ))}
-      </div>
+      {!onlyTab && (
+        <div className="rch-tabs" role="tablist" aria-label={t("rch.recordTitle")}>
+          {TAB_IDS.map((id) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={active === id}
+              className={`rch-tab${active === id ? " rch-tab--active" : ""}`}
+              onClick={() => setActive(id)}
+            >
+              {t(`rch.tabs.${id}`)}
+            </button>
+          ))}
+        </div>
+      )}
 
       <div className="rch-tab-panel" role="tabpanel">
         {active === "g" ? (
@@ -547,12 +591,14 @@ export function RchRecordEditor({ request, onChanged }: { request: any; onChange
         )}
       </div>
 
-      <div className="rch-form__foot">
-        <small>{t("rch.recordSaveHint")}</small>
-        <Button type="button" loading={saving} onClick={() => void saveRecord()}>
-          <Save size={16} /> {t("rch.saveRecord")}
-        </Button>
-      </div>
+      {active !== "g" && (
+        <div className="rch-form__foot">
+          <small>{t("rch.recordSaveHint")}</small>
+          <Button type="button" loading={saving} onClick={() => void saveRecord()}>
+            <Save size={16} /> {t("rch.saveRecord")}
+          </Button>
+        </div>
+      )}
     </div>
   );
 }
