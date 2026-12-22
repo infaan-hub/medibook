@@ -654,6 +654,42 @@ describe("RCH clinic record section pages", () => {
     }
   });
 
+  it("opens a brand-new ANC visit without reopening the closed one", async () => {
+    const closed = requestRow({
+      record: {
+        id: 31,
+        request_id: 4,
+        anc_number: "Anc34",
+        full_name: "tertr",
+        visits: [visitRow({ id: 4, visit_number: 2, next_appointment_date: "2026-12-24" })],
+      },
+    });
+    const opened = requestRow({
+      record: {
+        id: 31,
+        request_id: 4,
+        anc_number: "Anc34",
+        full_name: "tertr",
+        visits: [
+          visitRow({ id: 4, visit_number: 2, next_appointment_date: "2026-12-24" }),
+          visitRow({ id: 5, visit_number: 3, next_appointment_date: null }),
+        ],
+      },
+    });
+    mocks.apiGet.mockResolvedValueOnce({ data: closed }).mockResolvedValue({ data: opened });
+    renderAt("/doctor/rch/clinic/4/visits");
+
+    fireEvent.click(await screen.findByRole("button", { name: /Open visit/ }));
+    await waitFor(() =>
+      expect(mocks.apiPost).toHaveBeenCalledWith("/rch/?action=add_visit", { id: 4 })
+    );
+    expect(await screen.findByText("ANC 3")).toBeInTheDocument();
+    // The closed visit stays closed and read-only.
+    expect(screen.getByText("Closed")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Save & close visit/ })).not.toBeInTheDocument();
+    expect(mocks.apiPost).not.toHaveBeenCalledWith("/rch/?action=update_visit", expect.anything());
+  });
+
   it("does not open a new ANC visit by itself while the next appointment is pending", async () => {
     mocks.apiGet.mockResolvedValue({
       data: requestWithVisit({ next_appointment_date: "2020-01-01" }),
