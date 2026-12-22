@@ -63,6 +63,31 @@ function requestRow(overrides: Record<string, unknown> = {}) {
   };
 }
 
+function visitRow(overrides: Record<string, unknown> = {}) {
+  return {
+    id: 11,
+    record_id: 31,
+    visit_number: 1,
+    visit_date: "2026-12-21",
+    next_appointment_date: null,
+    created_at: T0,
+    updated_at: T0,
+    ...overrides,
+  };
+}
+
+function requestWithVisit(visitOverrides: Record<string, unknown> = {}) {
+  return requestRow({
+    record: {
+      id: 31,
+      request_id: 4,
+      anc_number: "Anc34",
+      full_name: "tertr",
+      visits: [visitRow(visitOverrides)],
+    },
+  });
+}
+
 function renderAt(path: string) {
   return render(
     <MemoryRouter initialEntries={[path]}>
@@ -466,7 +491,161 @@ describe("RCH clinic record section pages", () => {
     expect(await screen.findByRole("heading", { name: "ANC visits", level: 1 })).toBeInTheDocument();
     expect(screen.getByText("No ANC visits recorded yet.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Add ANC visit/ })).toBeInTheDocument();
+    expect(screen.getByLabelText("Next appointment date")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Blood pressure")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Save record/ })).not.toBeInTheDocument();
+  });
+
+  it("shows only Next appointment date on ANC 1 and closes it when saved", async () => {
+    const open = requestWithVisit({ next_appointment_date: null });
+    const closed = requestWithVisit({
+      next_appointment_date: "2027-01-05",
+      updated_at: new Date("2026-12-22T09:00:00.000Z"),
+    });
+    mocks.apiGet.mockResolvedValueOnce({ data: open }).mockResolvedValue({ data: closed });
+    renderAt("/doctor/rch/clinic/4/visits");
+
+    expect(await screen.findByRole("heading", { name: "ANC visits", level: 1 })).toBeInTheDocument();
+    expect(screen.getByText("ANC 1")).toBeInTheDocument();
+    const nextDate = screen.getByLabelText("Next appointment date");
+    expect(nextDate).toBeInTheDocument();
+    expect(screen.getByText(/Enter the next appointment date and save to close/)).toBeInTheDocument();
+    for (const label of [
+      "Visit date",
+      "Gestational age (weeks)",
+      "Weight (kg)",
+      "Blood pressure",
+      "Fundal height",
+      "Fetal heartbeat",
+      "Laboratory results",
+      "Medication given",
+      "Clinical observations",
+      "Healthcare worker name",
+      "Healthcare worker signature",
+    ]) {
+      expect(screen.queryByLabelText(label)).not.toBeInTheDocument();
+    }
+    expect(screen.queryByRole("button", { name: /Delete/ })).not.toBeInTheDocument();
+
+    // The next appointment date is required to close the first visit.
+    fireEvent.click(screen.getByRole("button", { name: /Save visit/ }));
+    expect(mocks.apiPost).not.toHaveBeenCalled();
+    expect(mocks.notify).toHaveBeenCalledWith("error", "Enter the next appointment date.");
+
+    fireEvent.change(nextDate, { target: { value: "2027-01-05" } });
+    fireEvent.click(screen.getByRole("button", { name: /Save visit/ }));
+    await waitFor(() =>
+      expect(mocks.apiPost).toHaveBeenCalledWith("/rch/?action=update_visit", {
+        id: 4,
+        visit_id: 11,
+        next_appointment_date: "2027-01-05",
+      })
+    );
+
+    // Once saved, ANC 1 is closed and read-only; the next ANC visit can be added.
+    expect(await screen.findByText("Closed")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Next appointment date")).not.toBeInTheDocument();
+    expect(screen.getByText("Next appointment date")).toBeInTheDocument();
+    expect(screen.getByText("2027-01-05")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Save visit/ })).not.toBeInTheDocument();
+    expect(screen.getByText(/The first visit is closed/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Add ANC visit/ })).toBeInTheDocument();
+  });
+
+  it("closes the Initial Antenatal record once ANC 1 is closed", async () => {
+    mocks.apiGet.mockResolvedValue({
+      data: requestRow({
+        record: {
+          id: 31,
+          request_id: 4,
+          anc_number: "Anc34",
+          full_name: "tertr",
+          gravida: 7,
+          para: 5,
+          abortions: 2,
+          living_children: 2,
+          lmp: "2026-12-24",
+          edd: "2027-01-29",
+          gestational_age_weeks: 9,
+          trimester: "first",
+          pregnancy_type: "singleton",
+          last_delivery_date: "2023-06-18",
+          stillbirth_history: "None",
+          previous_c_section: "No",
+          previous_complications: "None",
+          blood_pressure: "120/80",
+          weight_kg: 80.2,
+          height_cm: 230,
+          temperature: 37,
+          pulse: 120,
+          muac: 22.5,
+          visits: [visitRow({ next_appointment_date: "2027-01-05" })],
+        },
+      }),
+    });
+    renderAt("/doctor/rch/clinic/4/initial");
+
+    expect(await screen.findByRole("heading", { name: "Initial Antenatal record", level: 1 })).toBeInTheDocument();
+    expect(screen.getByText(/This Initial Antenatal record is closed/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Save record/ })).not.toBeInTheDocument();
+    for (const label of [
+      "Gravida (G)",
+      "Para (P)",
+      "Abortions (A)",
+      "Living children",
+      "Last menstrual period (LMP)",
+      "Expected delivery date (EDD)",
+      "Gestational age (weeks)",
+      "Trimester",
+      "Pregnancy type",
+      "Last delivery date",
+      "Stillbirth history",
+      "Previous caesarean section",
+      "Previous complications",
+    ]) {
+      expect(screen.queryByLabelText(label)).not.toBeInTheDocument();
+      expect(screen.getByText(label)).toBeInTheDocument();
+    }
+    expect(screen.getByText("7")).toBeInTheDocument();
+    expect(screen.getByText("2023-06-18")).toBeInTheDocument();
+    expect(screen.getByText("120/80")).toBeInTheDocument();
+  });
+
+  it("marks the Initial Antenatal record card as closed once ANC 1 is closed", async () => {
+    mocks.apiGet.mockResolvedValue({
+      data: requestWithVisit({ next_appointment_date: "2027-01-05" }),
+    });
+    renderAt("/doctor/rch/clinic/4");
+
+    const initialLink = await screen.findByRole("link", { name: /Initial Antenatal record/ });
+    expect(within(initialLink).getByText("Closed")).toBeInTheDocument();
+  });
+
+  it("shows the full visit form when adding ANC 2", async () => {
+    mocks.apiGet.mockResolvedValue({
+      data: requestWithVisit({ next_appointment_date: "2027-01-05" }),
+    });
+    renderAt("/doctor/rch/clinic/4/visits");
+
+    expect(await screen.findByRole("heading", { name: "ANC visits", level: 1 })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Add ANC visit/ }));
+    expect(screen.getByText("ANC 2")).toBeInTheDocument();
+    for (const label of [
+      "Visit date",
+      "Gestational age (weeks)",
+      "Weight (kg)",
+      "Blood pressure",
+      "Fundal height",
+      "Fetal heartbeat",
+      "Laboratory results",
+      "Medication given",
+      "Clinical observations",
+      "Healthcare worker name",
+      "Healthcare worker signature",
+      "Next appointment date",
+    ]) {
+      expect(screen.getByLabelText(label)).toBeInTheDocument();
+    }
   });
 
   it("renders the labs and danger-signs forms", async () => {

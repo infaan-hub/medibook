@@ -39,6 +39,7 @@ import {
   RchRecordView,
   rchDay,
   rchDoctorName,
+  rchFirstVisitClosed,
   rchPatientName,
   rchSectionLabel,
   rchStatusLabel,
@@ -331,6 +332,7 @@ export function RchRequestCard({
   const meta = rchStatusMeta(r.status);
   const patient = rchPatientName(r);
   const doctor = rchDoctorName(r);
+  const initialClosed = rchFirstVisitClosed(r.record);
 
   async function accept() {
     setAccepting(true);
@@ -510,6 +512,7 @@ export function RchRequestCard({
                       {t("rch.requestedOn")}: {rchDay(r.created_at) || "—"}
                     </small>
                   </div>
+                  {initialClosed && <span className="rch-closed-badge">{t("rch.closed")}</span>}
                   <span className="rch-hint">{t("rch.viewDetails")}</span>
                   <ChevronRight size={16} />
                 </Link>

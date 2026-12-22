@@ -4884,7 +4884,9 @@ button.treat-rec-link:disabled { opacity: 0.55; cursor: not-allowed; }
 .rch-visits { display: flex; flex-direction: column; gap: 14px; }
 .rch-visit-card { display: flex; flex-direction: column; gap: 14px; padding: 16px; border: 1px solid #e3eaf0; border-radius: 14px; background: #fff; }
 .rch-visit-card__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.rch-visit-card__title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .rch-visit-card__head strong { color: #17384a; font-size: 14px; }
+.rch-closed-badge { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 99px; background: #e4f8f5; color: #087f79; font-size: 10px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; white-space: nowrap; }
 .rch-visit-card__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .rch-add-visit { display: flex; flex-direction: column; gap: 14px; padding: 16px; border: 1px dashed #b9d9d6; border-radius: 14px; background: #f6fcfb; }
 .rch-add-visit__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }

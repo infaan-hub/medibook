@@ -12,6 +12,7 @@ import {
   AlertTriangle,
   Baby,
   CalendarClock,
+  CheckCircle2,
   ClipboardCheck,
   ClipboardList,
   FlaskConical,
@@ -82,6 +83,18 @@ export function rchVisitLabel(number: number, t: RchTranslate): string {
   if (number <= 5) return t("rch.visitLabel", { number });
   if (number === 6) return t("rch.visitLabel6Plus");
   return t("rch.visitLabel6PlusN", { number });
+}
+
+/**
+ * ANC 1 is the registration / initial visit: the Initial Antenatal record
+ * already holds its baseline information, so only the next appointment date is
+ * recorded on it. Saving that date closes both ANC 1 and the Initial Antenatal
+ * record.
+ */
+export function rchFirstVisitClosed(record: any): boolean {
+  return (record?.visits ?? []).some(
+    (visit: any) => visit.visit_number === 1 && Boolean(visit.next_appointment_date)
+  );
 }
 
 /** Mother-information and MCH card summary fields. */
@@ -315,6 +328,9 @@ const VISIT_FIELDS: FieldDef[] = [
   { key: "next_appointment_date", kind: "date" },
 ];
 
+/** ANC 1 only records the next appointment date that closes the first visit. */
+const FIRST_VISIT_FIELDS: FieldDef[] = [{ key: "next_appointment_date", kind: "date" }];
+
 const LAB_STATUS_OPTIONS = [
   { value: "not_done", labelKey: "rch.options.labNotDone" },
   { value: "pending", labelKey: "rch.options.labPending" },
@@ -366,7 +382,6 @@ const RECORD_KEYS: string[] = [
 ];
 
 const DANGER_KEYS = new Set(DANGER_FIELDS.map((field) => field.key));
-const VISIT_KEYS = VISIT_FIELDS.map((field) => field.key);
 
 /* --------------------------------- helpers -------------------------------- */
 
@@ -402,9 +417,10 @@ function initialAntenatalForm(record: any): Record<string, string> {
   return form;
 }
 
-function initialVisitForm(visit?: any): Record<string, string> {
+function initialVisitForm(visit?: any, fields: FieldDef[] = VISIT_FIELDS): Record<string, string> {
   const form: Record<string, string> = {};
-  for (const key of VISIT_KEYS) {
+  for (const field of fields) {
+    const key = field.key;
     const value = visit?.[key];
     if (value === null || value === undefined) form[key] = "";
     else if (key.endsWith("_date")) form[key] = rchDay(value);
@@ -459,14 +475,21 @@ export function RchRecordView({ record }: { record: any }) {
           <p className="rch-empty">{t("rch.noVisits")}</p>
         ) : (
           <div className="rch-visits">
-            {visits.map((visit: any) => (
-              <div key={visit.id} className="rch-visit-card">
-                <div className="rch-visit-card__head">
-                  <strong>{rchVisitLabel(visit.visit_number, t)}</strong>
+            {visits.map((visit: any) => {
+              const isFirstVisit = visit.visit_number === 1;
+              const closed = isFirstVisit && Boolean(visit.next_appointment_date);
+              return (
+                <div key={visit.id} className="rch-visit-card">
+                  <div className="rch-visit-card__head">
+                    <div className="rch-visit-card__title">
+                      <strong>{rchVisitLabel(visit.visit_number, t)}</strong>
+                      {closed && <span className="rch-closed-badge">{t("rch.closed")}</span>}
+                    </div>
+                  </div>
+                  <FieldGrid fields={isFirstVisit ? FIRST_VISIT_FIELDS : VISIT_FIELDS} data={visit} />
                 </div>
-                <FieldGrid fields={VISIT_FIELDS} data={visit} />
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </section>
@@ -721,6 +744,7 @@ export function RchInitialAntenatalForm({
   const { t } = useTranslation();
   const { notify } = useToast();
   const record = request.record ?? {};
+  const closed = rchFirstVisitClosed(record);
   const [form, setForm] = useState<Record<string, string>>(() => initialAntenatalForm(record));
   const [saving, setSaving] = useState(false);
 
@@ -744,6 +768,28 @@ export function RchInitialAntenatalForm({
   }
 
   const idPrefix = `rch-initial-${request.id}`;
+
+  if (closed) {
+    return (
+      <div className="rch-editor">
+        <div className="rch-notice rch-notice--success">
+          <CheckCircle2 size={17} />
+          <p>{t("rch.initialRecordClosed")}</p>
+        </div>
+        <div className="rch-tab-panel" role="tabpanel">
+          <div className="rch-form-stack">
+            <FieldGrid fields={INITIAL_ANTENATAL_FIELDS} data={record} />
+            <div>
+              <small className="rch-hint">{t("rch.initialExaminationHint")}</small>
+              <div style={{ marginTop: 8 }}>
+                <FieldGrid fields={INITIAL_EXAMINATION_FIELDS} data={record} />
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="rch-editor">
@@ -882,7 +928,10 @@ function RchVisitEditor({
 }) {
   const { t } = useTranslation();
   const { notify } = useToast();
-  const [form, setForm] = useState<Record<string, string>>(() => initialVisitForm(visit));
+  const isFirstVisit = visit.visit_number === 1;
+  const closed = isFirstVisit && Boolean(visit.next_appointment_date);
+  const fields = isFirstVisit ? FIRST_VISIT_FIELDS : VISIT_FIELDS;
+  const [form, setForm] = useState<Record<string, string>>(() => initialVisitForm(visit, fields));
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
@@ -891,6 +940,10 @@ function RchVisitEditor({
   }
 
   async function save() {
+    if (isFirstVisit && !form.next_appointment_date) {
+      notify("error", t("rch.nextAppointmentRequired"));
+      return;
+    }
     setSaving(true);
     try {
       await apiPost("/rch/?action=update_visit", { id: requestId, visit_id: visit.id, ...form });
@@ -920,27 +973,44 @@ function RchVisitEditor({
   return (
     <div className="rch-visit-card">
       <div className="rch-visit-card__head">
-        <strong>{rchVisitLabel(visit.visit_number, t)}</strong>
-        <div className="rch-visit-card__actions">
-          <Button type="button" loading={saving} onClick={() => void save()}>
-            <Save size={15} /> {t("rch.saveVisit")}
-          </Button>
-          <Button type="button" variant="secondary" loading={deleting} onClick={() => void remove()}>
-            <Trash2 size={15} /> {t("rch.deleteVisit")}
-          </Button>
+        <div className="rch-visit-card__title">
+          <strong>{rchVisitLabel(visit.visit_number, t)}</strong>
+          {closed && <span className="rch-closed-badge">{t("rch.closed")}</span>}
         </div>
+        {!closed && (
+          <div className="rch-visit-card__actions">
+            <Button type="button" loading={saving} onClick={() => void save()}>
+              <Save size={15} /> {t("rch.saveVisit")}
+            </Button>
+            {!isFirstVisit && (
+              <Button type="button" variant="secondary" loading={deleting} onClick={() => void remove()}>
+                <Trash2 size={15} /> {t("rch.deleteVisit")}
+              </Button>
+            )}
+          </div>
+        )}
       </div>
-      <div className="rch-form-grid">
-        {VISIT_FIELDS.map((field) => (
-          <EditorField
-            key={field.key}
-            field={field}
-            value={form[field.key]}
-            onChange={(value) => update(field.key, value)}
-            idPrefix={`rch-${requestId}-visit-${visit.id}`}
-          />
-        ))}
-      </div>
+      {closed ? (
+        <div className="rch-form-stack">
+          <FieldGrid fields={fields} data={visit} />
+          <p className="rch-hint">{t("rch.firstVisitClosed")}</p>
+        </div>
+      ) : (
+        <>
+          {isFirstVisit && <p className="rch-hint">{t("rch.firstVisitHint")}</p>}
+          <div className="rch-form-grid">
+            {fields.map((field) => (
+              <EditorField
+                key={field.key}
+                field={field}
+                value={form[field.key]}
+                onChange={(value) => update(field.key, value)}
+                idPrefix={`rch-${requestId}-visit-${visit.id}`}
+              />
+            ))}
+          </div>
+        </>
+      )}
     </div>
   );
 }
@@ -958,7 +1028,9 @@ function RchVisitAddForm({
 }) {
   const { t } = useTranslation();
   const { notify } = useToast();
-  const [form, setForm] = useState<Record<string, string>>(() => initialVisitForm());
+  const isFirstVisit = nextNumber === 1;
+  const fields = isFirstVisit ? FIRST_VISIT_FIELDS : VISIT_FIELDS;
+  const [form, setForm] = useState<Record<string, string>>(() => initialVisitForm(undefined, fields));
   const [saving, setSaving] = useState(false);
 
   function update(key: string, value: string) {
@@ -966,11 +1038,15 @@ function RchVisitAddForm({
   }
 
   async function save() {
+    if (isFirstVisit && !form.next_appointment_date) {
+      notify("error", t("rch.nextAppointmentRequired"));
+      return;
+    }
     setSaving(true);
     try {
       await apiPost("/rch/?action=add_visit", { id: requestId, ...form });
       notify("success", t("rch.visitAdded"));
-      setForm(initialVisitForm());
+      setForm(initialVisitForm(undefined, fields));
       onChanged();
     } catch (e: any) {
       notify("error", e?.message || t("rch.visitAddError"));
@@ -989,8 +1065,9 @@ function RchVisitAddForm({
           </Button>
         )}
       </div>
+      {isFirstVisit && <p className="rch-hint">{t("rch.firstVisitHint")}</p>}
       <div className="rch-form-grid">
-        {VISIT_FIELDS.map((field) => (
+        {fields.map((field) => (
           <EditorField
             key={field.key}
             field={field}

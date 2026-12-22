@@ -1154,13 +1154,25 @@ describe("addRchVisit — ANC 1–6+ auto-numbering and validation", () => {
     expect(db.$transaction).not.toHaveBeenCalled();
   });
 
+  it("restricts a new ANC 1 visit to the next appointment date", async () => {
+    setupVisit(requestRow({ status: "accepted", record: recordRow() }));
+
+    const error = await expectStatus(
+      rch.addRchVisit(DOCTOR_ACTOR, 7, { visit_number: 1, visit_date: "2026-11-28" }),
+      400
+    );
+
+    expect(error.message).toMatch(/Only the next appointment date/i);
+    expect(db.$transaction).not.toHaveBeenCalled();
+  });
+
   it("creates the RCH4 record when accepting never produced one", async () => {
     setupVisit(requestRow({ status: "accepted", record: null }));
     db.tx.rchRecord.create.mockResolvedValue({ id: 55, request_id: 7 });
     // The record creation seeds ANC 1; adding visit number 1 folds into it.
     db.tx.rchVisit.findFirst.mockResolvedValue({ id: 11 });
 
-    await rch.addRchVisit(DOCTOR_ACTOR, 7, { visit_number: 1, visit_date: "2026-11-28" });
+    await rch.addRchVisit(DOCTOR_ACTOR, 7, { visit_number: 1, next_appointment_date: "2026-12-26" });
 
     expect(db.tx.rchRecord.create).toHaveBeenCalledWith({
       data: {
@@ -1182,7 +1194,7 @@ describe("addRchVisit — ANC 1–6+ auto-numbering and validation", () => {
     // The visit being added merges into the seeded ANC 1 visit.
     expect(db.tx.rchVisit.update).toHaveBeenCalledWith({
       where: { id: 11 },
-      data: { visit_date: new Date("2026-11-28T00:00:00.000Z") },
+      data: { next_appointment_date: new Date("2026-12-26T00:00:00.000Z") },
     });
   });
 
@@ -1212,7 +1224,10 @@ describe("updateRchVisit / deleteRchVisit — ANC visit editing by id or number"
     const row = requestRow({
       status: "accepted",
       record: recordRow({
-        visits: [visitRow({ id: 11, visit_number: 1 }), visitRow({ id: 12, visit_number: 2 })],
+        visits: [
+          visitRow({ id: 11, visit_number: 1, next_appointment_date: null }),
+          visitRow({ id: 12, visit_number: 2 }),
+        ],
       }),
     });
     db.rchRequest.findUnique.mockResolvedValue(row);
@@ -1251,9 +1266,12 @@ describe("updateRchVisit / deleteRchVisit — ANC visit editing by id or number"
     await rch.updateRchVisit(DOCTOR_ACTOR, 7, {
       visit_id: 11,
       visit_number: 2,
-      clinical_observations: "Better",
+      next_appointment_date: "2027-01-05",
     });
-    expect(db.tx.rchVisit.update.mock.calls[1][0].where).toEqual({ id: 11 });
+    expect(db.tx.rchVisit.update.mock.calls[1][0]).toEqual({
+      where: { id: 11 },
+      data: { next_appointment_date: new Date("2027-01-05T00:00:00.000Z") },
+    });
   });
 
   it("404s a missing visit and does not fall back when visit_id misses", async () => {
@@ -1288,16 +1306,73 @@ describe("updateRchVisit / deleteRchVisit — ANC visit editing by id or number"
     expect(db.tx.rchVisit.delete.mock.calls[1][0]).toEqual({ where: { id: 11 } });
   });
 
+  it("restricts ANC 1 to the next appointment date", async () => {
+    setupVisitEdit();
+
+    const error = await expectStatus(
+      rch.updateRchVisit(DOCTOR_ACTOR, 7, { visit_number: 1, blood_pressure: "120/80" }),
+      400
+    );
+    expect(error.message).toMatch(/Only the next appointment date/i);
+    expect(db.$transaction).not.toHaveBeenCalled();
+
+    await rch.updateRchVisit(DOCTOR_ACTOR, 7, {
+      visit_number: 1,
+      next_appointment_date: "2027-01-05",
+    });
+    expect(db.tx.rchVisit.update).toHaveBeenCalledWith({
+      where: { id: 11 },
+      data: { next_appointment_date: new Date("2027-01-05T00:00:00.000Z") },
+    });
+  });
+
+  it("locks ANC 1 once its next appointment date is saved", async () => {
+    const closedRow = requestRow({
+      status: "accepted",
+      record: recordRow({
+        visits: [
+          visitRow({ id: 11, visit_number: 1, next_appointment_date: new Date("2027-01-05T00:00:00.000Z") }),
+          visitRow({ id: 12, visit_number: 2 }),
+        ],
+      }),
+    });
+    db.rchRequest.findUnique.mockResolvedValue(closedRow);
+
+    const updated = await expectStatus(
+      rch.updateRchVisit(DOCTOR_ACTOR, 7, { visit_number: 1, next_appointment_date: "2027-02-05" }),
+      409
+    );
+    expect(updated.message).toMatch(/ANC 1 is closed/i);
+    const deleted = await expectStatus(rch.deleteRchVisit(DOCTOR_ACTOR, 7, { visit_number: 1 }), 409);
+    expect(deleted.message).toMatch(/cannot be deleted/i);
+    const added = await expectStatus(
+      rch.addRchVisit(DOCTOR_ACTOR, 7, { visit_number: 1, next_appointment_date: "2027-02-05" }),
+      409
+    );
+    expect(added.message).toMatch(/ANC 1 is closed/i);
+
+    expect(db.$transaction).not.toHaveBeenCalled();
+  });
+
   it("refuses visit edits while pending or completed and loses cleanly on a race", async () => {
     db.rchRequest.findUnique.mockResolvedValue(
-      requestRow({ status: "pending", record: recordRow({ visits: [visitRow()] }) })
+      requestRow({
+        status: "pending",
+        record: recordRow({ visits: [visitRow({ next_appointment_date: null })] }),
+      })
     );
-    await expectStatus(rch.updateRchVisit(DOCTOR_ACTOR, 7, { visit_number: 1, blood_pressure: "120/80" }), 409);
+    await expectStatus(
+      rch.updateRchVisit(DOCTOR_ACTOR, 7, { visit_number: 1, next_appointment_date: "2027-01-05" }),
+      409
+    );
     await expectStatus(rch.deleteRchVisit(DOCTOR_ACTOR, 7, { visit_number: 1 }), 409);
 
     setupVisitEdit();
     db.tx.rchRequest.findUnique.mockResolvedValue({ status: "completed" });
-    await expectStatus(rch.updateRchVisit(DOCTOR_ACTOR, 7, { visit_number: 1, blood_pressure: "120/80" }), 409);
+    await expectStatus(
+      rch.updateRchVisit(DOCTOR_ACTOR, 7, { visit_number: 1, next_appointment_date: "2027-01-05" }),
+      409
+    );
     await expectStatus(rch.deleteRchVisit(DOCTOR_ACTOR, 7, { visit_number: 1 }), 409);
 
     expect(db.tx.rchVisit.update).not.toHaveBeenCalled();
