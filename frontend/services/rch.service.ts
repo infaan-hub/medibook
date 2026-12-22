@@ -379,9 +379,9 @@ function assertFirstVisitUpdate(data: Record<string, any>): void {
   }
 }
 
-/** ANC 1 is closed once its next appointment date has been saved. */
-function isFirstVisitClosed(visit: any): boolean {
-  return visit?.visit_number === 1 && Boolean(visit?.next_appointment_date);
+/** A visit is closed once its next appointment date has been saved. */
+function isVisitClosed(visit: any): boolean {
+  return Boolean(visit?.next_appointment_date);
 }
 
 function dateText(value: any): string | null {
@@ -789,7 +789,7 @@ export async function addRchVisit(actor: AuthUser, id: number, body: any) {
   if (visitNumber < 1 || visitNumber > 99) throw badRequest("Enter an ANC visit number between 1 and 99.");
   if (visitNumber === 1) {
     const existingFirst = (req.record?.visits ?? []).find((visit: any) => visit.visit_number === 1);
-    if (existingFirst && isFirstVisitClosed(existingFirst)) {
+    if (existingFirst && isVisitClosed(existingFirst)) {
       throw conflict("ANC 1 is closed. Add the next ANC visit instead.");
     }
     assertFirstVisitUpdate(data);
@@ -853,10 +853,9 @@ export async function updateRchVisit(actor: AuthUser, id: number, body: any) {
   const visit = await resolveVisit(req, body);
   const data = visitUpdateData(body ?? {});
   if (Object.keys(data).length === 0) return serializeRequest(req, actor);
-  if (visit.visit_number === 1) {
-    if (isFirstVisitClosed(visit)) throw conflict("ANC 1 is closed. Add the next ANC visit instead.");
-    assertFirstVisitUpdate(data);
-  }
+  // A closed visit is locked: its saved information can no longer change.
+  if (isVisitClosed(visit)) throw conflict("This ANC visit is closed and cannot be edited.");
+  if (visit.visit_number === 1) assertFirstVisitUpdate(data);
 
   await rchTransaction(async (tx: any) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`medibook:rch-request:${id}`}))`;
@@ -874,7 +873,7 @@ export async function deleteRchVisit(actor: AuthUser, id: number, body: any) {
   if (req.status === "pending") throw conflict("Register the patient before editing ANC visits.");
   if (req.status === "completed") throw conflict("Completed RCH records are read-only.");
   const visit = await resolveVisit(req, body);
-  if (isFirstVisitClosed(visit)) throw conflict("ANC 1 is closed and cannot be deleted.");
+  if (isVisitClosed(visit)) throw conflict("This ANC visit is closed and cannot be deleted.");
 
   await rchTransaction(async (tx: any) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`medibook:rch-request:${id}`}))`;

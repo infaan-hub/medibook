@@ -1797,6 +1797,8 @@
     "closed": "Imefungwa",
     "firstVisitHint": "Weka tarehe ya miadi ijayo kisha hifadhi ili kufunga ziara ya kwanza na taarifa ya awali ya kabla ya kujifungua.",
     "firstVisitClosed": "Ziara ya kwanza imefungwa. Ongeza ziara ya ANC inayofuata kwa miadi ijayo.",
+    "visitClosedHint": "Ziara hii imefungwa. Taarifa zilizohifadhiwa hazibadilishiki; fungua ziara ya ANC inayofuata kwa miadi ijayo.",
+    "openVisit": "Fungua ziara",
     "initialRecordClosed": "Taarifa hii ya awali ya kabla ya kujifungua imefungwa. Ilifungwa wakati tarehe ya miadi ijayo ya ANC 1 ilipohifadhiwa.",
     "nextAppointmentRequired": "Weka tarehe ya miadi ijayo.",
     "deleteVisit": "Futa",

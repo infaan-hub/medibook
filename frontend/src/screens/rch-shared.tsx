@@ -6,7 +6,7 @@
  * Used by both the patient MCH Clinic screen (view only, after acceptance) and
  * the doctor / coordinator / admin RCH Service workspace.
  */
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   AlertTriangle,
@@ -491,8 +491,7 @@ export function RchRecordView({ record }: { record: any }) {
         ) : (
           <div className="rch-visits">
             {visits.map((visit: any) => {
-              const isFirstVisit = visit.visit_number === 1;
-              const closed = isFirstVisit && Boolean(visit.next_appointment_date);
+              const closed = Boolean(visit.next_appointment_date);
               return (
                 <div key={visit.id} className="rch-visit-card">
                   <div className="rch-visit-card__head">
@@ -501,7 +500,7 @@ export function RchRecordView({ record }: { record: any }) {
                       {closed && <span className="rch-closed-badge">{t("rch.closed")}</span>}
                     </div>
                   </div>
-                  <FieldGrid fields={isFirstVisit ? FIRST_VISIT_FIELDS : VISIT_FIELDS} data={visit} />
+                  <FieldGrid fields={VISIT_FIELDS} data={visit} />
                 </div>
               );
             })}
@@ -924,8 +923,20 @@ function RchVisitsPanel({ request, onChanged }: { request: any; onChanged: () =>
   const visits: any[] = [...(request.record?.visits ?? [])].sort(
     (a: any, b: any) => a.visit_number - b.visit_number
   );
+  // At most one visit is open (no next appointment date yet): its form is the
+  // active one where pregnancy / examination / labs / medication data is saved.
+  const openVisit = visits.find((visit: any) => !visit.next_appointment_date);
+  const latestClosed = [...visits].reverse().find((visit: any) => visit.next_appointment_date);
   const nextNumber = visits.reduce((max: number, visit: any) => Math.max(max, visit.visit_number), 0) + 1;
-  const [adding, setAdding] = useState(visits.length === 0);
+  // The next appointment day opens the next ANC visit automatically.
+  const today = new Date().toISOString().slice(0, 10);
+  const nextDue = rchDay(latestClosed?.next_appointment_date);
+  const dueToday = Boolean(nextDue) && nextDue <= today;
+  const [adding, setAdding] = useState(visits.length === 0 || (!openVisit && dueToday));
+
+  useEffect(() => {
+    if (!openVisit && dueToday) setAdding(true);
+  }, [openVisit, dueToday]);
 
   return (
     <div className="rch-visits">
@@ -939,7 +950,7 @@ function RchVisitsPanel({ request, onChanged }: { request: any; onChanged: () =>
         />
       ))}
 
-      {adding ? (
+      {openVisit ? null : adding ? (
         <RchVisitAddForm
           requestId={request.id}
           nextNumber={nextNumber}
@@ -949,7 +960,7 @@ function RchVisitsPanel({ request, onChanged }: { request: any; onChanged: () =>
       ) : (
         <div>
           <Button type="button" variant="secondary" onClick={() => setAdding(true)}>
-            <Plus size={16} /> {t("rch.addVisit")}
+            <Plus size={16} /> {t("rch.openVisit")}
           </Button>
         </div>
       )}
@@ -969,7 +980,9 @@ function RchVisitEditor({
   const { t } = useTranslation();
   const { notify } = useToast();
   const isFirstVisit = visit.visit_number === 1;
-  const closed = isFirstVisit && Boolean(visit.next_appointment_date);
+  // Any visit is closed once its next appointment date is saved: its data is
+  // locked and only the next opened visit accepts new information.
+  const closed = Boolean(visit.next_appointment_date);
   const fields = isFirstVisit ? FIRST_VISIT_FIELDS : VISIT_FIELDS;
   const [form, setForm] = useState<Record<string, string>>(() => initialVisitForm(visit, fields));
   const [saving, setSaving] = useState(false);
@@ -1033,7 +1046,7 @@ function RchVisitEditor({
       {closed ? (
         <div className="rch-form-stack">
           <FieldGrid fields={fields} data={visit} />
-          <p className="rch-hint">{t("rch.firstVisitClosed")}</p>
+          <p className="rch-hint">{isFirstVisit ? t("rch.firstVisitClosed") : t("rch.visitClosedHint")}</p>
         </div>
       ) : (
         <>
@@ -1119,7 +1132,7 @@ function RchVisitAddForm({
       </div>
       <div className="rch-visit-card__actions">
         <Button type="button" loading={saving} onClick={() => void save()}>
-          <Plus size={16} /> {t("rch.addVisit")}
+          <Plus size={16} /> {t("rch.saveVisit")}
         </Button>
       </div>
     </div>

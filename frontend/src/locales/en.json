@@ -1841,6 +1841,8 @@
     "closed": "Closed",
     "firstVisitHint": "Enter the next appointment date and save to close the first visit and the Initial Antenatal record.",
     "firstVisitClosed": "The first visit is closed. Add the next ANC visit for the follow-up.",
+    "visitClosedHint": "This visit is closed. Its saved information is read-only; open the next ANC visit for the follow-up.",
+    "openVisit": "Open visit",
     "initialRecordClosed": "This Initial Antenatal record is closed. It was closed when the ANC 1 next appointment date was saved.",
     "nextAppointmentRequired": "Enter the next appointment date.",
     "deleteVisit": "Delete",

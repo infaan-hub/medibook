@@ -1797,6 +1797,8 @@
     "closed": "Fermé",
     "firstVisitHint": "Saisissez la date du prochain rendez-vous et enregistrez pour clôturer la première visite et le Dossier prénatal initial.",
     "firstVisitClosed": "La première visite est clôturée. Ajoutez la visite ANC suivante pour le prochain rendez-vous.",
+    "visitClosedHint": "Cette visite est clôturée. Les informations enregistrées sont en lecture seule ; ouvrez la visite ANC suivante pour le prochain rendez-vous.",
+    "openVisit": "Ouvrir la visite",
     "initialRecordClosed": "Ce Dossier prénatal initial est clôturé. Il a été clôturé lors de l'enregistrement de la date du prochain rendez-vous ANC 1.",
     "nextAppointmentRequired": "Saisissez la date du prochain rendez-vous.",
     "deleteVisit": "Supprimer",

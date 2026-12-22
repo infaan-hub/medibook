@@ -1224,7 +1224,7 @@ describe("updateRchVisit / deleteRchVisit — ANC visit editing by id or number"
       record: recordRow({
         visits: [
           visitRow({ id: 11, visit_number: 1, next_appointment_date: null }),
-          visitRow({ id: 12, visit_number: 2 }),
+          visitRow({ id: 12, visit_number: 2, next_appointment_date: null }),
         ],
       }),
     });
@@ -1340,7 +1340,7 @@ describe("updateRchVisit / deleteRchVisit — ANC visit editing by id or number"
       rch.updateRchVisit(DOCTOR_ACTOR, 7, { visit_number: 1, next_appointment_date: "2027-02-05" }),
       409
     );
-    expect(updated.message).toMatch(/ANC 1 is closed/i);
+    expect(updated.message).toMatch(/closed/i);
     const deleted = await expectStatus(rch.deleteRchVisit(DOCTOR_ACTOR, 7, { visit_number: 1 }), 409);
     expect(deleted.message).toMatch(/cannot be deleted/i);
     const added = await expectStatus(
@@ -1348,6 +1348,29 @@ describe("updateRchVisit / deleteRchVisit — ANC visit editing by id or number"
       409
     );
     expect(added.message).toMatch(/ANC 1 is closed/i);
+
+    expect(db.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("locks any visit once its next appointment date is saved", async () => {
+    const closedRow = requestRow({
+      status: "accepted",
+      record: recordRow({
+        visits: [
+          visitRow({ id: 11, visit_number: 1, next_appointment_date: new Date("2027-01-05T00:00:00.000Z") }),
+          visitRow({ id: 12, visit_number: 2, next_appointment_date: new Date("2027-02-05T00:00:00.000Z") }),
+        ],
+      }),
+    });
+    db.rchRequest.findUnique.mockResolvedValue(closedRow);
+
+    const updated = await expectStatus(
+      rch.updateRchVisit(DOCTOR_ACTOR, 7, { visit_number: 2, blood_pressure: "120/80" }),
+      409
+    );
+    expect(updated.message).toMatch(/closed/i);
+    const deleted = await expectStatus(rch.deleteRchVisit(DOCTOR_ACTOR, 7, { visit_number: 2 }), 409);
+    expect(deleted.message).toMatch(/cannot be deleted/i);
 
     expect(db.$transaction).not.toHaveBeenCalled();
   });

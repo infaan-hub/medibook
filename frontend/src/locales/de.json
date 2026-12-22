@@ -1797,6 +1797,8 @@
     "closed": "Geschlossen",
     "firstVisitHint": "Geben Sie das Datum des nächsten Termins ein und speichern Sie, um den ersten Besuch und den Erstbefund Schwangerschaftsvorsorge zu schließen.",
     "firstVisitClosed": "Der erste Besuch ist geschlossen. Fügen Sie den nächsten ANC-Besuch für den Folgetermin hinzu.",
+    "visitClosedHint": "Dieser Besuch ist geschlossen. Die gespeicherten Angaben sind schreibgeschützt; öffnen Sie den nächsten ANC-Besuch für den Folgetermin.",
+    "openVisit": "Besuch öffnen",
     "initialRecordClosed": "Dieser Erstbefund Schwangerschaftsvorsorge ist geschlossen. Er wurde geschlossen, als das Datum des nächsten Termins für ANC 1 gespeichert wurde.",
     "nextAppointmentRequired": "Geben Sie das Datum des nächsten Termins ein.",
     "deleteVisit": "Löschen",

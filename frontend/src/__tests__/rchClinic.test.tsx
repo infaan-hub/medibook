@@ -564,7 +564,7 @@ describe("RCH clinic record section pages", () => {
 
     expect(await screen.findByRole("heading", { name: "ANC visits", level: 1 })).toBeInTheDocument();
     expect(screen.getByText("No ANC visits recorded yet.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Add ANC visit/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Save visit/ })).toBeInTheDocument();
     expect(screen.getByLabelText("Next appointment date")).toBeInTheDocument();
     expect(screen.queryByLabelText("Blood pressure")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Save record/ })).not.toBeInTheDocument();
@@ -623,7 +623,72 @@ describe("RCH clinic record section pages", () => {
     expect(screen.getByText("2027-01-05")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Save visit/ })).not.toBeInTheDocument();
     expect(screen.getByText(/The first visit is closed/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Add ANC visit/ })).toBeInTheDocument();
+    // The next appointment is in the future, so the next visit is opened on demand.
+    expect(screen.getByRole("button", { name: /Open visit/ })).toBeInTheDocument();
+  });
+
+  it("opens the next ANC visit automatically on the next appointment day", async () => {
+    mocks.apiGet.mockResolvedValue({
+      data: requestWithVisit({ next_appointment_date: "2020-01-01" }),
+    });
+    renderAt("/doctor/rch/clinic/4/visits");
+
+    expect(await screen.findByRole("heading", { name: "ANC visits", level: 1 })).toBeInTheDocument();
+    // ANC 1 is closed and its next appointment day already passed: ANC 2 is open.
+    expect(screen.getByText("ANC 2")).toBeInTheDocument();
+    for (const label of [
+      "Visit date",
+      "Gestational age (weeks)",
+      "Weight (kg)",
+      "Blood pressure",
+      "Fundal height",
+      "Fetal heartbeat",
+      "Laboratory results",
+      "Medication given",
+      "Clinical observations",
+      "Healthcare worker name",
+      "Healthcare worker signature",
+      "Next appointment date",
+    ]) {
+      expect(screen.getByLabelText(label)).toBeInTheDocument();
+    }
+    expect(screen.queryByRole("button", { name: /Open visit/ })).not.toBeInTheDocument();
+  });
+
+  it("keeps only one visit open at a time and locks closed visits", async () => {
+    mocks.apiGet.mockResolvedValue({
+      data: requestRow({
+        record: {
+          id: 31,
+          request_id: 4,
+          anc_number: "Anc34",
+          full_name: "tertr",
+          visits: [
+            visitRow({ id: 11, visit_number: 1, next_appointment_date: "2027-01-05" }),
+            visitRow({
+              id: 12,
+              visit_number: 2,
+              next_appointment_date: "2027-02-05",
+              blood_pressure: "118/74",
+              weight_kg: 64,
+              fundal_height: "22 cm",
+            }),
+          ],
+        },
+      }),
+    });
+    renderAt("/doctor/rch/clinic/4/visits");
+
+    expect(await screen.findByRole("heading", { name: "ANC visits", level: 1 })).toBeInTheDocument();
+    expect(screen.getAllByText("Closed")).toHaveLength(2);
+    // ANC 2's saved data is shown read-only.
+    expect(screen.getByText("118/74")).toBeInTheDocument();
+    expect(screen.getByText("22 cm")).toBeInTheDocument();
+    expect(screen.getByText(/This visit is closed/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Save visit/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Delete/ })).not.toBeInTheDocument();
+    // The next appointment is in the future, so ANC 3 is opened on demand.
+    expect(screen.getByRole("button", { name: /Open visit/ })).toBeInTheDocument();
   });
 
   it("closes the Initial Antenatal record once ANC 1 is closed", async () => {
@@ -704,7 +769,7 @@ describe("RCH clinic record section pages", () => {
     renderAt("/doctor/rch/clinic/4/visits");
 
     expect(await screen.findByRole("heading", { name: "ANC visits", level: 1 })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /Add ANC visit/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Open visit/ }));
     expect(screen.getByText("ANC 2")).toBeInTheDocument();
     for (const label of [
       "Visit date",
