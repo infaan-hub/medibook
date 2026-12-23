@@ -4943,6 +4943,101 @@ button.treat-rec-link:disabled { opacity: 0.55; cursor: not-allowed; }
 .rch-referral { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin: 0; padding: 10px 12px; border: 1px solid #dce6eb; border-radius: 10px; }
 .rch-referral legend { padding: 0 4px; color: #82909d; font-size: 10px; font-weight: 650; letter-spacing: .04em; text-transform: uppercase; }
 .rch-referral .rch-check { padding: 6px 10px; }
+
+/* ---------------------- RCH4 government document style ---------------------- */
+/* The ANC 1 / ANC visit forms and the record view follow the printed RCH4
+   card: monochrome, compact, table-based, with thin rules and square fields. */
+.rch-doc {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 20px 22px;
+  border: 1px solid #777;
+  background: #fff;
+  color: #111;
+  font-family: Arial, Helvetica, sans-serif;
+}
+.rch-doc__header { text-align: center; }
+.rch-doc__gov { margin: 0; font-size: 14px; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; }
+.rch-doc__ministry { margin: 2px 0 0; font-size: 13px; font-weight: 700; text-transform: uppercase; }
+.rch-doc__emblem { display: grid; place-items: center; width: 66px; height: 66px; margin: 8px auto; padding: 4px; border: 1px dashed #777; color: #444; font-size: 8px; font-weight: 700; line-height: 1.25; text-align: center; text-transform: uppercase; }
+.rch-doc__title { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: .06em; }
+.rch-doc__subtitle { margin: 1px 0 0; font-size: 14px; font-weight: 700; text-transform: uppercase; }
+.rch-doc__form-title { margin: 8px 0 0; font-size: 13px; font-weight: 700; text-transform: uppercase; }
+.rch-doc__instruction { margin: 6px 0 0; color: #444; font-size: 11px; font-style: italic; }
+.rch-doc__rule { width: 100%; margin: 6px 0 0; border: 0; border-top: 2px solid #111; }
+
+.rch-doc__section { border: 1px solid #777; background: #fff; }
+.rch-doc__section-head { display: flex; gap: 6px; padding: 3px 7px; border-bottom: 1px solid #777; background: #f2f2f2; color: #111; font-size: 12px; font-weight: 700; text-transform: uppercase; }
+.rch-doc__section-head h3 { margin: 0; font: inherit; }
+.rch-doc__section-letter { flex: 0 0 auto; }
+.rch-doc__section-body { padding: 8px; }
+
+.rch-doc .rch-form-grid,
+.rch-doc .rch-doc-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px 9px; }
+.rch-doc .admin-field { gap: 3px; }
+.rch-doc .admin-field label,
+.rch-doc .rch-yesno__label { margin: 0 0 2px; color: #111; font-size: 10px; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; }
+.rch-doc .admin-field input:not([type="checkbox"]):not([type="radio"]),
+.rch-doc .admin-field select,
+.rch-doc .admin-field textarea,
+.rch-doc .rch-yesno input:not([type="radio"]),
+.rch-doc .rch-yesno textarea {
+  min-height: 28px;
+  padding: 4px 6px;
+  border: 1px solid #777;
+  border-radius: 0;
+  background: #fff;
+  color: #111;
+  font-family: inherit;
+  font-size: 12px;
+}
+.rch-doc .admin-field textarea,
+.rch-doc .rch-yesno textarea { min-height: 54px; }
+.rch-doc .rch-hint { color: #444; font-size: 10px; }
+.rch-doc .rch-yesno__options { gap: 14px; margin-bottom: 4px; }
+.rch-doc .rch-yesno__option { gap: 5px; padding: 2px 0; border: 0; border-radius: 0; background: transparent; font-size: 12px; }
+.rch-doc .rch-yesno__option input { accent-color: #111; }
+
+.rch-doc .rch-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 8px; }
+.rch-doc .rch-grid > div { padding: 4px 6px; border: 1px solid #ccc; border-radius: 0; background: #fff; }
+.rch-doc .rch-grid small { color: #111; font-size: 9px; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; }
+.rch-doc .rch-grid strong { color: #111; font-size: 12px; font-weight: 400; }
+.rch-doc .rch-grid .rch-field--wide { grid-column: 1 / -1; }
+
+.rch-doc .rch-check-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 12px; }
+.rch-doc .rch-check { padding: 3px 0; border: 0; border-radius: 0; background: transparent; font-size: 12px; }
+.rch-doc .rch-check input { accent-color: #111; }
+.rch-doc .rch-check--static { justify-content: flex-start; gap: 8px; }
+.rch-doc .rch-check--static strong { color: #111; }
+.rch-doc .rch-check--yes { background: transparent; color: #111; }
+.rch-doc .rch-check--yes strong { color: #111; font-weight: 700; }
+.rch-doc .rch-danger-note { margin: 4px 0 0; color: #111; font-size: 10px; font-weight: 600; }
+
+.rch-doc .rch-form__foot { padding-top: 8px; border-top: 1px solid #777; }
+.rch-doc .rch-form__foot small { color: #444; font-size: 10px; }
+.rch-doc .rch-notice { border: 1px solid #777; border-radius: 0; background: #fff; color: #111; font-size: 11px; }
+.rch-doc .rch-notice--success { border-color: #777; background: #f2f2f2; color: #111; }
+
+/* Read-only record view inside the document. */
+.rch-doc .rch-section { padding: 0 0 8px; border: 0; border-bottom: 1px solid #777; border-radius: 0; background: transparent; }
+.rch-doc .rch-section:last-child { border-bottom: 0; }
+.rch-doc .rch-section__head { margin-bottom: 6px; padding-bottom: 3px; border-bottom: 1px solid #777; }
+.rch-doc .rch-section__letter { width: auto; height: auto; border-radius: 0; background: transparent; color: #111; font-size: 12px; font-weight: 700; }
+.rch-doc .rch-section__head h3 { color: #111; font-size: 12px; text-transform: uppercase; }
+.rch-doc .rch-visit-card { gap: 8px; padding: 8px; border: 1px solid #ccc; border-radius: 0; }
+.rch-doc .rch-visit-card__head strong { color: #111; font-size: 12px; }
+.rch-doc .rch-closed-badge { border-radius: 0; background: #f2f2f2; color: #111; font-size: 9px; }
+.rch-doc .rch-empty { border: 1px dashed #777; border-radius: 0; color: #444; font-size: 11px; }
+
+@media (max-width: 980px) {
+  .rch-doc .rch-form-grid, .rch-doc .rch-doc-grid, .rch-doc .rch-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .rch-doc { padding: 12px; }
+  .rch-doc .rch-form-grid, .rch-doc .rch-doc-grid, .rch-doc .rch-grid, .rch-doc .rch-check-grid { grid-template-columns: 1fr; }
+}
+
 @media (max-width: 980px) {
   .rch-grid, .rch-form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
