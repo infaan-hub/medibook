@@ -79,7 +79,6 @@ function displayValue(field: FormField, value: unknown): string {
  * the fields in REGISTER_FIELDS below; the rest are filled later on the record.
  */
 const CHILD_INFO_FIELDS: FormField[] = [
-  { key: "patient_ref", label: "Existing hospital number" },
   { key: "full_name", label: "Child's full name" },
   { key: "date_of_birth", label: "Date of birth", kind: "date" },
   { key: "age", label: "Age (years)", kind: "number" },
@@ -101,7 +100,7 @@ const CHILD_INFO_FIELDS: FormField[] = [
 ];
 
 /** Registration asks only these fields; measurements and notes come later. */
-const REGISTER_LATER_KEYS = ["patient_ref", "weight_kg", "height_cm", "medical_history", "diagnosis"];
+const REGISTER_LATER_KEYS = ["weight_kg", "height_cm", "medical_history", "diagnosis"];
 const REGISTER_FIELDS = CHILD_INFO_FIELDS.filter(
   (field) => !REGISTER_LATER_KEYS.includes(field.key)
 );
@@ -741,11 +740,6 @@ export function PhysiotherapyDetailScreen({ basePath }: { basePath: string }) {
 
       <Card className="admin-table-card">
         <div className="rch-actions" style={{ marginBottom: 14 }}>
-          {request.status === "pending" && (
-            <Button loading={busy} onClick={() => void post("accept")}>
-              Register patient
-            </Button>
-          )}
           {request.status === "accepted" && (
             <Button variant="secondary" loading={busy} onClick={() => void post("complete")}>
               Complete care
@@ -770,24 +764,41 @@ export function PhysiotherapyDetailScreen({ basePath }: { basePath: string }) {
               <div className="rch-section__head">
                 <h3>Child information and physiotherapy assessment</h3>
               </div>
-              <div className="rch-form-grid">
-                {[...CHILD_INFO_FIELDS, ...ASSESSMENT_FIELDS].map((field) => (
-                  <FieldInput
-                    key={field.key}
-                    field={field}
-                    value={childForm[field.key]}
-                    onChange={(value) => setChildForm((current) => ({ ...current, [field.key]: value }))}
-                    idPrefix="phy-child"
-                  />
-                ))}
-              </div>
-              {editable && (
-                <div className="rch-form__foot">
-                  <small>The child's registration information and assessment are saved together.</small>
-                  <Button type="button" loading={savingChild} onClick={() => void saveChild()}>
-                    <Save size={16} /> Save record
-                  </Button>
-                </div>
+              {editable ? (
+                <>
+                  <div className="rch-form-grid">
+                    {[...CHILD_INFO_FIELDS, ...ASSESSMENT_FIELDS].map((field) => (
+                      <FieldInput
+                        key={field.key}
+                        field={field}
+                        value={childForm[field.key]}
+                        onChange={(value) => setChildForm((current) => ({ ...current, [field.key]: value }))}
+                        idPrefix="phy-child"
+                      />
+                    ))}
+                  </div>
+                  <div className="rch-form__foot">
+                    <small>The child's registration information and assessment are saved together.</small>
+                    <Button type="button" loading={savingChild} onClick={() => void saveChild()}>
+                      <Save size={16} /> Save record
+                    </Button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  {request.status === "pending" && (
+                    <div className="rch-notice rch-notice--pending">
+                      <div>
+                        <strong>This child is not registered in the clinic yet.</strong>
+                        <p>Register the patient to start editing the record.</p>
+                        <Button style={{ marginTop: 8 }} loading={busy} onClick={() => void post("accept")}>
+                          Register patient
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                  <RecordGrid fields={[...CHILD_INFO_FIELDS, ...ASSESSMENT_FIELDS]} data={child} />
+                </>
               )}
             </section>
 

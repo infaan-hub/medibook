@@ -146,6 +146,20 @@ describe("Physiotherapy Clinic", () => {
     );
   });
 
+  it("shows a pending record read-only with the Register button", async () => {
+    mocks.apiGet.mockResolvedValue({ data: requestRow({ status: "pending" }) });
+    renderAt("/doctor/physiotherapy/9");
+
+    expect(await screen.findByRole("heading", { name: "Baby Juma", level: 1 })).toBeInTheDocument();
+    // Until the child is registered the information is read-only.
+    expect(screen.queryByLabelText("Chief complaint")).not.toBeInTheDocument();
+    expect(screen.getByText("Cannot walk without support")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Register patient" }));
+    await waitFor(() =>
+      expect(mocks.apiPost).toHaveBeenCalledWith("/physiotherapy/?action=accept", { id: 9 })
+    );
+  });
+
   it("saves the assessment and adds a treatment plan on the record", async () => {
     mocks.apiGet.mockResolvedValue({ data: requestRow() });
     renderAt("/doctor/physiotherapy/9");
