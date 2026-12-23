@@ -465,6 +465,15 @@ function initialRecordForm(record: any): Record<string, string | boolean> {
   return form;
 }
 
+/** A blank form: every record key is empty (false for the danger booleans). */
+function blankRecordForm(): Record<string, string | boolean> {
+  const form: Record<string, string | boolean> = {};
+  for (const key of RECORD_KEYS) {
+    form[key] = DANGER_KEYS.has(key) ? false : "";
+  }
+  return form;
+}
+
 function initialAntenatalForm(record: any): Record<string, string | boolean> {
   const form: Record<string, string | boolean> = {};
   for (const field of INITIAL_FORM_FIELDS) {
@@ -674,17 +683,26 @@ export function RchRecordEditor({
   request,
   onChanged,
   onlyTab,
+  blankForm,
 }: {
   request: any;
   onChanged: () => void;
   /** Render just one section's form (standalone section page) without the tab bar. */
   onlyTab?: RchRecordTab;
+  /**
+   * Standalone section pages always start blank, ready for the opened visit's
+   * new data, and clear again after saving. The saved values stay readable on
+   * the record and ANC visit pages.
+   */
+  blankForm?: boolean;
 }) {
   const { t } = useTranslation();
   const { notify } = useToast();
   const record = request.record ?? {};
   const [active, setActive] = useState<TabId>(onlyTab ?? "a");
-  const [form, setForm] = useState<Record<string, string | boolean>>(() => initialRecordForm(record));
+  const [form, setForm] = useState<Record<string, string | boolean>>(() =>
+    blankForm ? blankRecordForm() : initialRecordForm(record)
+  );
   const [saving, setSaving] = useState(false);
 
   const computedBmi = useMemo(() => {
@@ -730,8 +748,10 @@ export function RchRecordEditor({
             }
         : { id: request.id, ...form };
       const res = await apiPost<any>("/rch/?action=update_record", payload);
-      const updated = res.data;
-      if (updated?.record) setForm(initialRecordForm(updated.record));
+      // A blank section form clears again after saving, ready for the next
+      // opened visit; the saved values are shown on the record pages.
+      if (blankForm) setForm(blankRecordForm());
+      else if (res.data?.record) setForm(initialRecordForm(res.data.record));
       notify("success", t("rch.recordSaved"));
       onChanged();
     } catch (e: any) {

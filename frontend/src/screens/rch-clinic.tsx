@@ -456,6 +456,7 @@ export function RchClinicSectionScreen({ basePath }: { basePath: string }) {
             request={request}
             onChanged={() => void load(true)}
             onlyTab={sectionDef.tab}
+            blankForm
           />
         )}
       </Card>

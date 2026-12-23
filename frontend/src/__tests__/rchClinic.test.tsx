@@ -492,11 +492,13 @@ describe("RCH clinic record section pages", () => {
     ]) {
       expect(screen.getByLabelText(label)).toBeInTheDocument();
     }
-    expect(screen.getByLabelText("Gestational age (weeks)")).toHaveValue(12);
-    expect(screen.getByLabelText("Ultrasound")).toHaveValue("Single viable fetus");
-    expect(screen.getByLabelText("Fetal heartbeat")).toHaveValue("148 bpm");
-    expect(screen.getByLabelText("Fetal movement")).toHaveValue("Present");
-    expect(screen.getByLabelText("Fundal height")).toHaveValue("20 cm");
+    // The saved values are not pre-filled: the form starts blank for the
+    // opened visit's new data.
+    expect(screen.getByLabelText("Gestational age (weeks)")).toHaveValue(null);
+    expect(screen.getByLabelText("Ultrasound")).toHaveValue("");
+    expect(screen.getByLabelText("Fetal heartbeat")).toHaveValue("");
+    expect(screen.getByLabelText("Fetal movement")).toHaveValue("");
+    expect(screen.getByLabelText("Fundal height")).toHaveValue("");
     // The one-time baseline fields stay in the Initial Antenatal record.
     for (const label of [
       "Pregnancy confirmation",
@@ -514,10 +516,10 @@ describe("RCH clinic record section pages", () => {
     expect(url).toBe("/rch/?action=update_record");
     expect(payload).toEqual({
       id: 4,
-      gestational_age_weeks: "12",
-      ultrasound: "Single viable fetus",
-      fetal_heartbeat: "148 bpm",
-      fetal_movement: "Present",
+      gestational_age_weeks: "",
+      ultrasound: "",
+      fetal_heartbeat: "",
+      fetal_movement: "",
       fundal_height: "22 cm",
     });
     expect(payload).not.toHaveProperty("pregnancy_confirmation");
@@ -541,6 +543,38 @@ describe("RCH clinic record section pages", () => {
     ]) {
       expect(screen.getByLabelText(label)).toBeInTheDocument();
     }
+  });
+
+  it("starts the Examination form blank and clears it after saving", async () => {
+    mocks.apiGet.mockResolvedValue({
+      data: requestRow({
+        record: {
+          id: 31,
+          request_id: 4,
+          anc_number: "Anc34",
+          full_name: "tertr",
+          blood_pressure: "120/80",
+          visits: [visitRow({ id: 11, visit_number: 1, next_appointment_date: null })],
+        },
+      }),
+    });
+    mocks.apiPost.mockResolvedValue({ data: { record: { blood_pressure: "118/76" } } });
+    renderAt("/doctor/rch/clinic/4/exam");
+
+    expect(await screen.findByRole("heading", { name: "Examination", level: 1 })).toBeInTheDocument();
+    // The saved value is not shown: the form starts blank for new data.
+    expect(screen.getByLabelText("Blood pressure")).toHaveValue("");
+
+    fireEvent.change(screen.getByLabelText("Blood pressure"), { target: { value: "118/76" } });
+    fireEvent.click(screen.getByRole("button", { name: /Save record/ }));
+    await waitFor(() =>
+      expect(mocks.apiPost).toHaveBeenCalledWith(
+        "/rch/?action=update_record",
+        expect.objectContaining({ id: 4, blood_pressure: "118/76" })
+      )
+    );
+    // After saving, the form is blank again for the next opened visit.
+    await waitFor(() => expect(screen.getByLabelText("Blood pressure")).toHaveValue(""));
   });
 
   it("shows the ANC visits form without the record save footer", async () => {
