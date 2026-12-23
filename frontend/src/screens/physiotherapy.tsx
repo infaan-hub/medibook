@@ -90,6 +90,23 @@ function nextSessionNumber(sessions: any[]): string {
   return String(highest + 1);
 }
 
+/** Today as `YYYY-MM-DD`, for date fields that default to the current day. */
+function todayIso(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+const REFERRAL_SOURCE_LABELS: Record<string, string> = {
+  opd: "OPD",
+  paediatric: "Paediatric",
+  other_clinic: "Other clinic",
+};
+
+/** Referral department: where the child was referred from, else this clinic. */
+function referralDepartment(child: any): string {
+  const source = String(child?.referral_source ?? "");
+  return REFERRAL_SOURCE_LABELS[source] ?? (source ? humanize(source) : "Physiotherapy");
+}
+
 const STATUS_TONE: Record<string, string> = {
   pending: "pending",
   accepted: "accepted",
@@ -913,9 +930,16 @@ export function PhysiotherapyDetailScreen({ basePath }: { basePath: string }) {
                           // The session number follows the recorded sessions
                           // and the session date is today's attendance.
                           session_number: nextSessionNumber(child.sessions ?? []),
-                          session_date: new Date().toISOString().slice(0, 10),
+                          session_date: todayIso(),
                         }
-                      : undefined
+                      : kind === "progress"
+                        ? { assessment_date: todayIso() }
+                        : kind === "appointment"
+                          ? {
+                              assigned_therapist: physiotherapistName(request, user),
+                              referral_department: referralDepartment(child),
+                            }
+                          : undefined
                 }
                 readOnly={!editable}
                 onAdd={editable ? (data) => post("add_sub", { kind, ...data }) : undefined}

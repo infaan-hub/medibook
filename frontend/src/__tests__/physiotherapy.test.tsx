@@ -292,4 +292,26 @@ describe("Physiotherapy Clinic", () => {
     expect(appointments.compareDocumentPosition(complete) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(complete.compareDocumentPosition(remove) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
+
+  it("autofills the progress and appointment forms", async () => {
+    mocks.apiGet.mockResolvedValue({ data: requestRow() });
+    renderAt("/doctor/physiotherapy/9");
+
+    expect(await screen.findByRole("heading", { name: "Baby Juma", level: 1 })).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByLabelText("Chief complaint")).toHaveValue("Cannot walk without support")
+    );
+    const today = new Date().toISOString().slice(0, 10);
+
+    const progress = screen.getByRole("heading", { name: "Progress monitoring" }).closest("section")!;
+    fireEvent.click(within(progress).getByRole("button", { name: /Add/ }));
+    expect(within(progress).getByLabelText("Assessment date")).toHaveValue(today);
+
+    const appointments = screen
+      .getByRole("heading", { name: "Appointments and referrals" })
+      .closest("section")!;
+    fireEvent.click(within(appointments).getByRole("button", { name: /Add/ }));
+    expect(within(appointments).getByLabelText("Assigned therapist")).toHaveValue("Amina Hassan");
+    expect(within(appointments).getByLabelText("Referral department")).toHaveValue("Physiotherapy");
+  });
 });
