@@ -1799,6 +1799,7 @@
     "firstVisitClosed": "Der erste Besuch ist geschlossen. Fügen Sie den nächsten ANC-Besuch für den Folgetermin hinzu.",
     "visitClosedHint": "Dieser Besuch ist geschlossen. Die gespeicherten Angaben sind schreibgeschützt; öffnen Sie den nächsten ANC-Besuch für den Folgetermin.",
     "openVisit": "Besuch öffnen",
+    "ancVisitsDesc": "Jeden ANC-Besuch öffnen, erfassen und schließen.",
     "saveAndCloseVisit": "Speichern & Besuch schließen",
     "initialSavedSectionsHint": "In den anderen RCH4-Abschnitten gespeicherte Angaben erscheinen hier schreibgeschützt.",
     "initialRecordClosed": "Dieser Erstbefund Schwangerschaftsvorsorge ist geschlossen. Er wurde geschlossen, als das Datum des nächsten Termins für ANC 1 gespeichert wurde.",

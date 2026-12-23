@@ -192,12 +192,12 @@ describe("RCH clinic request page", () => {
     expect(initialLink).toHaveClass("rch-details-link");
     expect(within(initialLink).getByText("Registered on: 2026-12-21")).toBeInTheDocument();
     expect(within(initialLink).getByText("View details")).toBeInTheDocument();
-    // ANC visits uses the same row style as the Initial Antenatal record,
-    // not the section tile style of the other buttons.
+    // ANC visits uses the RCH4 antenatal record section-heading style, not
+    // the row style of the Initial Antenatal record or an ANC visit.
     const visitsLink = screen.getByRole("link", { name: /ANC visits/ });
     expect(visitsLink).toHaveAttribute("href", "/doctor/rch/clinic/4/visits");
-    expect(visitsLink).toHaveClass("rch-details-link");
-    expect(within(visitsLink).getByText("No ANC visits recorded yet.")).toBeInTheDocument();
+    expect(visitsLink).toHaveClass("rch-section-heading-link");
+    expect(within(visitsLink).getByText("Open, record and close each ANC visit.")).toBeInTheDocument();
     for (const [name, slug] of [
       ["Pregnancy", "pregnancy"],
       ["Examination", "exam"],

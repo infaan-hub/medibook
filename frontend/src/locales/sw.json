@@ -1799,6 +1799,7 @@
     "firstVisitClosed": "Ziara ya kwanza imefungwa. Ongeza ziara ya ANC inayofuata kwa miadi ijayo.",
     "visitClosedHint": "Ziara hii imefungwa. Taarifa zilizohifadhiwa hazibadilishiki; fungua ziara ya ANC inayofuata kwa miadi ijayo.",
     "openVisit": "Fungua ziara",
+    "ancVisitsDesc": "Fungua, andika na funga kila ziara ya ANC.",
     "saveAndCloseVisit": "Hifadhi na funga ziara",
     "initialSavedSectionsHint": "Taarifa zilizohifadhiwa katika sehemu nyingine za RCH4 zinaonekana hapa kwa kusoma tu.",
     "initialRecordClosed": "Taarifa hii ya awali ya kabla ya kujifungua imefungwa. Ilifungwa wakati tarehe ya miadi ijayo ya ANC 1 ilipohifadhiwa.",

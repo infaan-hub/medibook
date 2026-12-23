@@ -348,12 +348,6 @@ export function RchRequestCard({
   const orderedVisits = openVisit
     ? [openVisit, ...visits.filter((visit: any) => visit.id !== openVisit.id)]
     : visits;
-  const latestVisit = visits[visits.length - 1];
-  const visitsSummary = openVisit
-    ? t("rch.openVisit")
-    : latestVisit?.next_appointment_date
-      ? `${t("rch.fields.next_appointment_date")}: ${rchDay(latestVisit.next_appointment_date)}`
-      : t("rch.noVisits");
 
   async function accept() {
     setAccepting(true);
@@ -541,15 +535,16 @@ export function RchRequestCard({
               {VISITS_SECTION && (
                 <Link
                   to={`${sectionsBase}/${VISITS_SECTION.slug}`}
-                  className="rch-clinic-row rch-details-link"
+                  className="psych-section-heading rch-section-heading-link"
                 >
-                  <VISITS_SECTION.icon size={18} />
-                  <div className="rch-clinic-row__main">
-                    <strong>{rchSectionLabel(VISITS_SECTION, t)}</strong>
-                    <small>{visitsSummary}</small>
+                  <span>
+                    <VISITS_SECTION.icon size={18} />
+                  </span>
+                  <div>
+                    <h3>{rchSectionLabel(VISITS_SECTION, t)}</h3>
+                    <p>{t("rch.ancVisitsDesc")}</p>
                   </div>
-                  <span className="rch-hint">{t("rch.viewDetails")}</span>
-                  <ChevronRight size={16} />
+                  <ChevronRight size={16} className="rch-section-heading-link__chevron" />
                 </Link>
               )}
               {orderedVisits.map((visit: any) => (

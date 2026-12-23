@@ -1799,6 +1799,7 @@
     "firstVisitClosed": "La primera visita está cerrada. Añade la siguiente visita ANC para la próxima cita.",
     "visitClosedHint": "Esta visita está cerrada. La información guardada es de solo lectura; abre la siguiente visita ANC para la próxima cita.",
     "openVisit": "Abrir visita",
+    "ancVisitsDesc": "Abra, registre y cierre cada visita de ANC.",
     "saveAndCloseVisit": "Guardar y cerrar visita",
     "initialSavedSectionsHint": "La información guardada en las demás secciones del RCH4 aparece aquí en modo de solo lectura.",
     "initialRecordClosed": "Este Registro prenatal inicial está cerrado. Se cerró al guardar la fecha de la próxima cita de ANC 1.",
