@@ -6,15 +6,150 @@
  * A–I and ANC visits) once registered and can view or download her auto-filled
  * Zanzibar Ministry of Health RCH4 card.
  */
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Baby, CheckCircle2, Clock3, Download, FileText } from "lucide-react";
+import {
+  Baby,
+  CalendarClock,
+  CheckCircle2,
+  ChevronRight,
+  ClipboardCheck,
+  Clock3,
+  Download,
+  FileText,
+} from "lucide-react";
 import { apiGet } from "../api/client";
 import { downloadRchCard, viewRchCard } from "../api/reports";
 import { Button, Card, EmptyState, ErrorState, Skeleton } from "../components/ui";
 import { useToast } from "../state/app-context";
 import { useRealtimeSync } from "../realtime/socket";
-import { RchRecordView } from "./rch-shared";
+import {
+  RchAncVisitView,
+  RchInitialAntenatalView,
+  rchDay,
+  rchFirstVisitClosed,
+  rchVisitLabel,
+} from "./rch-shared";
+
+/** One expandable ANC record row in the patient's MCH Clinic card. */
+function RecordRow({
+  icon,
+  title,
+  detail,
+  closed,
+  open,
+  onClick,
+}: {
+  icon: ReactNode;
+  title: string;
+  detail: string;
+  closed?: boolean;
+  open: boolean;
+  onClick: () => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <button
+      type="button"
+      className={`rch-clinic-row rch-clinic-row--button${open ? " rch-clinic-row--open" : ""}`}
+      aria-expanded={open}
+      onClick={onClick}
+    >
+      {icon}
+      <div className="rch-clinic-row__main">
+        <strong>{title}</strong>
+        <small>{detail}</small>
+      </div>
+      {closed && <span className="rch-closed-badge">{t("rch.closed")}</span>}
+      <span className="rch-hint">{t("rch.viewDetails")}</span>
+      <ChevronRight
+        size={16}
+        className={`rch-details-link__chevron${open ? " rch-details-link__chevron--open" : ""}`}
+      />
+    </button>
+  );
+}
+
+/**
+ * The patient's ANC records: the Initial Antenatal record and every ANC visit,
+ * each opening to its read-only record. The open visit is listed first.
+ */
+function MchAncRecords({ request }: { request: any }) {
+  const { t } = useTranslation();
+  const record = request.record ?? {};
+  const visits: any[] = [...(record.visits ?? [])].sort(
+    (a: any, b: any) => a.visit_number - b.visit_number
+  );
+  const openVisit = visits.find((visit: any) => !visit.next_appointment_date);
+  const orderedVisits = openVisit
+    ? [openVisit, ...visits.filter((visit: any) => visit.id !== openVisit.id)]
+    : visits;
+  const initialVisit = visits[0];
+  const initialClosed = rchFirstVisitClosed(record);
+  const [selected, setSelected] = useState<string | null>(null);
+
+  function toggle(key: string) {
+    setSelected((current) => (current === key ? null : key));
+  }
+
+  return (
+    <div className="rch-record-block">
+      <div className="psych-section-heading">
+        <span>
+          <FileText size={18} />
+        </span>
+        <div>
+          <h3>{t("mch.recordTitle")}</h3>
+          <p>{t("mch.recordDesc")}</p>
+        </div>
+      </div>
+
+      <RecordRow
+        icon={<ClipboardCheck size={18} />}
+        title={t("rch.initialAntenatal")}
+        detail={`${t("rch.requestedOn")}: ${rchDay(request.created_at) || "—"}`}
+        closed={initialClosed}
+        open={selected === "initial"}
+        onClick={() => toggle("initial")}
+      />
+      {selected === "initial" && (
+        <div className="rch-form-stack">
+          <RchInitialAntenatalView record={record} />
+        </div>
+      )}
+
+      {orderedVisits.map((visit: any) => {
+        const key = `visit-${visit.id}`;
+        return (
+          <Fragment key={key}>
+            <RecordRow
+              icon={<CalendarClock size={18} />}
+              title={rchVisitLabel(visit.visit_number, t)}
+              detail={
+                `${t("rch.fields.visit_date")}: ${rchDay(visit.visit_date) || "—"}` +
+                (visit.next_appointment_date
+                  ? ` · ${t("rch.fields.next_appointment_date")}: ${rchDay(visit.next_appointment_date)}`
+                  : "")
+              }
+              closed={Boolean(visit.next_appointment_date)}
+              open={selected === key}
+              onClick={() => toggle(key)}
+            />
+            {selected === key && (
+              <div className="rch-form-stack">
+                <RchAncVisitView
+                  record={record}
+                  visit={visit}
+                  isInitial={visit.id === initialVisit?.id}
+                />
+              </div>
+            )}
+          </Fragment>
+        );
+      })}
+    </div>
+  );
+}
 
 export function MchClinicScreen() {
   const { t } = useTranslation();
@@ -150,20 +285,7 @@ export function MchClinicScreen() {
                   </div>
                 </div>
 
-                {r.record && (
-                  <div className="rch-record-block">
-                    <div className="psych-section-heading">
-                      <span>
-                        <FileText size={18} />
-                      </span>
-                      <div>
-                        <h3>{t("mch.recordTitle")}</h3>
-                        <p>{t("mch.recordDesc")}</p>
-                      </div>
-                    </div>
-                    <RchRecordView record={r.record} />
-                  </div>
-                )}
+                {r.record && <MchAncRecords request={r} />}
               </>
             )}
           </Card>

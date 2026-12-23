@@ -1066,6 +1066,30 @@ function InitialAntenatalSavedSections({ record }: { record: any }) {
   );
 }
 
+/** Read-only Initial Antenatal record for the patient's MCH Clinic view. */
+export function RchInitialAntenatalView({ record }: { record: any }) {
+  return <InitialAntenatalSavedSections record={record} />;
+}
+
+/** Read-only ANC visit record for the patient's MCH Clinic view. */
+export function RchAncVisitView({
+  record,
+  visit,
+  isInitial,
+}: {
+  record: any;
+  visit: any;
+  /** The record's first visit: it only records the next appointment date. */
+  isInitial: boolean;
+}) {
+  return (
+    <>
+      <FieldGrid fields={isInitial ? FIRST_VISIT_FIELDS : VISIT_FIELDS} data={visit} />
+      <SavedRecordSections record={record} />
+    </>
+  );
+}
+
 /**
  * Editable RCH4 sections shared by the Initial Antenatal record and each ANC
  * visit record: C, D, E, F and H fields, danger signs and notes.

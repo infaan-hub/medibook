@@ -4918,6 +4918,10 @@ button.treat-rec-link:disabled { opacity: 0.55; cursor: not-allowed; }
 .rch-clinic-list { display: flex; flex-direction: column; gap: 10px; }
 .rch-clinic-row { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border: 1px solid #e3eaf0; border-radius: 12px; background: #fff; color: #17384a; text-decoration: none; transition: border-color .15s ease; }
 .rch-clinic-row:hover { border-color: #0a9f94; text-decoration: none; }
+.rch-clinic-row--button { width: 100%; font: inherit; text-align: left; cursor: pointer; }
+.rch-clinic-row--open { border-color: #0a9f94; background: #f2fbf9; }
+.rch-details-link__chevron { transition: transform .15s ease; }
+.rch-details-link__chevron--open { transform: rotate(90deg); }
 .rch-clinic-row__main { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
 .rch-clinic-row__main strong { font-size: 14px; }
 .rch-clinic-row__main small { color: #82909d; font-size: 12px; }
