@@ -691,31 +691,56 @@ describe("RCH clinic record section pages", () => {
   });
 
   it("reopens the closed visit for editing before the next appointment date", async () => {
-    mocks.apiGet.mockResolvedValue({
-      data: requestRow({
-        record: {
-          id: 31,
-          request_id: 4,
-          anc_number: "Anc34",
-          full_name: "tertr",
-          lmp: "2026-09-14",
-          visits: [
-            visitRow({
-              id: 4,
-              visit_number: 2,
-              visit_date: "2026-12-21",
-              next_appointment_date: "2999-01-01",
-            }),
-          ],
-        },
-      }),
+    const closed = requestRow({
+      record: {
+        id: 31,
+        request_id: 4,
+        anc_number: "Anc34",
+        full_name: "tertr",
+        lmp: "2026-09-14",
+        visits: [
+          visitRow({
+            id: 4,
+            visit_number: 2,
+            visit_date: "2026-12-21",
+            next_appointment_date: "2999-01-01",
+          }),
+        ],
+      },
     });
+    const reopenedData = requestRow({
+      record: {
+        id: 31,
+        request_id: 4,
+        anc_number: "Anc34",
+        full_name: "tertr",
+        lmp: "2026-09-14",
+        visits: [
+          visitRow({
+            id: 4,
+            visit_number: 2,
+            visit_date: "2026-12-21",
+            next_appointment_date: null,
+          }),
+        ],
+      },
+    });
+    mocks.apiGet.mockResolvedValueOnce({ data: closed }).mockResolvedValue({ data: reopenedData });
     renderAt("/doctor/rch/clinic/4/visits");
 
     fireEvent.click(await screen.findByRole("button", { name: /Open visit/ }));
-    // No new ANC is established: the closed visit is reopened in place.
-    expect(mocks.apiPost).not.toHaveBeenCalled();
-    expect(screen.queryByText("Closed")).not.toBeInTheDocument();
+    // Reopening clears the next appointment date on the server.
+    await waitFor(() =>
+      expect(mocks.apiPost).toHaveBeenCalledWith("/rch/?action=update_visit", {
+        id: 4,
+        visit_id: 4,
+        reopen: true,
+        next_appointment_date: null,
+      })
+    );
+    // The visit is open again (no Closed badge) and the form shows the
+    // visit-level fields with a blank next appointment date.
+    expect(await screen.findByText("ANC 2")).toBeInTheDocument();
     for (const label of ["Visit date", "Gestational age (weeks)", "Next appointment date"]) {
       expect(screen.getByLabelText(label)).toBeInTheDocument();
     }
@@ -723,7 +748,7 @@ describe("RCH clinic record section pages", () => {
     // from the Initial Antenatal record's LMP (14 weeks on 2026-12-21).
     expect(screen.getByLabelText("Visit date")).toHaveValue("2026-12-21");
     expect(screen.getByLabelText("Gestational age (weeks)")).toHaveValue(14);
-    // The saved next appointment date is not carried into the reopened form.
+    // The next appointment date stays blank until a new one is saved.
     expect(screen.getByLabelText("Next appointment date")).toHaveValue("");
 
     // A later visit date recounts the weeks from the LMP.

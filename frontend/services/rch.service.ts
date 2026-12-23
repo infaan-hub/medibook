@@ -872,8 +872,9 @@ export async function updateRchVisit(actor: AuthUser, id: number, body: any) {
   const visit = await resolveVisit(req, body);
   const data = visitUpdateData(body ?? {});
   if (Object.keys(data).length === 0) return serializeRequest(req, actor);
-  // A closed visit is locked unless it is explicitly reopened for editing:
-  // reopening keeps its next appointment date, so it closes again on save.
+  // A closed visit is locked unless it is explicitly reopened for editing.
+  // Reopening allows changing its data; the next appointment date is only
+  // kept if a new one is submitted, so the visit closes again on save.
   const reopen = body?.reopen === true;
   if (isVisitClosed(visit) && !reopen) throw conflict("This ANC visit is closed and cannot be edited.");
   const initial = initialVisitOf(req);

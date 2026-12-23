@@ -1055,12 +1055,24 @@ function RchVisitsPanel({ request, onChanged }: { request: any; onChanged: () =>
   const reopenedVisit = visits.find((visit: any) => visit.id === reopenedId) ?? null;
 
   // Before the next appointment day the latest closed visit is reopened for
-  // editing ("free and clear", ready to use). On/after that day the next ANC
-  // visit is established instead.
+  // editing ("free and clear", ready to use): its next appointment date is
+  // cleared on the server so the visit stays open even if the page is left.
+  // On/after that day the next ANC visit is established instead.
   const openNextVisit = useCallback(async () => {
     if (creatingRef.current || openVisit) return;
     if (latestVisit && latestVisit.next_appointment_date && !due) {
       setReopenedId(latestVisit.id);
+      try {
+        await apiPost("/rch/?action=update_visit", {
+          id: request.id,
+          visit_id: latestVisit.id,
+          reopen: true,
+          next_appointment_date: null,
+        });
+        onChanged();
+      } catch (e: any) {
+        notify("error", e?.message || t("rch.visitAddError"));
+      }
       return;
     }
     creatingRef.current = true;
@@ -1145,7 +1157,8 @@ function RchVisitEditor({
     if (!initial[VISIT_DATE_KEY]) initial[VISIT_DATE_KEY] = new Date().toISOString().slice(0, 10);
     if (!initial[VISIT_GA_KEY]) initial[VISIT_GA_KEY] = rchGestationalWeeks(lmp, edd, initial[VISIT_DATE_KEY]);
     // A reopened visit starts with a blank next appointment date: the saved
-    // one stays in the record until the new date is filled and saved.
+    // one was cleared on the server, so the visit stays open until a new
+    // date is filled and saved.
     if (reopened) initial.next_appointment_date = "";
     return initial;
   });
