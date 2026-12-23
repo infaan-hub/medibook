@@ -1026,7 +1026,14 @@ export function PhysiotherapyDetailScreen({ basePath }: { basePath: string }) {
  * The one-time child information, kept on its own page once the first
  * assessment is saved. It stays editable while the record is accepted.
  */
-export function PhysiotherapyInfoScreen({ basePath }: { basePath: string }) {
+export function PhysiotherapyInfoScreen({
+  basePath,
+  readOnly,
+}: {
+  basePath: string;
+  /** Patient view: no editing controls. */
+  readOnly?: boolean;
+}) {
   const params = useParams();
   const navigate = useNavigate();
   const { user } = useSession();
@@ -1093,7 +1100,7 @@ export function PhysiotherapyInfoScreen({ basePath }: { basePath: string }) {
   }
 
   const child = request.child;
-  const editable = request.status === "accepted";
+  const editable = request.status === "accepted" && !readOnly;
 
   async function save() {
     setSaving(true);
@@ -1120,8 +1127,8 @@ export function PhysiotherapyInfoScreen({ basePath }: { basePath: string }) {
           <p>{patientName(request)}</p>
         </div>
         <div className="doctor-header-actions">
-          <Link to={`${basePath}/${request.id}`} className="doctor-outline-button">
-            <ArrowLeft size={16} /> Back to record
+          <Link to={readOnly ? basePath : `${basePath}/${request.id}`} className="doctor-outline-button">
+            <ArrowLeft size={16} /> {readOnly ? "Back" : "Back to record"}
           </Link>
         </div>
       </div>
@@ -1164,7 +1171,14 @@ export function PhysiotherapyInfoScreen({ basePath }: { basePath: string }) {
  * monitoring, equipment or appointments): all saved data, Delete and the add
  * form. The record page only shows a summary card linking here.
  */
-export function PhysiotherapySubScreen({ basePath }: { basePath: string }) {
+export function PhysiotherapySubScreen({
+  basePath,
+  readOnly,
+}: {
+  basePath: string;
+  /** Patient view: no editing controls. */
+  readOnly?: boolean;
+}) {
   const params = useParams();
   const navigate = useNavigate();
   const { user } = useSession();
@@ -1210,7 +1224,7 @@ export function PhysiotherapySubScreen({ basePath }: { basePath: string }) {
   }
 
   const child = request.child;
-  const editable = request.status === "accepted";
+  const editable = request.status === "accepted" && !readOnly;
 
   async function post(action: string, extra: Record<string, unknown> = {}) {
     try {
@@ -1230,8 +1244,8 @@ export function PhysiotherapySubScreen({ basePath }: { basePath: string }) {
           <p>{patientName(request)}</p>
         </div>
         <div className="doctor-header-actions">
-          <Link to={`${basePath}/${request.id}`} className="doctor-outline-button">
-            <ArrowLeft size={16} /> Back to record
+          <Link to={readOnly ? basePath : `${basePath}/${request.id}`} className="doctor-outline-button">
+            <ArrowLeft size={16} /> {readOnly ? "Back" : "Back to record"}
           </Link>
         </div>
       </div>
@@ -1336,31 +1350,46 @@ export function PhysiotherapyPatientScreen() {
                 <span className="rch-section__letter">
                   <Activity size={15} />
                 </span>
-                <h3>Child information and physiotherapy assessment</h3>
+                <h3>Physiotherapy record #{r.id}</h3>
                 <StatusBadge status={r.status} />
               </div>
-              <p className="rch-hint">Physiotherapy record #{r.id}</p>
               {r.status === "pending" ? (
                 <p className="rch-hint">
                   The clinic is completing the registration. The record appears once it is accepted.
                 </p>
               ) : r.child ? (
-                <RecordGrid fields={[...ONE_TIME_INFO_FIELDS, ...RECORD_FIELDS]} data={r.child} />
+                <div className="rch-form-stack">
+                  {/* Same summary cards as the clinic record, view only. */}
+                  <Link
+                    to={`/physiotherapy/${r.id}/info`}
+                    className="rch-clinic-row rch-details-link"
+                  >
+                    <ClipboardCheck size={18} />
+                    <div className="rch-clinic-row__main">
+                      <strong>Child information and physiotherapy assessment</strong>
+                      <small>{r.child.full_name || "Identity, background and assessment"}</small>
+                    </div>
+                    <span className="rch-hint">View detail</span>
+                    <ChevronRight size={16} />
+                  </Link>
+                  {(["plan", "session", "progress", "equipment", "appointment"] as const).map((kind) => (
+                    <Link
+                      key={kind}
+                      to={`/physiotherapy/${r.id}/${SUB_PAGES[kind]}`}
+                      className="rch-clinic-row rch-details-link"
+                    >
+                      <ClipboardCheck size={18} />
+                      <div className="rch-clinic-row__main">
+                        <strong>{SUB_TITLES[kind]}</strong>
+                        <small>{SUB_SUMMARY[kind](r.child[SUB_KEYS[kind]] ?? [])}</small>
+                      </div>
+                      <span className="rch-hint">View detail</span>
+                      <ChevronRight size={16} />
+                    </Link>
+                  ))}
+                </div>
               ) : null}
             </section>
-
-            {/* Same sections as the clinic record, view only. */}
-            {r.status !== "pending" &&
-              r.child &&
-              (["plan", "session", "progress", "equipment", "appointment"] as const).map((kind) => (
-                <SubRecordSection
-                  key={kind}
-                  title={SUB_TITLES[kind]}
-                  fields={SUB_FIELDS[kind]}
-                  rows={r.child[SUB_KEYS[kind]] ?? []}
-                  readOnly
-                />
-              ))}
           </div>
         </Card>
       ))}

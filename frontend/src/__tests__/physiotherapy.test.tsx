@@ -72,6 +72,14 @@ function renderAt(path: string) {
         <Route path="/physiotherapy" element={<PhysiotherapyPatientScreen />} />
         <Route path="/physiotherapy/new" element={<PhysiotherapyRegisterScreen />} />
         <Route
+          path="/physiotherapy/:id/info"
+          element={<PhysiotherapyInfoScreen basePath="/physiotherapy" readOnly />}
+        />
+        <Route
+          path="/physiotherapy/:id/:kind"
+          element={<PhysiotherapySubScreen basePath="/physiotherapy" readOnly />}
+        />
+        <Route
           path="/doctor/physiotherapy"
           element={<PhysiotherapyListScreen basePath="/doctor/physiotherapy" />}
         />
@@ -114,10 +122,39 @@ describe("Physiotherapy Clinic", () => {
     renderAt("/physiotherapy");
 
     expect(await screen.findByText("My physiotherapy records")).toBeInTheDocument();
-    expect(screen.getByText("Baby Juma")).toBeInTheDocument();
+    // Minimized cards: only the summary and a detail link, no full data.
+    expect(
+      screen.getByRole("link", { name: /Child information and physiotherapy assessment/ })
+    ).toHaveAttribute("href", "/physiotherapy/9/info");
+    const planCard = screen.getByRole("link", { name: /Treatment plan/ });
+    expect(planCard).toHaveAttribute("href", "/physiotherapy/9/plan");
+    expect(within(planCard).getByText("P-1")).toBeInTheDocument();
+    expect(screen.queryByText("Cannot walk without support")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Add/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Delete/ })).not.toBeInTheDocument();
+  });
+
+  it("opens the child information read-only for the patient", async () => {
+    mocks.user.current = { id: 7, role: "patient" };
+    mocks.apiGet.mockResolvedValue({ data: requestRow() });
+    renderAt("/physiotherapy/9/info");
+
+    expect(await screen.findByRole("heading", { name: "Child information", level: 1 })).toBeInTheDocument();
     expect(screen.getByText("Cannot walk without support")).toBeInTheDocument();
-    expect(screen.getByText("Improve balance")).toBeInTheDocument();
-    // The patient only reads: no add/delete controls.
+    expect(screen.queryByRole("button", { name: /Save information/ })).not.toBeInTheDocument();
+  });
+
+  it("opens sub-records read-only for the patient", async () => {
+    mocks.user.current = { id: 7, role: "patient" };
+    mocks.apiGet.mockResolvedValue({
+      data: requestRow({
+        child: childRow({ plans: [{ id: 1, plan_number: "P-1", status: "active" }] }),
+      }),
+    });
+    renderAt("/physiotherapy/9/plan");
+
+    expect(await screen.findByRole("heading", { name: "Treatment plan", level: 1 })).toBeInTheDocument();
+    expect(screen.getByText("P-1")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Add/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Delete/ })).not.toBeInTheDocument();
   });

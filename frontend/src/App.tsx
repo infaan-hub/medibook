@@ -354,6 +354,9 @@ export default function App() {
     /physiotherapy; staff register and maintain them under their role path. */}
 <Route path="/physiotherapy" element={<PhysiotherapyPatientScreen />} />
 <Route path="/physiotherapy/new" element={<PhysiotherapyRegisterScreen />} />
+{/* The child's own record: view only. */}
+<Route path="/physiotherapy/:id/info" element={<PhysiotherapyInfoScreen basePath="/physiotherapy" readOnly />} />
+<Route path="/physiotherapy/:id/:kind" element={<PhysiotherapySubScreen basePath="/physiotherapy" readOnly />} />
                 <Route path="/appointments/:id" element={<AppointmentDetailScreen />} />
                 <Route path="/appointments/:id/reschedule" element={<RequirePatient><RescheduleScreen /></RequirePatient>} />
                 {/* First-login setup: gates every other /doctor/* route until
