@@ -378,6 +378,16 @@ const INITIAL_FORM_FIELDS: FieldDef[] = [
 /** Every field saved by the Initial Antenatal record form. */
 export const INITIAL_ANTENATAL_FORM_KEYS: string[] = INITIAL_FORM_FIELDS.map((field) => field.key);
 
+/**
+ * Fields shared by the Initial Antenatal record and each ANC visit record:
+ * the other RCH4 section fields (C, D, E, F, H), danger signs and notes.
+ */
+const RECORD_SECTION_KEYS: string[] = [
+  ...INITIAL_SECTION_FIELDS.flatMap((section) => section.fields.map((field) => field.key)),
+  ...DANGER_FIELDS.map((field) => field.key),
+  NOTES_FIELD.key,
+];
+
 const VISIT_FIELDS: FieldDef[] = [
   { key: "visit_date", kind: "date" },
   { key: "gestational_age_weeks", kind: "number", step: "1" },
@@ -837,13 +847,15 @@ export function RchRecordEditor({
 
 /* -------------------------- initial antenatal form ------------------------ */
 
-/** Read-only view of the Initial Antenatal record once the first visit closed. */
-function InitialAntenatalSavedSections({ record }: { record: any }) {
+/**
+ * Read-only view of the RCH4 sections shared by the Initial Antenatal record
+ * and each ANC visit record (C, D, E, F, H, danger signs I and notes).
+ */
+function SavedRecordSections({ record }: { record: any }) {
   const { t } = useTranslation();
   const dangerActive = DANGER_FIELDS.some((field) => Boolean(record[field.key]));
   return (
     <>
-      <FieldGrid fields={INITIAL_ANTENATAL_FIELDS} data={record} />
       {INITIAL_SECTION_FIELDS.map(({ id, fields }) => (
         <section key={id} className="rch-section">
           <SectionHead letter={id.toUpperCase()} title={t(`rch.sections.${id}`)} />
@@ -870,6 +882,73 @@ function InitialAntenatalSavedSections({ record }: { record: any }) {
             <strong>{displayValue(NOTES_FIELD, record[NOTES_FIELD.key], t)}</strong>
           </div>
         </div>
+      </section>
+    </>
+  );
+}
+
+/** Read-only view of the Initial Antenatal record once the first visit closed. */
+function InitialAntenatalSavedSections({ record }: { record: any }) {
+  return (
+    <>
+      <FieldGrid fields={INITIAL_ANTENATAL_FIELDS} data={record} />
+      <SavedRecordSections record={record} />
+    </>
+  );
+}
+
+/**
+ * Editable RCH4 sections shared by the Initial Antenatal record and each ANC
+ * visit record: C, D, E, F and H fields, danger signs and notes.
+ */
+function SectionFieldsEditor({
+  form,
+  update,
+  idPrefix,
+}: {
+  form: Record<string, string | boolean>;
+  update: (key: string, value: string | boolean) => void;
+  idPrefix: string;
+}) {
+  const { t } = useTranslation();
+  return (
+    <>
+      {INITIAL_SECTION_FIELDS.map(({ id, fields }) => (
+        <section key={id} className="rch-section">
+          <SectionHead letter={id.toUpperCase()} title={t(`rch.sections.${id}`)} />
+          <div className="rch-form-grid">
+            {fields.map((field) => (
+              <EditorField
+                key={field.key}
+                field={field}
+                value={form[field.key]}
+                onChange={(value) => update(field.key, value)}
+                idPrefix={idPrefix}
+              />
+            ))}
+          </div>
+        </section>
+      ))}
+      <section className="rch-section">
+        <SectionHead letter="I" title={t("rch.sections.i")} />
+        <div className="rch-check-grid">
+          {DANGER_FIELDS.map((field) => (
+            <label key={field.key} className="rch-check">
+              <input
+                type="checkbox"
+                checked={Boolean(form[field.key])}
+                onChange={(e) => update(field.key, e.target.checked)}
+              />
+              <span>{t(`rch.fields.${field.key}`)}</span>
+            </label>
+          ))}
+        </div>
+        <EditorField
+          field={NOTES_FIELD}
+          value={form[NOTES_FIELD.key]}
+          onChange={(value) => update(NOTES_FIELD.key, value)}
+          idPrefix={idPrefix}
+        />
       </section>
     </>
   );
@@ -946,43 +1025,7 @@ export function RchInitialAntenatalForm({
               />
             ))}
           </div>
-          {INITIAL_SECTION_FIELDS.map(({ id, fields }) => (
-            <section key={id} className="rch-section">
-              <SectionHead letter={id.toUpperCase()} title={t(`rch.sections.${id}`)} />
-              <div className="rch-form-grid">
-                {fields.map((field) => (
-                  <EditorField
-                    key={field.key}
-                    field={field}
-                    value={form[field.key]}
-                    onChange={(value) => update(field.key, value)}
-                    idPrefix={idPrefix}
-                  />
-                ))}
-              </div>
-            </section>
-          ))}
-          <section className="rch-section">
-            <SectionHead letter="I" title={t("rch.sections.i")} />
-            <div className="rch-check-grid">
-              {DANGER_FIELDS.map((field) => (
-                <label key={field.key} className="rch-check">
-                  <input
-                    type="checkbox"
-                    checked={Boolean(form[field.key])}
-                    onChange={(e) => update(field.key, e.target.checked)}
-                  />
-                  <span>{t(`rch.fields.${field.key}`)}</span>
-                </label>
-              ))}
-            </div>
-            <EditorField
-              field={NOTES_FIELD}
-              value={form[NOTES_FIELD.key]}
-              onChange={(value) => update(NOTES_FIELD.key, value)}
-              idPrefix={idPrefix}
-            />
-          </section>
+          <SectionFieldsEditor form={form} update={update} idPrefix={idPrefix} />
         </div>
       </div>
 
@@ -992,6 +1035,88 @@ export function RchInitialAntenatalForm({
           <Save size={16} /> {t("rch.saveRecord")}
         </Button>
       </div>
+    </div>
+  );
+}
+
+/* ---------------------------- ANC visit record ---------------------------- */
+
+/**
+ * One ANC visit record (`/rch/clinic/:id/anc/:visitId`), laid out like the
+ * Initial Antenatal record: the visit's own dates on top, then the shared RCH4
+ * sections. While the visit is open the sections are editable and save with
+ * Save record; once it is closed they are read-only.
+ */
+export function RchAncVisitRecord({
+  request,
+  visit,
+  isInitial,
+  onChanged,
+}: {
+  request: any;
+  visit: any;
+  /** The record's first visit: it only records the next appointment date. */
+  isInitial: boolean;
+  onChanged: () => void;
+}) {
+  const { t } = useTranslation();
+  const { notify } = useToast();
+  const record = request.record ?? {};
+  const closed = Boolean(visit?.next_appointment_date);
+  const fields = isInitial ? FIRST_VISIT_FIELDS : VISIT_FIELDS;
+  const [form, setForm] = useState<Record<string, string | boolean>>(() => initialAntenatalForm(record));
+  const [saving, setSaving] = useState(false);
+
+  function update(key: string, value: string | boolean) {
+    setForm((current) => ({ ...current, [key]: value }));
+  }
+
+  async function save() {
+    setSaving(true);
+    try {
+      const payload = {
+        id: request.id,
+        ...Object.fromEntries(RECORD_SECTION_KEYS.map((key) => [key, form[key]])),
+      };
+      await apiPost("/rch/?action=update_record", payload);
+      notify("success", t("rch.recordSaved"));
+      onChanged();
+    } catch (e: any) {
+      notify("error", e?.message || t("rch.recordSaveError"));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const idPrefix = `rch-anc-${request.id}-${visit?.id}`;
+
+  return (
+    <div className="rch-editor">
+      <div className="rch-tab-panel" role="tabpanel">
+        <div className="rch-form-stack">
+          <section className="rch-section">
+            <SectionHead letter="G" title={t("rch.sections.g")} />
+            <FieldGrid fields={fields} data={visit} />
+          </section>
+          {closed ? (
+            <>
+              <p className="rch-hint">{isInitial ? t("rch.firstVisitClosed") : t("rch.visitClosedHint")}</p>
+              <SavedRecordSections record={record} />
+            </>
+          ) : (
+            <SectionFieldsEditor form={form} update={update} idPrefix={idPrefix} />
+          )}
+        </div>
+      </div>
+
+      {!closed && (
+        <div className="rch-form__foot">
+          <small>{t("rch.recordSaveHint")}</small>
+          <Button type="button" loading={saving} onClick={() => void save()}>
+            <Save size={16} /> {t("rch.saveRecord")}
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

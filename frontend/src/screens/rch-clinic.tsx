@@ -26,6 +26,7 @@ import { useRealtimeSync } from "../realtime/socket";
 import { RchRecordDetails, RchRequestCard, type StaffRole } from "./rch-staff";
 import {
   RCH_RECORD_SECTIONS,
+  RchAncVisitRecord,
   RchInitialAntenatalForm,
   RchMotherInformationCard,
   RchRecordEditor,
@@ -33,6 +34,7 @@ import {
   rchSectionLabel,
   rchStatusLabel,
   rchStatusMeta,
+  rchVisitLabel,
 } from "./rch-shared";
 
 function staffRoleOf(role: string | undefined): StaffRole {
@@ -459,6 +461,93 @@ export function RchClinicSectionScreen({ basePath }: { basePath: string }) {
             blankForm
           />
         )}
+      </Card>
+    </div>
+  );
+}
+
+/* ----------------------- clinic/:id/anc/:visitId record -------------------- */
+
+/** One ANC visit record, reached from the ANC visit rows on the record page. */
+export function RchClinicAncScreen({ basePath }: { basePath: string }) {
+  const { t } = useTranslation();
+  const params = useParams();
+  const navigate = useNavigate();
+  const { user } = useSession();
+  const requestId = Number(params.id);
+  const visitId = Number(params.visitId);
+
+  const [request, setRequest] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  const load = useCallback(
+    async (silent = false) => {
+      if (!silent) setLoading(true);
+      setError("");
+      try {
+        const res = await apiGet<any>("/rch/", { id: String(requestId) });
+        setRequest(res.data);
+      } catch (e: any) {
+        // A just-deleted record sends the user back to the clinic list.
+        if (e?.status === 404) navigate(basePath, { replace: true });
+        else setError(e?.message || t("rch.recordLoadError"));
+      } finally {
+        if (!silent) setLoading(false);
+      }
+    },
+    [requestId, navigate, basePath, t]
+  );
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  if (user?.role === "patient") return <Navigate to="/mch-clinic" replace />;
+  if (!Number.isInteger(requestId) || requestId <= 0) return <Navigate to="/rch" replace />;
+  if (loading) {
+    return (
+      <div className="page admin-form-page">
+        <Skeleton lines={6} />
+      </div>
+    );
+  }
+  if (error || !request) {
+    return (
+      <div className="page admin-form-page">
+        <ErrorState message={error || t("rch.recordLoadError")} onRetry={() => void load()} />
+      </div>
+    );
+  }
+
+  const visits: any[] = [...(request.record?.visits ?? [])].sort(
+    (a: any, b: any) => a.visit_number - b.visit_number
+  );
+  const visit = visits.find((item: any) => item.id === visitId);
+  if (!visit) return <Navigate to={`${basePath}/clinic/${request.id}`} replace />;
+
+  return (
+    <div className="page admin-form-page">
+      <div className="doctor-page-header">
+        <div>
+          <p className="doctor-eyebrow">{t("rch.caseNumber", { id: request.id })}</p>
+          <h1>{rchVisitLabel(visit.visit_number, t)}</h1>
+          <p>{rchPatientName(request)}</p>
+        </div>
+        <div className="doctor-header-actions">
+          <Link to={`${basePath}/clinic/${request.id}`} className="doctor-outline-button">
+            <ArrowLeft size={16} /> {t("rch.backToRecord")}
+          </Link>
+        </div>
+      </div>
+
+      <Card className="admin-table-card">
+        <RchAncVisitRecord
+          request={request}
+          visit={visit}
+          isInitial={visit.id === visits[0]?.id}
+          onChanged={() => void load(true)}
+        />
       </Card>
     </div>
   );

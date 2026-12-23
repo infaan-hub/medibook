@@ -25,6 +25,7 @@ vi.mock("../state/app-context", () => ({
 }));
 
 import {
+  RchClinicAncScreen,
   RchClinicDetailScreen,
   RchClinicListScreen,
   RchClinicRecordDetailsScreen,
@@ -101,6 +102,10 @@ function renderAt(path: string) {
           element={<RchClinicRecordDetailsScreen basePath="/doctor/rch" />}
         />
         <Route
+          path="/doctor/rch/clinic/:id/anc/:visitId"
+          element={<RchClinicAncScreen basePath="/doctor/rch" />}
+        />
+        <Route
           path="/doctor/rch/clinic/:id/:section"
           element={<RchClinicSectionScreen basePath="/doctor/rch" />}
         />
@@ -109,6 +114,10 @@ function renderAt(path: string) {
         <Route
           path="/coordinator/rch/clinic/:id/mchdetail"
           element={<RchClinicRecordDetailsScreen basePath="/coordinator/rch" />}
+        />
+        <Route
+          path="/coordinator/rch/clinic/:id/anc/:visitId"
+          element={<RchClinicAncScreen basePath="/coordinator/rch" />}
         />
         <Route
           path="/coordinator/rch/clinic/:id/:section"
@@ -931,6 +940,114 @@ describe("RCH clinic record section pages", () => {
 
     const initialLink = await screen.findByRole("link", { name: /Initial Antenatal record/ });
     expect(within(initialLink).getByText("Closed")).toBeInTheDocument();
+  });
+
+  it("lists every ANC visit record below the Initial Antenatal record", async () => {
+    mocks.apiGet.mockResolvedValue({
+      data: requestRow({
+        record: {
+          id: 31,
+          request_id: 4,
+          anc_number: "Anc34",
+          full_name: "tertr",
+          visits: [
+            visitRow({
+              id: 11,
+              visit_number: 1,
+              visit_date: "2026-12-21",
+              next_appointment_date: "2027-01-05",
+            }),
+            visitRow({ id: 12, visit_number: 2, visit_date: "2027-01-05", next_appointment_date: null }),
+          ],
+        },
+      }),
+    });
+    renderAt("/doctor/rch/clinic/4");
+
+    const anc2 = await screen.findByRole("link", { name: /ANC 2/ });
+    const anc1 = screen.getByRole("link", { name: /ANC 1/ });
+    expect(anc2).toHaveAttribute("href", "/doctor/rch/clinic/4/anc/12");
+    expect(anc1).toHaveAttribute("href", "/doctor/rch/clinic/4/anc/11");
+    expect(anc2).toHaveClass("rch-details-link");
+    // The open visit is listed first; the closed one carries the Closed badge.
+    const visitRows = screen
+      .getAllByRole("link")
+      .filter((link) => /^ANC \d/.test(link.textContent ?? ""));
+    expect(visitRows[0]).toHaveTextContent("ANC 2");
+    expect(within(anc1).getByText("Closed")).toBeInTheDocument();
+    expect(within(anc2).queryByText("Closed")).not.toBeInTheDocument();
+  });
+
+  it("shows an ANC visit record editable while the visit is open", async () => {
+    mocks.apiGet.mockResolvedValue({
+      data: requestRow({
+        record: {
+          id: 31,
+          request_id: 4,
+          anc_number: "Anc34",
+          full_name: "tertr",
+          blood_pressure: "120/80",
+          visits: [
+            visitRow({ id: 11, visit_number: 1, next_appointment_date: "2027-01-05" }),
+            visitRow({ id: 12, visit_number: 2, visit_date: "2027-01-05", next_appointment_date: null }),
+          ],
+        },
+      }),
+    });
+    renderAt("/doctor/rch/clinic/4/anc/12");
+
+    expect(await screen.findByRole("heading", { name: "ANC 2", level: 1 })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Back to RCH record/ })).toHaveAttribute(
+      "href",
+      "/doctor/rch/clinic/4"
+    );
+    // The visit's own dates are shown read-only.
+    expect(screen.getByText("Visit date")).toBeInTheDocument();
+    // The shared sections are editable, filled from the record.
+    expect(screen.getByLabelText("Blood pressure")).toHaveValue("120/80");
+
+    fireEvent.change(screen.getByLabelText("Fundal height"), { target: { value: "22 cm" } });
+    fireEvent.click(screen.getByRole("button", { name: /Save record/ }));
+    await waitFor(() => expect(mocks.apiPost).toHaveBeenCalled());
+    const [url, payload] = mocks.apiPost.mock.calls[0];
+    expect(url).toBe("/rch/?action=update_record");
+    expect(payload).toEqual(expect.objectContaining({ id: 4, fundal_height: "22 cm" }));
+    // The one-time baseline data is never rewritten from an ANC visit record.
+    expect(payload).not.toHaveProperty("gravida");
+    expect(payload).not.toHaveProperty("pregnancy_confirmation");
+    expect(payload).not.toHaveProperty("trimester");
+  });
+
+  it("shows a closed ANC visit record read-only", async () => {
+    mocks.apiGet.mockResolvedValue({
+      data: requestRow({
+        record: {
+          id: 31,
+          request_id: 4,
+          anc_number: "Anc34",
+          full_name: "tertr",
+          blood_pressure: "120/80",
+          visits: [
+            visitRow({
+              id: 11,
+              visit_number: 1,
+              visit_date: "2026-12-21",
+              next_appointment_date: "2027-01-05",
+            }),
+          ],
+        },
+      }),
+    });
+    renderAt("/doctor/rch/clinic/4/anc/11");
+
+    expect(await screen.findByRole("heading", { name: "ANC 1", level: 1 })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Save record/ })).not.toBeInTheDocument();
+    // All the shared sections are shown read-only, like the Initial record.
+    expect(screen.getByText("120/80")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Laboratory tests and screening" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Medication and preventive care" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Birth preparedness" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Health education and danger signs" })).toBeInTheDocument();
   });
 
   it("establishes the next ANC visit when Open visit is clicked", async () => {

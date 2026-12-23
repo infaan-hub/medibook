@@ -44,6 +44,7 @@ import {
   rchSectionLabel,
   rchStatusLabel,
   rchStatusMeta,
+  rchVisitLabel,
 } from "./rch-shared";
 
 export type StaffRole = "doctor" | "coordinator" | "admin";
@@ -333,6 +334,15 @@ export function RchRequestCard({
   const patient = rchPatientName(r);
   const doctor = rchDoctorName(r);
   const initialClosed = rchFirstVisitClosed(r.record);
+  // ANC visit records are listed below the Initial Antenatal record, open
+  // visit first, then the closed ones in ANC order.
+  const visits: any[] = [...(r.record?.visits ?? [])].sort(
+    (a: any, b: any) => a.visit_number - b.visit_number
+  );
+  const openVisit = visits.find((visit: any) => !visit.next_appointment_date);
+  const orderedVisits = openVisit
+    ? [openVisit, ...visits.filter((visit: any) => visit.id !== openVisit.id)]
+    : visits;
 
   async function accept() {
     setAccepting(true);
@@ -517,6 +527,29 @@ export function RchRequestCard({
                   <ChevronRight size={16} />
                 </Link>
               )}
+              {orderedVisits.map((visit: any) => (
+                <Link
+                  key={visit.id}
+                  to={`${sectionsBase}/anc/${visit.id}`}
+                  className="rch-clinic-row rch-details-link"
+                >
+                  <CalendarClock size={18} />
+                  <div className="rch-clinic-row__main">
+                    <strong>{rchVisitLabel(visit.visit_number, t)}</strong>
+                    <small>
+                      {t("rch.fields.visit_date")}: {rchDay(visit.visit_date) || "—"}
+                      {visit.next_appointment_date
+                        ? ` · ${t("rch.fields.next_appointment_date")}: ${rchDay(visit.next_appointment_date)}`
+                        : ""}
+                    </small>
+                  </div>
+                  {visit.next_appointment_date && (
+                    <span className="rch-closed-badge">{t("rch.closed")}</span>
+                  )}
+                  <span className="rch-hint">{t("rch.viewDetails")}</span>
+                  <ChevronRight size={16} />
+                </Link>
+              ))}
               <div className="rch-section-links">
                 {OTHER_SECTIONS.map((section) => {
                   const Icon = section.icon;
