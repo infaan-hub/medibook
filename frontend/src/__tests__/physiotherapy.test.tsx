@@ -211,6 +211,9 @@ describe("Physiotherapy Clinic", () => {
     await waitFor(() =>
       expect(screen.getByLabelText("Chief complaint")).toHaveValue("Cannot walk without support")
     );
+    // The attending physiotherapist and the sequential clinic number autofill.
+    expect(screen.getByLabelText("Physiotherapist")).toHaveValue("Amina Hassan");
+    expect(screen.getByLabelText("Registration number")).toHaveValue("PHY-2026-00009");
     fireEvent.change(screen.getByLabelText("Chief complaint"), {
       target: { value: "Weak legs" },
     });
@@ -218,7 +221,12 @@ describe("Physiotherapy Clinic", () => {
     await waitFor(() =>
       expect(mocks.apiPost).toHaveBeenCalledWith(
         "/physiotherapy/?action=update_child",
-        expect.objectContaining({ id: 9, chief_complaint: "Weak legs" })
+        expect.objectContaining({
+          id: 9,
+          chief_complaint: "Weak legs",
+          healthcare_worker_name: "Amina Hassan",
+          professional_registration_number: "PHY-2026-00009",
+        })
       )
     );
 

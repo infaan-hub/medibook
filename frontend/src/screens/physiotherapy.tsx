@@ -50,6 +50,24 @@ function patientName(r: any): string {
   );
 }
 
+/** The attending physiotherapist: the assigned doctor, else the signed-in worker. */
+function physiotherapistName(request: any, user: any): string {
+  const doctor = request?.doctor?.user;
+  const assigned = doctor ? `${doctor.first_name ?? ""} ${doctor.last_name ?? ""}`.trim() : "";
+  if (assigned) return assigned;
+  return `${user?.first_name ?? ""} ${user?.last_name ?? ""}`.trim();
+}
+
+/**
+ * Clinic registration number for the child record. It is derived from the
+ * unique record id, so it increments with every new record and never repeats.
+ */
+function clinicRegistrationNumber(request: any): string {
+  const created = request?.created_at ? new Date(request.created_at) : new Date();
+  const year = Number.isNaN(created.getTime()) ? new Date().getFullYear() : created.getFullYear();
+  return `PHY-${year}-${String(request?.id ?? 0).padStart(5, "0")}`;
+}
+
 const STATUS_TONE: Record<string, string> = {
   pending: "pending",
   accepted: "accepted",
@@ -628,6 +646,7 @@ export function PhysiotherapyRegisterScreen() {
 export function PhysiotherapyDetailScreen({ basePath }: { basePath: string }) {
   const params = useParams();
   const navigate = useNavigate();
+  const { user } = useSession();
   const { notify } = useToast();
   const id = Number(params.id);
   const [request, setRequest] = useState<any>(null);
@@ -673,8 +692,14 @@ export function PhysiotherapyDetailScreen({ basePath }: { basePath: string }) {
             ? String(value).slice(0, 10)
             : String(value);
     }
+    // Autofill the attending physiotherapist and the sequential clinic
+    // registration number when they were not recorded yet.
+    if (!next.healthcare_worker_name) next.healthcare_worker_name = physiotherapistName(request, user);
+    if (!next.professional_registration_number) {
+      next.professional_registration_number = clinicRegistrationNumber(request);
+    }
     setChildForm(next);
-  }, [request]);
+  }, [request, user]);
 
   useRealtimeSync({
     refresh: () => {
@@ -865,6 +890,7 @@ export function PhysiotherapyDetailScreen({ basePath }: { basePath: string }) {
 export function PhysiotherapyInfoScreen({ basePath }: { basePath: string }) {
   const params = useParams();
   const navigate = useNavigate();
+  const { user } = useSession();
   const { notify } = useToast();
   const id = Number(params.id);
   const [request, setRequest] = useState<any>(null);
@@ -903,8 +929,14 @@ export function PhysiotherapyInfoScreen({ basePath }: { basePath: string }) {
             ? String(value).slice(0, 10)
             : String(value);
     }
+    // Same autofill as the assessment form: the attending physiotherapist and
+    // the sequential clinic registration number.
+    if (!next.healthcare_worker_name) next.healthcare_worker_name = physiotherapistName(request, user);
+    if (!next.professional_registration_number) {
+      next.professional_registration_number = clinicRegistrationNumber(request);
+    }
     setForm(next);
-  }, [request]);
+  }, [request, user]);
 
   if (loading) {
     return (
