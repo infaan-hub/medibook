@@ -28,6 +28,7 @@ import {
   PhysiotherapyInfoScreen,
   PhysiotherapyListScreen,
   PhysiotherapyPatientScreen,
+  PhysiotherapyPlanScreen,
   PhysiotherapyRegisterScreen,
 } from "../screens/physiotherapy";
 
@@ -81,6 +82,10 @@ function renderAt(path: string) {
         <Route
           path="/doctor/physiotherapy/:id/info"
           element={<PhysiotherapyInfoScreen basePath="/doctor/physiotherapy" />}
+        />
+        <Route
+          path="/doctor/physiotherapy/:id/plan"
+          element={<PhysiotherapyPlanScreen basePath="/doctor/physiotherapy" />}
         />
       </Routes>
     </MemoryRouter>
@@ -241,41 +246,11 @@ describe("Physiotherapy Clinic", () => {
     expect(screen.queryByRole("button", { name: /Save record/ })).not.toBeInTheDocument();
 
     // Add a treatment plan through its sub-record section.
-    const planSection = screen.getByRole("heading", { name: "Treatment plan" }).closest("section")!;
-    fireEvent.click(within(planSection).getByRole("button", { name: /Add/ }));
-    // The plan ID autofills with the next sequential number.
-    expect(within(planSection).getByLabelText("Treatment plan ID")).toHaveValue("PLAN-0001");
-    // The physiotherapist autofills and the numbers are real number inputs.
-    expect(within(planSection).getByLabelText("Physiotherapist")).toHaveValue("Amina Hassan");
-    expect(within(planSection).getByLabelText("Frequency (sessions/week)")).toHaveAttribute(
-      "type",
-      "number"
-    );
-    expect(within(planSection).getByLabelText("Duration (weeks)")).toHaveAttribute("type", "number");
-    // Every treatment method is offered as a drop-down.
-    expect(within(planSection).getByLabelText("Treatment method").tagName).toBe("SELECT");
-    fireEvent.change(within(planSection).getByLabelText("Treatment method"), {
-      target: { value: "balance_training" },
-    });
-    fireEvent.change(within(planSection).getByLabelText("Frequency (sessions/week)"), {
-      target: { value: "4" },
-    });
-    fireEvent.change(within(planSection).getByLabelText("Treatment objectives"), {
-      target: { value: "Improve balance" },
-    });
-    fireEvent.click(within(planSection).getByRole("button", { name: /Save/ }));
-    await waitFor(() =>
-      expect(mocks.apiPost).toHaveBeenCalledWith(
-        "/physiotherapy/?action=add_sub",
-        expect.objectContaining({
-          id: 9,
-          kind: "plan",
-          objectives: "Improve balance",
-          method: "balance_training",
-          frequency: "4",
-        })
-      )
-    );
+    // The treatment plan now only shows its IDs and a detail link.
+    const planCard = screen.getByRole("link", { name: /Treatment plan/ });
+    expect(planCard).toHaveAttribute("href", "/doctor/physiotherapy/9/plan");
+    expect(within(planCard).getByText("No treatment plan yet")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Treatment objectives")).not.toBeInTheDocument();
     // Session records: the number follows the recorded sessions and the
     // session date autofills with today's attendance.
     const sessionSection = screen.getByRole("heading", { name: "Session records" }).closest("section")!;
@@ -291,6 +266,51 @@ describe("Physiotherapy Clinic", () => {
     const appointments = screen.getByRole("heading", { name: "Appointments and referrals" });
     expect(appointments.compareDocumentPosition(complete) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(complete.compareDocumentPosition(remove) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("shows every saved treatment plan on its own page and deletes one", async () => {
+    const plan = {
+      id: 1,
+      plan_number: "PLAN-0001",
+      clinical_diagnosis: "jjh",
+      objectives: "gg",
+      method: "postural_correction",
+      frequency: 4,
+      duration: 2,
+      start_date: "2026-12-23T00:00:00.000Z",
+      review_date: "2026-12-30T00:00:00.000Z",
+      physiotherapist: "Feisal khamis",
+      status: "active",
+    };
+    mocks.apiGet.mockResolvedValue({ data: requestRow({ child: childRow({ plans: [plan] }) }) });
+    renderAt("/doctor/physiotherapy/9/plan");
+
+    expect(await screen.findByRole("heading", { name: "Treatment plan", level: 1 })).toBeInTheDocument();
+    // Every saved value is shown.
+    for (const value of [
+      "PLAN-0001",
+      "jjh",
+      "gg",
+      "Postural correction",
+      "2026-12-23",
+      "2026-12-30",
+      "Feisal khamis",
+      "Active",
+    ]) {
+      expect(screen.getByText(value)).toBeInTheDocument();
+    }
+    // A new plan continues the sequence.
+    fireEvent.click(screen.getByRole("button", { name: /Add/ }));
+    expect(screen.getByLabelText("Treatment plan ID")).toHaveValue("PLAN-0002");
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    await waitFor(() =>
+      expect(mocks.apiPost).toHaveBeenCalledWith("/physiotherapy/?action=delete_sub", {
+        id: 9,
+        kind: "plan",
+        sub_id: 1,
+      })
+    );
   });
 
   it("autofills the progress and appointment forms", async () => {

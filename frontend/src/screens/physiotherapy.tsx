@@ -909,7 +909,26 @@ export function PhysiotherapyDetailScreen({ basePath }: { basePath: string }) {
               )}
             </section>
 
-            {(["plan", "session", "progress", "equipment", "appointment"] as const).map((kind) => (
+            <Link
+              to={`${basePath}/${request.id}/plan`}
+              className="rch-clinic-row rch-details-link"
+            >
+              <ClipboardCheck size={18} />
+              <div className="rch-clinic-row__main">
+                <strong>Treatment plan</strong>
+                <small>
+                  {(child.plans ?? []).length > 0
+                    ? (child.plans ?? [])
+                        .map((plan: any) => plan.plan_number || `#${plan.id}`)
+                        .join(" · ")
+                    : "No treatment plan yet"}
+                </small>
+              </div>
+              <span className="rch-hint">View detail</span>
+              <ChevronRight size={16} />
+            </Link>
+
+            {(["session", "progress", "equipment", "appointment"] as const).map((kind) => (
               <SubRecordSection
                 key={kind}
                 title={SUB_TITLES[kind]}
@@ -920,26 +939,21 @@ export function PhysiotherapyDetailScreen({ basePath }: { basePath: string }) {
                 )}
                 rows={child[SUB_KEYS[kind]] ?? []}
                 defaults={
-                  kind === "plan"
+                  kind === "session"
                     ? {
-                        plan_number: nextPlanNumber(child.plans ?? []),
-                        physiotherapist: physiotherapistName(request, user),
+                        // The session number follows the recorded sessions
+                        // and the session date is today's attendance.
+                        session_number: nextSessionNumber(child.sessions ?? []),
+                        session_date: todayIso(),
                       }
-                    : kind === "session"
-                      ? {
-                          // The session number follows the recorded sessions
-                          // and the session date is today's attendance.
-                          session_number: nextSessionNumber(child.sessions ?? []),
-                          session_date: todayIso(),
-                        }
-                      : kind === "progress"
-                        ? { assessment_date: todayIso() }
-                        : kind === "appointment"
-                          ? {
-                              assigned_therapist: physiotherapistName(request, user),
-                              referral_department: referralDepartment(child),
-                            }
-                          : undefined
+                    : kind === "progress"
+                      ? { assessment_date: todayIso() }
+                      : kind === "appointment"
+                        ? {
+                            assigned_therapist: physiotherapistName(request, user),
+                            referral_department: referralDepartment(child),
+                          }
+                        : undefined
                 }
                 readOnly={!editable}
                 onAdd={editable ? (data) => post("add_sub", { kind, ...data }) : undefined}
@@ -1104,6 +1118,104 @@ export function PhysiotherapyInfoScreen({ basePath }: { basePath: string }) {
           </>
         ) : (
           <RecordGrid fields={[...ONE_TIME_INFO_FIELDS, ...RECORD_FIELDS]} data={child} />
+        )}
+      </Card>
+    </div>
+  );
+}
+
+/* ------------------------------ treatment plan ---------------------------- */
+
+/**
+ * All treatment plans of one child, with their saved data and Delete. The
+ * record page only shows the plan IDs and links here.
+ */
+export function PhysiotherapyPlanScreen({ basePath }: { basePath: string }) {
+  const params = useParams();
+  const navigate = useNavigate();
+  const { user } = useSession();
+  const { notify } = useToast();
+  const id = Number(params.id);
+  const [request, setRequest] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const res = await apiGet<any>("/physiotherapy/", { id: String(id) });
+      setRequest(res.data);
+    } catch (e: any) {
+      if (e?.status === 404) navigate(basePath, { replace: true });
+      else setError(e?.message || "Could not load the physiotherapy record.");
+    } finally {
+      setLoading(false);
+    }
+  }, [id, navigate, basePath]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  if (loading) {
+    return (
+      <div className="page admin-form-page">
+        <Skeleton lines={6} />
+      </div>
+    );
+  }
+  if (error || !request) {
+    return (
+      <div className="page admin-form-page">
+        <ErrorState message={error || "Could not load the physiotherapy record."} onRetry={() => void load()} />
+      </div>
+    );
+  }
+
+  const child = request.child;
+  const editable = request.status === "accepted";
+
+  async function post(action: string, extra: Record<string, unknown> = {}) {
+    try {
+      const res = await apiPost<any>(`/physiotherapy/?action=${action}`, { id, ...extra });
+      if (res?.data) setRequest(res.data);
+    } catch (e: any) {
+      notify("error", e?.message || "Could not update the treatment plan.");
+    }
+  }
+
+  return (
+    <div className="page admin-form-page">
+      <div className="doctor-page-header">
+        <div>
+          <p className="doctor-eyebrow">Physiotherapy record #{request.id}</p>
+          <h1>Treatment plan</h1>
+          <p>{patientName(request)}</p>
+        </div>
+        <div className="doctor-header-actions">
+          <Link to={`${basePath}/${request.id}`} className="doctor-outline-button">
+            <ArrowLeft size={16} /> Back to record
+          </Link>
+        </div>
+      </div>
+
+      <Card className="admin-table-card">
+        {!child ? (
+          <p className="rch-empty">No child information recorded yet.</p>
+        ) : (
+          <SubRecordSection
+            title="Treatment plan"
+            fields={SUB_FIELDS.plan}
+            rows={child.plans ?? []}
+            defaults={{
+              plan_number: nextPlanNumber(child.plans ?? []),
+              physiotherapist: physiotherapistName(request, user),
+            }}
+            readOnly={!editable}
+            onAdd={editable ? (data) => post("add_sub", { kind: "plan", ...data }) : undefined}
+            onDelete={editable ? (subId) => post("delete_sub", { kind: "plan", sub_id: subId }) : undefined}
+          />
         )}
       </Card>
     </div>
