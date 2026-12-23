@@ -123,6 +123,7 @@ function renderAt(path: string) {
           path="/coordinator/rch/clinic/:id/:section"
           element={<RchClinicSectionScreen basePath="/coordinator/rch" />}
         />
+        <Route path="/admin/rch" element={<RchClinicListScreen basePath="/admin/rch" directRecord />} />
         <Route
           path="/admin/rch/:id"
           element={<RchClinicDetailScreen basePath="/admin/rch" directRecord />}
@@ -167,6 +168,21 @@ describe("RCH clinic list", () => {
       "/coordinator/rch/clinic/4"
     );
     expect(screen.getByRole("link", { name: /Register patient/ })).toBeInTheDocument();
+  });
+
+  it("lists every RCH patient for admin and opens them directly under /admin/rch/:id", async () => {
+    mocks.user.current = { id: 1, role: "admin" };
+    renderAt("/admin/rch");
+
+    expect(await screen.findByRole("link", { name: /Infaan Hameed/ })).toHaveAttribute(
+      "href",
+      "/admin/rch/4"
+    );
+    // Registering a patient is the only action on the list.
+    expect(screen.getByRole("link", { name: /Register patient/ })).toHaveAttribute(
+      "href",
+      "/rch/new"
+    );
   });
 
   it("sends patients to the MCH Clinic instead", () => {

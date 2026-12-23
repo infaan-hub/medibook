@@ -60,7 +60,14 @@ export function RchEntryRedirect() {
 
 /* ---------------------------- RCH clinic list ----------------------------- */
 
-export function RchClinicListScreen({ basePath }: { basePath: string }) {
+export function RchClinicListScreen({
+  basePath,
+  directRecord,
+}: {
+  basePath: string;
+  /** Link to `basePath/:id` instead of `basePath/clinic/:id`. */
+  directRecord?: boolean;
+}) {
   const { t } = useTranslation();
   const { user } = useSession();
   const [items, setItems] = useState<any[]>([]);
@@ -173,7 +180,7 @@ export function RchClinicListScreen({ basePath }: { basePath: string }) {
           {filtered.map((r) => {
             const meta = rchStatusMeta(r.status);
             return (
-              <Link key={r.id} to={`${basePath}/clinic/${r.id}`} className="rch-clinic-row">
+              <Link key={r.id} to={recordBaseOf(basePath, r.id, directRecord)} className="rch-clinic-row">
                 <div className="rch-clinic-row__main">
                   <strong>{rchPatientName(r)}</strong>
                   <small>
