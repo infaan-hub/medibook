@@ -723,10 +723,13 @@ describe("RCH clinic record section pages", () => {
     // from the Initial Antenatal record's LMP (14 weeks on 2026-12-21).
     expect(screen.getByLabelText("Visit date")).toHaveValue("2026-12-21");
     expect(screen.getByLabelText("Gestational age (weeks)")).toHaveValue(14);
+    // The saved next appointment date is not carried into the reopened form.
+    expect(screen.getByLabelText("Next appointment date")).toHaveValue("");
 
     // A later visit date recounts the weeks from the LMP.
     fireEvent.change(screen.getByLabelText("Visit date"), { target: { value: "2026-12-28" } });
     expect(screen.getByLabelText("Gestational age (weeks)")).toHaveValue(15);
+    fireEvent.change(screen.getByLabelText("Next appointment date"), { target: { value: "2999-02-01" } });
 
     fireEvent.click(screen.getByRole("button", { name: /Save visit/ }));
     await waitFor(() =>
@@ -738,7 +741,7 @@ describe("RCH clinic record section pages", () => {
           reopen: true,
           visit_date: "2026-12-28",
           gestational_age_weeks: "15",
-          next_appointment_date: "2999-01-01",
+          next_appointment_date: "2999-02-01",
         })
       )
     );

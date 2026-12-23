@@ -1081,7 +1081,7 @@ function RchVisitsPanel({ request, onChanged }: { request: any; onChanged: () =>
       {visits.length === 0 && <p className="rch-empty">{t("rch.noVisits")}</p>}
       {orderedVisits.map((visit: any) => (
         <RchVisitEditor
-          key={`${visit.id}-${visit.updated_at}`}
+          key={`${visit.id}-${visit.updated_at}-${visit.id === reopenedId ? "reopened" : "closed"}`}
           requestId={request.id}
           visit={visit}
           isInitial={visit.id === initialVisit?.id}
@@ -1144,6 +1144,9 @@ function RchVisitEditor({
     const initial = initialVisitForm(visit, VISIT_FIELDS);
     if (!initial[VISIT_DATE_KEY]) initial[VISIT_DATE_KEY] = new Date().toISOString().slice(0, 10);
     if (!initial[VISIT_GA_KEY]) initial[VISIT_GA_KEY] = rchGestationalWeeks(lmp, edd, initial[VISIT_DATE_KEY]);
+    // A reopened visit starts with a blank next appointment date: the saved
+    // one stays in the record until the new date is filled and saved.
+    if (reopened) initial.next_appointment_date = "";
     return initial;
   });
   const [saving, setSaving] = useState(false);
