@@ -28,8 +28,8 @@ import {
   PhysiotherapyInfoScreen,
   PhysiotherapyListScreen,
   PhysiotherapyPatientScreen,
-  PhysiotherapyPlanScreen,
   PhysiotherapyRegisterScreen,
+  PhysiotherapySubScreen,
 } from "../screens/physiotherapy";
 
 const T0 = new Date("2026-12-23T09:00:00.000Z");
@@ -84,8 +84,8 @@ function renderAt(path: string) {
           element={<PhysiotherapyInfoScreen basePath="/doctor/physiotherapy" />}
         />
         <Route
-          path="/doctor/physiotherapy/:id/plan"
-          element={<PhysiotherapyPlanScreen basePath="/doctor/physiotherapy" />}
+          path="/doctor/physiotherapy/:id/:kind"
+          element={<PhysiotherapySubScreen basePath="/doctor/physiotherapy" />}
         />
       </Routes>
     </MemoryRouter>
@@ -251,19 +251,23 @@ describe("Physiotherapy Clinic", () => {
     expect(planCard).toHaveAttribute("href", "/doctor/physiotherapy/9/plan");
     expect(within(planCard).getByText("No treatment plan yet")).toBeInTheDocument();
     expect(screen.queryByLabelText("Treatment objectives")).not.toBeInTheDocument();
-    // Session records: the number follows the recorded sessions and the
-    // session date autofills with today's attendance.
-    const sessionSection = screen.getByRole("heading", { name: "Session records" }).closest("section")!;
-    fireEvent.click(within(sessionSection).getByRole("button", { name: /Add/ }));
-    expect(within(sessionSection).getByLabelText("Session number")).toHaveValue(1);
-    expect(within(sessionSection).getByLabelText("Session date")).toHaveValue(
-      new Date().toISOString().slice(0, 10)
-    );
+    // Every sub-record section is now a summary card linking to its page.
+    for (const [title, page] of [
+      ["Session records", "sessions"],
+      ["Progress monitoring", "progress"],
+      ["Equipment and assistive devices", "equipment"],
+      ["Appointments and referrals", "appointments"],
+    ] as const) {
+      const card = screen.getByRole("link", { name: new RegExp(title) });
+      expect(card).toHaveAttribute("href", `/doctor/physiotherapy/9/${page}`);
+      expect(card).toHaveClass("rch-details-link");
+    }
+    expect(screen.queryByLabelText("Session number")).not.toBeInTheDocument();
     // Complete care and Delete sit below the Appointments and referrals
     // section, with Delete below Complete care.
     const complete = screen.getByRole("button", { name: /Complete care/ });
     const remove = screen.getByRole("button", { name: /Delete/ });
-    const appointments = screen.getByRole("heading", { name: "Appointments and referrals" });
+    const appointments = screen.getByRole("link", { name: /Appointments and referrals/ });
     expect(appointments.compareDocumentPosition(complete) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(complete.compareDocumentPosition(remove) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
@@ -313,25 +317,53 @@ describe("Physiotherapy Clinic", () => {
     );
   });
 
-  it("autofills the progress and appointment forms", async () => {
-    mocks.apiGet.mockResolvedValue({ data: requestRow() });
-    renderAt("/doctor/physiotherapy/9");
+  it("shows session records on their own page with continued numbering", async () => {
+    const session = {
+      id: 3,
+      session_number: 2,
+      session_date: "2026-12-22T00:00:00.000Z",
+      treatment_performed: "Balance exercises",
+      child_response: "good",
+      attendance: "attended",
+    };
+    mocks.apiGet.mockResolvedValue({
+      data: requestRow({ child: childRow({ sessions: [session] }) }),
+    });
+    renderAt("/doctor/physiotherapy/9/sessions");
 
-    expect(await screen.findByRole("heading", { name: "Baby Juma", level: 1 })).toBeInTheDocument();
-    await waitFor(() =>
-      expect(screen.getByLabelText("Chief complaint")).toHaveValue("Cannot walk without support")
+    expect(await screen.findByRole("heading", { name: "Session records", level: 1 })).toBeInTheDocument();
+    expect(screen.getByText("Balance exercises")).toBeInTheDocument();
+    expect(screen.getByText("2026-12-22")).toBeInTheDocument();
+    // The next session number follows the saved ones and the date is today.
+    fireEvent.click(screen.getByRole("button", { name: /Add/ }));
+    expect(screen.getByLabelText("Session number")).toHaveValue(3);
+    expect(screen.getByLabelText("Session date")).toHaveValue(
+      new Date().toISOString().slice(0, 10)
     );
-    const today = new Date().toISOString().slice(0, 10);
+  });
 
-    const progress = screen.getByRole("heading", { name: "Progress monitoring" }).closest("section")!;
-    fireEvent.click(within(progress).getByRole("button", { name: /Add/ }));
-    expect(within(progress).getByLabelText("Assessment date")).toHaveValue(today);
+  it("autofills the progress review date", async () => {
+    mocks.apiGet.mockResolvedValue({ data: requestRow() });
+    renderAt("/doctor/physiotherapy/9/progress");
 
-    const appointments = screen
-      .getByRole("heading", { name: "Appointments and referrals" })
-      .closest("section")!;
-    fireEvent.click(within(appointments).getByRole("button", { name: /Add/ }));
-    expect(within(appointments).getByLabelText("Assigned therapist")).toHaveValue("Amina Hassan");
-    expect(within(appointments).getByLabelText("Referral department")).toHaveValue("Physiotherapy");
+    expect(
+      await screen.findByRole("heading", { name: "Progress monitoring", level: 1 })
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Add/ }));
+    expect(screen.getByLabelText("Assessment date")).toHaveValue(
+      new Date().toISOString().slice(0, 10)
+    );
+  });
+
+  it("autofills the appointment therapist and referral department", async () => {
+    mocks.apiGet.mockResolvedValue({ data: requestRow() });
+    renderAt("/doctor/physiotherapy/9/appointments");
+
+    expect(
+      await screen.findByRole("heading", { name: "Appointments and referrals", level: 1 })
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Add/ }));
+    expect(screen.getByLabelText("Assigned therapist")).toHaveValue("Amina Hassan");
+    expect(screen.getByLabelText("Referral department")).toHaveValue("Physiotherapy");
   });
 });

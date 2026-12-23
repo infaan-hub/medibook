@@ -16,6 +16,7 @@ import { apiGet, apiPost } from "../api/client";
 import { Button, Card, EmptyState, ErrorState, Skeleton } from "../components/ui";
 import { useSession, useToast } from "../state/app-context";
 import { useRealtimeSync } from "../realtime/socket";
+import { rchDay } from "./rch-shared";
 
 /* ------------------------------- helpers ---------------------------------- */
 
@@ -316,6 +317,73 @@ const SUB_KEYS: Record<string, string> = {
   equipment: "equipment",
   appointment: "appointments",
 };
+
+/** URL segment of each sub-record page, e.g. /:id/sessions. */
+const SUB_PAGES: Record<string, string> = {
+  plan: "plan",
+  session: "sessions",
+  progress: "progress",
+  equipment: "equipment",
+  appointment: "appointments",
+};
+
+const PAGE_KINDS: Record<string, string> = Object.fromEntries(
+  Object.entries(SUB_PAGES).map(([kind, page]) => [page, kind])
+);
+
+/** One-line summary shown on the record page card of each section. */
+const SUB_SUMMARY: Record<string, (rows: any[]) => string> = {
+  plan: (rows) =>
+    rows.length ? rows.map((row) => row.plan_number || `#${row.id}`).join(" · ") : "No treatment plan yet",
+  session: (rows) =>
+    rows.length
+      ? rows
+          .map((row) => `Session ${row.session_number ?? row.id}${row.session_date ? ` · ${rchDay(row.session_date)}` : ""}`)
+          .join(" · ")
+      : "No session records yet",
+  progress: (rows) =>
+    rows.length
+      ? rows.map((row) => (row.assessment_date ? rchDay(row.assessment_date) : `#${row.id}`)).join(" · ")
+      : "No progress reviews yet",
+  equipment: (rows) =>
+    rows.length
+      ? rows
+          .map((row) =>
+            [row.equipment_name, row.prescription_date ? rchDay(row.prescription_date) : ""]
+              .filter(Boolean)
+              .join(" · ") || `#${row.id}`
+          )
+          .join(" · ")
+      : "No equipment yet",
+  appointment: (rows) =>
+    rows.length
+      ? rows.map((row) => (row.appointment_date ? rchDay(row.appointment_date) : `#${row.id}`)).join(" · ")
+      : "No appointments yet",
+};
+
+/** Values prefilled when a sub-record add form is opened. */
+function subDefaults(kind: string, request: any, child: any, user: any): Record<string, string> | undefined {
+  if (kind === "plan") {
+    return {
+      plan_number: nextPlanNumber(child?.plans ?? []),
+      physiotherapist: physiotherapistName(request, user),
+    };
+  }
+  if (kind === "session") {
+    return {
+      session_number: nextSessionNumber(child?.sessions ?? []),
+      session_date: todayIso(),
+    };
+  }
+  if (kind === "progress") return { assessment_date: todayIso() };
+  if (kind === "appointment") {
+    return {
+      assigned_therapist: physiotherapistName(request, user),
+      referral_department: referralDepartment(child),
+    };
+  }
+  return undefined;
+}
 
 /* ------------------------------ field inputs ------------------------------ */
 
@@ -909,56 +977,20 @@ export function PhysiotherapyDetailScreen({ basePath }: { basePath: string }) {
               )}
             </section>
 
-            <Link
-              to={`${basePath}/${request.id}/plan`}
-              className="rch-clinic-row rch-details-link"
-            >
-              <ClipboardCheck size={18} />
-              <div className="rch-clinic-row__main">
-                <strong>Treatment plan</strong>
-                <small>
-                  {(child.plans ?? []).length > 0
-                    ? (child.plans ?? [])
-                        .map((plan: any) => plan.plan_number || `#${plan.id}`)
-                        .join(" · ")
-                    : "No treatment plan yet"}
-                </small>
-              </div>
-              <span className="rch-hint">View detail</span>
-              <ChevronRight size={16} />
-            </Link>
-
-            {(["session", "progress", "equipment", "appointment"] as const).map((kind) => (
-              <SubRecordSection
+            {(["plan", "session", "progress", "equipment", "appointment"] as const).map((kind) => (
+              <Link
                 key={kind}
-                title={SUB_TITLES[kind]}
-                fields={SUB_FIELDS[kind].map((field) =>
-                  kind === "session" && field.key === "plan_id"
-                    ? { ...field, options: (child.plans ?? []).map((plan: any) => String(plan.id)) }
-                    : field
-                )}
-                rows={child[SUB_KEYS[kind]] ?? []}
-                defaults={
-                  kind === "session"
-                    ? {
-                        // The session number follows the recorded sessions
-                        // and the session date is today's attendance.
-                        session_number: nextSessionNumber(child.sessions ?? []),
-                        session_date: todayIso(),
-                      }
-                    : kind === "progress"
-                      ? { assessment_date: todayIso() }
-                      : kind === "appointment"
-                        ? {
-                            assigned_therapist: physiotherapistName(request, user),
-                            referral_department: referralDepartment(child),
-                          }
-                        : undefined
-                }
-                readOnly={!editable}
-                onAdd={editable ? (data) => post("add_sub", { kind, ...data }) : undefined}
-                onDelete={editable ? (subId) => post("delete_sub", { kind, sub_id: subId }) : undefined}
-              />
+                to={`${basePath}/${request.id}/${SUB_PAGES[kind]}`}
+                className="rch-clinic-row rch-details-link"
+              >
+                <ClipboardCheck size={18} />
+                <div className="rch-clinic-row__main">
+                  <strong>{SUB_TITLES[kind]}</strong>
+                  <small>{SUB_SUMMARY[kind](child[SUB_KEYS[kind]] ?? [])}</small>
+                </div>
+                <span className="rch-hint">View detail</span>
+                <ChevronRight size={16} />
+              </Link>
             ))}
           </div>
         )}
@@ -1124,18 +1156,20 @@ export function PhysiotherapyInfoScreen({ basePath }: { basePath: string }) {
   );
 }
 
-/* ------------------------------ treatment plan ---------------------------- */
+/* ------------------------------ sub-records ------------------------------- */
 
 /**
- * All treatment plans of one child, with their saved data and Delete. The
- * record page only shows the plan IDs and links here.
+ * One sub-record page of a child (treatment plan, session records, progress
+ * monitoring, equipment or appointments): all saved data, Delete and the add
+ * form. The record page only shows a summary card linking here.
  */
-export function PhysiotherapyPlanScreen({ basePath }: { basePath: string }) {
+export function PhysiotherapySubScreen({ basePath }: { basePath: string }) {
   const params = useParams();
   const navigate = useNavigate();
   const { user } = useSession();
   const { notify } = useToast();
   const id = Number(params.id);
+  const kind = PAGE_KINDS[String(params.kind ?? "")] ?? "";
   const [request, setRequest] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -1158,6 +1192,7 @@ export function PhysiotherapyPlanScreen({ basePath }: { basePath: string }) {
     void load();
   }, [load]);
 
+  if (!kind) return <Navigate to={`${basePath}/${id}`} replace />;
   if (loading) {
     return (
       <div className="page admin-form-page">
@@ -1181,7 +1216,7 @@ export function PhysiotherapyPlanScreen({ basePath }: { basePath: string }) {
       const res = await apiPost<any>(`/physiotherapy/?action=${action}`, { id, ...extra });
       if (res?.data) setRequest(res.data);
     } catch (e: any) {
-      notify("error", e?.message || "Could not update the treatment plan.");
+      notify("error", e?.message || "Could not update the record.");
     }
   }
 
@@ -1190,7 +1225,7 @@ export function PhysiotherapyPlanScreen({ basePath }: { basePath: string }) {
       <div className="doctor-page-header">
         <div>
           <p className="doctor-eyebrow">Physiotherapy record #{request.id}</p>
-          <h1>Treatment plan</h1>
+          <h1>{SUB_TITLES[kind]}</h1>
           <p>{patientName(request)}</p>
         </div>
         <div className="doctor-header-actions">
@@ -1205,16 +1240,17 @@ export function PhysiotherapyPlanScreen({ basePath }: { basePath: string }) {
           <p className="rch-empty">No child information recorded yet.</p>
         ) : (
           <SubRecordSection
-            title="Treatment plan"
-            fields={SUB_FIELDS.plan}
-            rows={child.plans ?? []}
-            defaults={{
-              plan_number: nextPlanNumber(child.plans ?? []),
-              physiotherapist: physiotherapistName(request, user),
-            }}
+            title={SUB_TITLES[kind]}
+            fields={SUB_FIELDS[kind].map((field) =>
+              kind === "session" && field.key === "plan_id"
+                ? { ...field, options: (child.plans ?? []).map((plan: any) => String(plan.id)) }
+                : field
+            )}
+            rows={child[SUB_KEYS[kind]] ?? []}
+            defaults={subDefaults(kind, request, child, user)}
             readOnly={!editable}
-            onAdd={editable ? (data) => post("add_sub", { kind: "plan", ...data }) : undefined}
-            onDelete={editable ? (subId) => post("delete_sub", { kind: "plan", sub_id: subId }) : undefined}
+            onAdd={editable ? (data) => post("add_sub", { kind, ...data }) : undefined}
+            onDelete={editable ? (subId) => post("delete_sub", { kind, sub_id: subId }) : undefined}
           />
         )}
       </Card>
