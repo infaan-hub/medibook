@@ -215,7 +215,8 @@ describe("RCH clinic request page", () => {
     expect(screen.queryByRole("link", { name: "Personal" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "History" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Save record/ })).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Open record/ })).toHaveAttribute("href", "/rch/4");
+    // The old /rch/:id record workspace was removed with its Open record link.
+    expect(screen.queryByRole("link", { name: /Open record/ })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Complete care/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /View RCH4 card/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Download RCH4 card/ })).toBeInTheDocument();
@@ -1105,6 +1106,48 @@ describe("RCH clinic record section pages", () => {
     expect(await screen.findByRole("heading", { name: "Danger signs", level: 1 })).toBeInTheDocument();
     expect(screen.getByText("Vaginal bleeding")).toBeInTheDocument();
     expect(screen.getByLabelText("Health education notes")).toBeInTheDocument();
+  });
+
+  it("edits the clinical assessment and healthcare worker sections", async () => {
+    mocks.apiGet.mockResolvedValue({
+      data: requestRow({
+        record: {
+          id: 31,
+          request_id: 4,
+          anc_number: "Anc34",
+          full_name: "tertr",
+          doctor_assessment: "Mild anaemia",
+          referral_required: false,
+          healthcare_worker_name: "Nurse Fatma",
+        },
+      }),
+    });
+    renderAt("/doctor/rch/clinic/4/clinical");
+
+    expect(
+      await screen.findByRole("heading", { name: "Clinical assessment and plan", level: 1 })
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Doctor's assessment / diagnosis")).toHaveValue("Mild anaemia");
+    expect(screen.getByLabelText("Healthcare worker name")).toHaveValue("Nurse Fatma");
+    // Referral details appear only when a referral is required.
+    expect(screen.queryByLabelText("Referral details")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("radio", { name: "Yes" }));
+    fireEvent.change(screen.getByLabelText("Referral details"), {
+      target: { value: "Refer to Mnazi Mmoja Hospital" },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Save record/ }));
+    await waitFor(() => expect(mocks.apiPost).toHaveBeenCalled());
+    const [url, payload] = mocks.apiPost.mock.calls[0];
+    expect(url).toBe("/rch/?action=update_record");
+    expect(payload).toEqual(
+      expect.objectContaining({
+        id: 4,
+        doctor_assessment: "Mild anaemia",
+        referral_required: true,
+        referral_details: "Refer to Mnazi Mmoja Hospital",
+      })
+    );
   });
 
   it("renders the coordinator section pages under the coordinator path", async () => {

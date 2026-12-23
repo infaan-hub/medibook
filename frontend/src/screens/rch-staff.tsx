@@ -606,11 +606,6 @@ export function RchRequestCard({
       )}
 
       <div className="rch-actions">
-        {r.status !== "pending" && (
-          <Link to={`/rch/${r.id}`} className="doctor-outline-button">
-            <FileText size={16} /> {t("rch.openRecord")}
-          </Link>
-        )}
         {r.status === "accepted" && (
           <Button variant="secondary" loading={completing} onClick={() => void complete()}>
             <CheckCircle2 size={16} /> {t("rch.completeRequest")}

@@ -27,6 +27,7 @@ import { RchRecordDetails, RchRequestCard, type StaffRole } from "./rch-staff";
 import {
   RCH_RECORD_SECTIONS,
   RchAncVisitRecord,
+  RchClinicalRecordForm,
   RchInitialAntenatalForm,
   RchMotherInformationCard,
   RchRecordEditor,
@@ -452,6 +453,8 @@ export function RchClinicSectionScreen({ basePath }: { basePath: string }) {
       <Card className="admin-table-card">
         {sectionDef.slug === "initial" ? (
           <RchInitialAntenatalForm request={request} onChanged={() => void load(true)} />
+        ) : sectionDef.slug === "clinical" ? (
+          <RchClinicalRecordForm request={request} onChanged={() => void load(true)} />
         ) : (
           <RchRecordEditor
             key={sectionDef.tab}

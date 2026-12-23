@@ -349,8 +349,15 @@ export function RchRegisterScreen() {
         // ignore
       }
       notify("success", t("rch.wizard.registered", { id: res?.data?.id ?? "" }));
-      // The record home shows the registered mother and the 6–9 section links.
-      navigate(`/rch/${res.data.id}`);
+      // Open the registered record on the role's clinic page.
+      const recordId = res.data.id;
+      navigate(
+        user?.role === "coordinator"
+          ? `/coordinator/rch/clinic/${recordId}`
+          : user?.role === "admin"
+            ? "/admin/rch"
+            : `/doctor/rch/clinic/${recordId}`
+      );
     } catch (e: any) {
       setError(e?.message || t("rch.registerError"));
     } finally {

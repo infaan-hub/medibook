@@ -2,7 +2,7 @@
  * /rch and the /rch/new ANC-RCH4 registration wizard:
  *  - /rch routes each role to its RCH home (patients to the MCH Clinic);
  *  - the wizard auto-advances once a step's required fields are filled;
- *  - the final step registers the request + record and opens /rch/:id/lab;
+ *  - the final step registers the request + record and opens the clinic record;
  *  - patients are redirected from the staff register form.
  */
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -44,7 +44,7 @@ function renderAt(path: string) {
       <Routes>
         <Route path="/rch" element={<p>rch clinic list</p>} />
         <Route path="/rch/new/*" element={<RchRegisterScreen />} />
-        <Route path="/rch/:id/*" element={<p>record page</p>} />
+        <Route path="/doctor/rch/clinic/:id" element={<p>clinic record page</p>} />
         <Route path="/mch-clinic" element={<p>mch clinic home</p>} />
         <Route path="/mch-clinic/request" element={<p>mch request form</p>} />
       </Routes>
@@ -218,7 +218,7 @@ describe("/rch/new registration wizard", () => {
     ]) {
       expect(payload).not.toHaveProperty(key);
     }
-    expect(await screen.findByText("record page")).toBeInTheDocument();
+    expect(await screen.findByText("clinic record page")).toBeInTheDocument();
     expect(sessionStorage.getItem(STORAGE_KEY)).toBeNull();
   });
 

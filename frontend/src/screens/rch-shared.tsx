@@ -24,7 +24,7 @@ import {
 } from "lucide-react";
 import { apiPost } from "../api/client";
 import { Button } from "../components/ui";
-import { useToast } from "../state/app-context";
+import { useSession, useToast } from "../state/app-context";
 
 export type RchTranslate = (key: string, options?: Record<string, unknown>) => string;
 
@@ -47,6 +47,7 @@ export const RCH_RECORD_SECTIONS = [
   { slug: "visits", tab: "g", labelKey: "rch.tabs.g", icon: CalendarClock },
   { slug: "plan", tab: "h", labelKey: "rch.tabs.h", icon: ClipboardList },
   { slug: "danger", tab: "i", labelKey: "rch.tabs.i", icon: AlertTriangle },
+  { slug: "clinical", tab: null, labelKey: "rch.planTitle", icon: ClipboardList },
 ] as const;
 
 export function rchSectionLabel(
@@ -466,6 +467,21 @@ const VISIT_GA_KEY = "gestational_age_weeks";
 
 /** ANC 1 only records the next appointment date that closes the first visit. */
 const FIRST_VISIT_FIELDS: FieldDef[] = [{ key: "next_appointment_date", kind: "date" }];
+
+/** Section J: clinical assessment and plan. */
+const CLINICAL_PLAN_FIELDS: FieldDef[] = [
+  { key: "doctor_assessment", kind: "textarea", wide: true },
+  { key: "advice_health_education", kind: "textarea", wide: true },
+  { key: "next_anc_date", kind: "date" },
+];
+const REFERRAL_DETAILS_FIELD: FieldDef = { key: "referral_details", kind: "textarea", wide: true };
+
+/** Section K: healthcare worker confirmation. */
+const CLINICAL_WORKER_FIELDS: FieldDef[] = [
+  { key: "healthcare_worker_name" },
+  { key: "professional_registration_number" },
+  { key: "clinical_notes", kind: "textarea", wide: true },
+];
 
 const LAB_STATUS_OPTIONS = [
   { value: "not_done", labelKey: "rch.options.labNotDone" },
@@ -1270,6 +1286,142 @@ export function RchAncVisitRecord({
           </Button>
         </div>
       )}
+    </div>
+  );
+}
+
+/* ------------------------ clinical assessment (J/K) ----------------------- */
+
+/**
+ * Clinical assessment and plan (J) and healthcare worker confirmation (K).
+ * These sections were only editable from the old record workspace, so they
+ * keep their own section page in the clinic record.
+ */
+export function RchClinicalRecordForm({
+  request,
+  onChanged,
+}: {
+  request: any;
+  onChanged: () => void;
+}) {
+  const { t } = useTranslation();
+  const { notify } = useToast();
+  const { user } = useSession();
+  const record = request.record ?? {};
+  const [form, setForm] = useState<Record<string, string | boolean>>(() => {
+    const next: Record<string, string | boolean> = {};
+    for (const field of [...CLINICAL_PLAN_FIELDS, REFERRAL_DETAILS_FIELD, ...CLINICAL_WORKER_FIELDS]) {
+      const value = record?.[field.key];
+      next[field.key] =
+        field.kind === "date" ? rchDay(value) : value === null || value === undefined ? "" : String(value);
+    }
+    next.referral_required = Boolean(record?.referral_required);
+    if (!next.healthcare_worker_name && user) {
+      next.healthcare_worker_name = `${user.first_name ?? ""} ${user.last_name ?? ""}`.trim();
+    }
+    return next;
+  });
+  const [saving, setSaving] = useState(false);
+
+  function update(key: string, value: string | boolean) {
+    setForm((current) => ({ ...current, [key]: value }));
+  }
+
+  async function save() {
+    setSaving(true);
+    try {
+      const payload = {
+        id: request.id,
+        ...Object.fromEntries(
+          [...CLINICAL_PLAN_FIELDS, REFERRAL_DETAILS_FIELD, ...CLINICAL_WORKER_FIELDS].map((field) => [
+            field.key,
+            form[field.key],
+          ])
+        ),
+        referral_required: Boolean(form.referral_required),
+      };
+      await apiPost("/rch/?action=update_record", payload);
+      notify("success", t("rch.recordSaved"));
+      onChanged();
+    } catch (e: any) {
+      notify("error", e?.message || t("rch.recordSaveError"));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const idPrefix = `rch-clinical-${request.id}`;
+
+  return (
+    <div className="rch-editor">
+      <div className="rch-form-stack">
+        <section className="rch-section">
+          <SectionHead letter="J" title={t("rch.planTitle")} />
+          <div className="rch-form-grid">
+            {CLINICAL_PLAN_FIELDS.slice(0, 2).map((field) => (
+              <EditorField
+                key={field.key}
+                field={field}
+                value={form[field.key]}
+                onChange={(value) => update(field.key, value)}
+                idPrefix={idPrefix}
+              />
+            ))}
+            <fieldset className="admin-field admin-field--wide rch-referral">
+              <legend>{t("rch.referralRequired")}</legend>
+              {(["no", "yes"] as const).map((value) => (
+                <label key={value} className="rch-check">
+                  <input
+                    type="radio"
+                    name={`${idPrefix}-referral`}
+                    value={value}
+                    checked={Boolean(form.referral_required) === (value === "yes")}
+                    onChange={() => update("referral_required", value === "yes")}
+                  />
+                  <span>{value === "yes" ? t("rch.yes") : t("rch.no")}</span>
+                </label>
+              ))}
+            </fieldset>
+            {form.referral_required && (
+              <EditorField
+                field={REFERRAL_DETAILS_FIELD}
+                value={form[REFERRAL_DETAILS_FIELD.key]}
+                onChange={(value) => update(REFERRAL_DETAILS_FIELD.key, value)}
+                idPrefix={idPrefix}
+              />
+            )}
+            <EditorField
+              field={CLINICAL_PLAN_FIELDS[2]}
+              value={form[CLINICAL_PLAN_FIELDS[2].key]}
+              onChange={(value) => update(CLINICAL_PLAN_FIELDS[2].key, value)}
+              idPrefix={idPrefix}
+            />
+          </div>
+        </section>
+
+        <section className="rch-section">
+          <SectionHead letter="K" title={t("rch.docTitle")} />
+          <p className="rch-hint">{t("rch.docHint")}</p>
+          <div className="rch-form-grid">
+            {CLINICAL_WORKER_FIELDS.map((field) => (
+              <EditorField
+                key={field.key}
+                field={field}
+                value={form[field.key]}
+                onChange={(value) => update(field.key, value)}
+                idPrefix={idPrefix}
+              />
+            ))}
+          </div>
+        </section>
+      </div>
+
+      <div className="rch-form__foot">
+        <small>{t("rch.recordSaveHint")}</small>
+        <Button type="button" loading={saving} onClick={() => void save()}>
+          <Save size={16} /> {t("rch.saveRecord")}
+        </Button>
+      </div>
     </div>
   );
 }

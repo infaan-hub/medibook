@@ -148,7 +148,6 @@ const RchClinicRecordDetailsScreen = lazyWithRetry(() => import("./screens/rch-c
 const RchClinicSectionScreen = lazyWithRetry(() => import("./screens/rch-clinic").then((m) => ({ default: m.RchClinicSectionScreen })));
 const RchClinicAncScreen = lazyWithRetry(() => import("./screens/rch-clinic").then((m) => ({ default: m.RchClinicAncScreen })));
 const RchRegisterScreen = lazyWithRetry(() => import("./screens/rch-register").then((m) => ({ default: m.RchRegisterScreen })));
-const RchRecordScreen = lazyWithRetry(() => import("./screens/rch-record").then((m) => ({ default: m.RchRecordScreen })));
 const SpecialtyListPage = lazyWithRetry(() => import("./screens").then((m) => ({ default: m.SpecialtyListPage })));
 const SpecialtyDetailPage = lazyWithRetry(() => import("./screens").then((m) => ({ default: m.SpecialtyDetailPage })));
 const HospitalListPage = lazyWithRetry(() => import("./screens").then((m) => ({ default: m.HospitalListPage })));
@@ -342,12 +341,10 @@ export default function App() {
 <Route path="/mch-clinic/request" element={<Navigate to="/mch-clinic" replace />} />
 <Route path="/mch-clinic/success" element={<Navigate to="/mch-clinic" replace />} />
 {/* /rch → the user's RCH home (the clinic list lives under each staff
-    role path); /rch/new/* → the 4-step ANC-RCH4 registration wizard;
-    /rch/:id/* → one mother's record (mif, lab, med, plan, worker
-    confirmation, mch). */}
+    role path); /rch/new/* → the 4-step ANC-RCH4 registration wizard. The
+    record itself is maintained on the clinic pages under each role. */}
 <Route path="/rch" element={<RchEntryRedirect />} />
 <Route path="/rch/new/*" element={<RchRegisterScreen />} />
-<Route path="/rch/:id/*" element={<RchRecordScreen />} />
                 <Route path="/appointments/:id" element={<AppointmentDetailScreen />} />
                 <Route path="/appointments/:id/reschedule" element={<RequirePatient><RescheduleScreen /></RequirePatient>} />
                 {/* First-login setup: gates every other /doctor/* route until
