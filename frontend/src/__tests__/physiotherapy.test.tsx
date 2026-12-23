@@ -132,13 +132,16 @@ describe("Physiotherapy Clinic", () => {
 
     await screen.findByRole("option", { name: /Salma Juma/ });
     fireEvent.change(screen.getByLabelText("Existing patient account"), { target: { value: "7" } });
-    fireEvent.change(screen.getByLabelText("Existing hospital number"), { target: { value: "H-0007" } });
+    // The hospital number, measurements and notes are filled later on the record.
+    for (const label of ["Existing hospital number", "Weight (kg)", "Height / length (cm)", "Medical history", "Diagnosis"]) {
+      expect(screen.queryByLabelText(label)).not.toBeInTheDocument();
+    }
     fireEvent.click(screen.getByRole("button", { name: /Register record/ }));
 
     await waitFor(() =>
       expect(mocks.apiPost).toHaveBeenCalledWith(
         "/physiotherapy/?action=register",
-        expect.objectContaining({ patient_id: "7", patient_ref: "H-0007", full_name: "Salma Juma" })
+        expect.objectContaining({ patient_id: "7", full_name: "Salma Juma" })
       )
     );
   });

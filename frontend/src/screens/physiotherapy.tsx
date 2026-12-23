@@ -74,7 +74,11 @@ function displayValue(field: FormField, value: unknown): string {
 
 /* ------------------------------ form fields ------------------------------- */
 
-const REGISTRATION_FIELDS: FormField[] = [
+/**
+ * Child information maintained on the clinic record. Registration only asks
+ * the fields in REGISTER_FIELDS below; the rest are filled later on the record.
+ */
+const CHILD_INFO_FIELDS: FormField[] = [
   { key: "patient_ref", label: "Existing hospital number" },
   { key: "full_name", label: "Child's full name" },
   { key: "date_of_birth", label: "Date of birth", kind: "date" },
@@ -95,6 +99,12 @@ const REGISTRATION_FIELDS: FormField[] = [
   { key: "medical_history", label: "Medical history", kind: "textarea", wide: true, compact: true },
   { key: "diagnosis", label: "Diagnosis", kind: "textarea", wide: true, compact: true },
 ];
+
+/** Registration asks only these fields; measurements and notes come later. */
+const REGISTER_LATER_KEYS = ["patient_ref", "weight_kg", "height_cm", "medical_history", "diagnosis"];
+const REGISTER_FIELDS = CHILD_INFO_FIELDS.filter(
+  (field) => !REGISTER_LATER_KEYS.includes(field.key)
+);
 
 const ASSESSMENT_FIELDS: FormField[] = [
   { key: "chief_complaint", label: "Chief complaint", kind: "textarea", wide: true },
@@ -580,7 +590,7 @@ export function PhysiotherapyRegisterScreen() {
               <h3>Child information</h3>
             </div>
             <div className="rch-form-grid">
-              {REGISTRATION_FIELDS.map((field) => (
+              {REGISTER_FIELDS.map((field) => (
                 <FieldInput
                   key={field.key}
                   field={field}
@@ -645,7 +655,7 @@ export function PhysiotherapyDetailScreen({ basePath }: { basePath: string }) {
       return;
     }
     const next: Record<string, string> = {};
-    for (const field of [...REGISTRATION_FIELDS, ...ASSESSMENT_FIELDS]) {
+    for (const field of [...CHILD_INFO_FIELDS, ...ASSESSMENT_FIELDS]) {
       const value = request.child[field.key];
       next[field.key] =
         value === null || value === undefined
@@ -761,7 +771,7 @@ export function PhysiotherapyDetailScreen({ basePath }: { basePath: string }) {
                 <h3>Child information and physiotherapy assessment</h3>
               </div>
               <div className="rch-form-grid">
-                {[...REGISTRATION_FIELDS, ...ASSESSMENT_FIELDS].map((field) => (
+                {[...CHILD_INFO_FIELDS, ...ASSESSMENT_FIELDS].map((field) => (
                   <FieldInput
                     key={field.key}
                     field={field}
@@ -885,7 +895,7 @@ export function PhysiotherapyPatientScreen() {
             <p className="rch-hint">The clinic is completing the registration. The record appears once it is accepted.</p>
           ) : r.child ? (
             <div className="rch-form-stack">
-              <RecordGrid fields={REGISTRATION_FIELDS} data={r.child} />
+              <RecordGrid fields={CHILD_INFO_FIELDS} data={r.child} />
               <RecordGrid fields={ASSESSMENT_FIELDS} data={r.child} />
               {(["plan", "session", "progress", "equipment", "appointment"] as const).map((kind) => (
                 <SubRecordSection
