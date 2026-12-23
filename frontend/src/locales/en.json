@@ -1843,6 +1843,7 @@
     "firstVisitClosed": "The first visit is closed. Add the next ANC visit for the follow-up.",
     "visitClosedHint": "This visit is closed. Its saved information is read-only; open the next ANC visit for the follow-up.",
     "openVisit": "Open visit",
+    "createVisit": "Create new visit",
     "ancVisitsDesc": "Open, record and close each ANC visit.",
     "saveAndCloseVisit": "Save & close visit",
     "initialSavedSectionsHint": "Information saved in the other RCH4 sections appears here read-only.",

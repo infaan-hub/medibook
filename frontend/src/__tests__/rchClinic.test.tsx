@@ -750,6 +750,51 @@ describe("RCH clinic record section pages", () => {
     expect(mocks.apiPost).not.toHaveBeenCalledWith("/rch/?action=update_visit", expect.anything());
   });
 
+  it("creates the next ANC visit with Create new visit even before the next appointment date", async () => {
+    const closed = requestRow({
+      record: {
+        id: 31,
+        request_id: 4,
+        anc_number: "Anc34",
+        full_name: "tertr",
+        visits: [visitRow({ id: 4, visit_number: 2, next_appointment_date: "2999-01-01" })],
+      },
+    });
+    const opened = requestRow({
+      record: {
+        id: 31,
+        request_id: 4,
+        anc_number: "Anc34",
+        full_name: "tertr",
+        visits: [
+          visitRow({ id: 4, visit_number: 2, next_appointment_date: "2999-01-01" }),
+          visitRow({
+            id: 5,
+            visit_number: 3,
+            visit_date: "2026-12-23",
+            next_appointment_date: null,
+          }),
+        ],
+      },
+    });
+    mocks.apiGet.mockResolvedValueOnce({ data: closed }).mockResolvedValue({ data: opened });
+    renderAt("/doctor/rch/clinic/4/visits");
+
+    fireEvent.click(await screen.findByRole("button", { name: /Create new visit/ }));
+    // The next ANC visit is established with today as its visit date, even
+    // though the next appointment date is far in the future.
+    await waitFor(() =>
+      expect(mocks.apiPost).toHaveBeenCalledWith("/rch/?action=add_visit", { id: 4 })
+    );
+    expect(await screen.findByText("ANC 3")).toBeInTheDocument();
+    // ANC 2 is not reopened: it stays closed with its next appointment date.
+    expect(mocks.apiPost).not.toHaveBeenCalledWith(
+      "/rch/?action=update_visit",
+      expect.anything()
+    );
+    expect(screen.getByText("Closed")).toBeInTheDocument();
+  });
+
   it("reopens the closed visit for editing before the next appointment date", async () => {
     const closed = requestRow({
       record: {

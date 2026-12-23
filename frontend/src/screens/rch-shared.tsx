@@ -1504,6 +1504,24 @@ function RchVisitsPanel({ request, onChanged }: { request: any; onChanged: () =>
   const due = Boolean(nextDue) && nextDue <= today;
   const reopenedVisit = visits.find((visit: any) => visit.id === reopenedId) ?? null;
 
+  // Establish the next ANC visit (ANC 3 after a closed ANC 2). The backend
+  // dates it with today, so it stands in for the next appointment even before
+  // that appointment day.
+  const createNextVisit = useCallback(async () => {
+    if (creatingRef.current) return;
+    creatingRef.current = true;
+    setCreating(true);
+    try {
+      await apiPost("/rch/?action=add_visit", { id: request.id });
+      onChanged();
+    } catch (e: any) {
+      notify("error", e?.message || t("rch.visitAddError"));
+    } finally {
+      creatingRef.current = false;
+      setCreating(false);
+    }
+  }, [request.id, onChanged, notify, t]);
+
   // Before the next appointment day the latest closed visit is reopened for
   // editing ("free and clear", ready to use): its next appointment date is
   // cleared on the server so the visit stays open even if the page is left.
@@ -1525,18 +1543,13 @@ function RchVisitsPanel({ request, onChanged }: { request: any; onChanged: () =>
       }
       return;
     }
-    creatingRef.current = true;
-    setCreating(true);
-    try {
-      await apiPost("/rch/?action=add_visit", { id: request.id });
-      onChanged();
-    } catch (e: any) {
-      notify("error", e?.message || t("rch.visitAddError"));
-    } finally {
-      creatingRef.current = false;
-      setCreating(false);
-    }
-  }, [openVisit, latestVisit, due, request.id, onChanged, notify, t]);
+    await createNextVisit();
+  }, [openVisit, latestVisit, due, request.id, onChanged, notify, t, createNextVisit]);
+
+  const createNewVisit = useCallback(async () => {
+    if (openVisit) return;
+    await createNextVisit();
+  }, [openVisit, createNextVisit]);
 
   return (
     <div className="rch-visits">
@@ -1560,9 +1573,12 @@ function RchVisitsPanel({ request, onChanged }: { request: any; onChanged: () =>
       {openVisit || reopenedVisit ? null : visits.length === 0 ? (
         <RchVisitAddForm requestId={request.id} nextNumber={1} onChanged={onChanged} />
       ) : (
-        <div>
+        <div className="rch-actions">
           <Button type="button" variant="secondary" loading={creating} onClick={() => void openNextVisit()}>
             <Plus size={16} /> {t("rch.openVisit")}
+          </Button>
+          <Button type="button" variant="secondary" loading={creating} onClick={() => void createNewVisit()}>
+            <Plus size={16} /> {t("rch.createVisit")}
           </Button>
         </div>
       )}
