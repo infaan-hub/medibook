@@ -68,6 +68,19 @@ function clinicRegistrationNumber(request: any): string {
   return `PHY-${year}-${String(request?.id ?? 0).padStart(5, "0")}`;
 }
 
+/**
+ * Next treatment plan ID: one higher than the highest existing plan number
+ * (or plan id), so it increments with every plan and never repeats.
+ */
+function nextPlanNumber(plans: any[]): string {
+  const highest = (plans ?? []).reduce((max: number, plan: any) => {
+    const match = /(\d+)/.exec(String(plan?.plan_number ?? ""));
+    const value = match ? Number(match[1]) : Number(plan?.id) || 0;
+    return Math.max(max, value);
+  }, 0);
+  return `PLAN-${String(highest + 1).padStart(4, "0")}`;
+}
+
 const STATUS_TONE: Record<string, string> = {
   pending: "pending",
   accepted: "accepted",
@@ -338,6 +351,7 @@ function SubRecordSection({
   fields,
   rows,
   readOnly,
+  defaults,
   onAdd,
   onDelete,
 }: {
@@ -345,12 +359,19 @@ function SubRecordSection({
   fields: FormField[];
   rows: any[];
   readOnly?: boolean;
+  /** Values prefilled when the add form is opened (e.g. the next plan ID). */
+  defaults?: Record<string, string>;
   onAdd?: (data: Record<string, string>) => Promise<void>;
   onDelete?: (id: number) => Promise<void>;
 }) {
   const [adding, setAdding] = useState(false);
   const [form, setForm] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
+
+  function toggleAdd() {
+    if (!adding && defaults) setForm(defaults);
+    setAdding((value) => !value);
+  }
 
   async function save() {
     if (!onAdd) return;
@@ -370,7 +391,7 @@ function SubRecordSection({
         <h3>{title}</h3>
         <span className="rch-hint">{rows.length} recorded</span>
         {!readOnly && (
-          <Button type="button" variant="secondary" onClick={() => setAdding((value) => !value)}>
+          <Button type="button" variant="secondary" onClick={toggleAdd}>
             <Plus size={15} /> {adding ? "Cancel" : "Add"}
           </Button>
         )}
@@ -781,7 +802,10 @@ export function PhysiotherapyDetailScreen({ basePath }: { basePath: string }) {
       </div>
 
       <Card className="admin-table-card">
-        <div className="rch-actions" style={{ marginBottom: 14 }}>
+        <div
+          className="rch-actions"
+          style={{ marginBottom: 14, flexDirection: "column", alignItems: "flex-start" }}
+        >
           {request.status === "accepted" && (
             <Button variant="secondary" loading={busy} onClick={() => void post("complete")}>
               Complete care
@@ -872,6 +896,7 @@ export function PhysiotherapyDetailScreen({ basePath }: { basePath: string }) {
                     : field
                 )}
                 rows={child[SUB_KEYS[kind]] ?? []}
+                defaults={kind === "plan" ? { plan_number: nextPlanNumber(child.plans ?? []) } : undefined}
                 readOnly={!editable}
                 onAdd={editable ? (data) => post("add_sub", { kind, ...data }) : undefined}
                 onDelete={editable ? (subId) => post("delete_sub", { kind, sub_id: subId }) : undefined}

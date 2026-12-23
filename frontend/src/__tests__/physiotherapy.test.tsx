@@ -243,6 +243,8 @@ describe("Physiotherapy Clinic", () => {
     // Add a treatment plan through its sub-record section.
     const planSection = screen.getByRole("heading", { name: "Treatment plan" }).closest("section")!;
     fireEvent.click(within(planSection).getByRole("button", { name: /Add/ }));
+    // The plan ID autofills with the next sequential number.
+    expect(within(planSection).getByLabelText("Treatment plan ID")).toHaveValue("PLAN-0001");
     fireEvent.change(within(planSection).getByLabelText("Treatment objectives"), {
       target: { value: "Improve balance" },
     });
@@ -253,5 +255,9 @@ describe("Physiotherapy Clinic", () => {
         expect.objectContaining({ id: 9, kind: "plan", objectives: "Improve balance" })
       )
     );
+    // Delete is placed below Complete care.
+    const complete = screen.getByRole("button", { name: /Complete care/ });
+    const remove = screen.getByRole("button", { name: /Delete/ });
+    expect(complete.compareDocumentPosition(remove) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });
