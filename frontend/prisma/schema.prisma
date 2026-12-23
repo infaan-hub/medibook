@@ -140,6 +140,7 @@ model User {
   training_requests      TrainingRequest[]      @relation("TrainingRequests")
   psychotherapy_requests PsychotherapyRequest[] @relation("PsychotherapyRequests")
   rch_requests           RchRequest[]           @relation("RchRequests")
+  physiotherapy_requests PhysiotherapyRequest[] @relation("PhysiotherapyRequests")
   treatments             MedicalTreatment[]
   health_records         HealthRecord[]
   prescriptions          Prescription[]
@@ -267,6 +268,7 @@ model Doctor {
   training_assignments      TrainingRequest[]      @relation("TrainingDoctor")
   psychotherapy_assignments PsychotherapyRequest[] @relation("PsychotherapyDoctor")
   rch_assignments           RchRequest[]           @relation("RchDoctor")
+  physiotherapy_assignments PhysiotherapyRequest[] @relation("PhysiotherapyDoctor")
   reviews                   Review[]
   treatments                MedicalTreatment[]
   health_records            HealthRecord[]
@@ -1204,4 +1206,190 @@ model RchVisit {
   @@unique([record_id, visit_number])
   @@index([record_id])
   @@map("rch_visit")
+}
+
+/* ---------------------------- Physiotherapy Clinic ------------------------ */
+
+/// Physiotherapy Clinic request for a child. The child is an existing patient
+/// account (reused, never duplicated). Status flow: pending → accepted →
+/// completed.
+model PhysiotherapyRequest {
+  id               Int                  @id @default(autoincrement())
+  patient_id       Int
+  patient          User                 @relation("PhysiotherapyRequests", fields: [patient_id], references: [id], onDelete: Cascade)
+  doctor_id        Int?
+  doctor           Doctor?              @relation("PhysiotherapyDoctor", fields: [doctor_id], references: [id], onDelete: SetNull)
+  preferred_clinic String?
+  preferred_date   DateTime?            @db.Date
+  phone            String?              @db.VarChar(32)
+  notes            String?
+  status           String               @default("pending")
+  accepted_by_name String?
+  accepted_by_role String?
+  accepted_at      DateTime?
+  completed_at     DateTime?
+  created_at       DateTime             @default(now())
+  updated_at       DateTime             @updatedAt
+  child            PhysiotherapyChild?
+
+  @@index([status, created_at])
+  @@index([patient_id])
+  @@index([doctor_id])
+  @@map("physiotherapy_request")
+}
+
+/// The child's clinic record: registration information and the physiotherapy
+/// assessment.
+model PhysiotherapyChild {
+  id                               Int                        @id @default(autoincrement())
+  request_id                       Int                        @unique
+  request                          PhysiotherapyRequest       @relation(fields: [request_id], references: [id], onDelete: Cascade)
+  /// Existing hospital number of the child.
+  patient_ref                      String?
+  full_name                        String?
+  date_of_birth                    DateTime?                  @db.Date
+  age                              Int?
+  sex                              String?
+  weight_kg                        Float?
+  height_cm                        Float?
+  parent_name                      String?
+  guardian_phone                   String?                    @db.VarChar(32)
+  address                          String?
+  referral_source                  String?
+  referral_date                    DateTime?                  @db.Date
+  medical_history                  String?
+  diagnosis                        String?
+  chief_complaint                  String?
+  history_present_illness          String?
+  birth_history                    String?
+  developmental_history            String?
+  muscle_tone                      String?
+  muscle_strength                  String?
+  joint_movement                   String?
+  balance                          String?
+  coordination                     String?
+  posture                          String?
+  walking_pattern                  String?
+  pain_score                       Int?
+  functional_ability               String?
+  clinical_findings                String?
+  healthcare_worker_name           String?
+  professional_registration_number String?
+  created_at                       DateTime                   @default(now())
+  updated_at                       DateTime                   @updatedAt
+  plans                            PhysiotherapyPlan[]
+  sessions                         PhysiotherapySession[]
+  progress                         PhysiotherapyProgress[]
+  equipment                        PhysiotherapyEquipment[]
+  appointments                     PhysiotherapyAppointment[]
+
+  @@map("physiotherapy_child")
+}
+
+/// Individualised treatment plan for one child.
+model PhysiotherapyPlan {
+  id                 Int                  @id @default(autoincrement())
+  child_id           Int
+  child              PhysiotherapyChild   @relation(fields: [child_id], references: [id], onDelete: Cascade)
+  plan_number        String?
+  clinical_diagnosis String?
+  objectives         String?
+  method             String?
+  frequency          String?
+  duration           String?
+  start_date         DateTime?            @db.Date
+  review_date        DateTime?            @db.Date
+  physiotherapist    String?
+  status             String               @default("active")
+  created_at         DateTime             @default(now())
+  updated_at         DateTime             @updatedAt
+  sessions           PhysiotherapySession[]
+
+  @@index([child_id])
+  @@map("physiotherapy_plan")
+}
+
+/// One treatment session attended by the child.
+model PhysiotherapySession {
+  id                  Int                  @id @default(autoincrement())
+  child_id            Int
+  child               PhysiotherapyChild   @relation(fields: [child_id], references: [id], onDelete: Cascade)
+  plan_id             Int?
+  plan                PhysiotherapyPlan?   @relation(fields: [plan_id], references: [id], onDelete: SetNull)
+  session_number      Int?
+  session_date        DateTime?            @db.Date
+  treatment_performed String?
+  duration_minutes    Int?
+  child_response      String?
+  pain_before         Int?
+  pain_after          Int?
+  therapist_notes     String?
+  next_appointment    DateTime?            @db.Date
+  attendance          String?
+  created_at          DateTime             @default(now())
+  updated_at          DateTime             @updatedAt
+
+  @@index([child_id])
+  @@index([plan_id])
+  @@map("physiotherapy_session")
+}
+
+/// Progress review comparing the previous and current condition.
+model PhysiotherapyProgress {
+  id                     Int                  @id @default(autoincrement())
+  child_id               Int
+  child                  PhysiotherapyChild   @relation(fields: [child_id], references: [id], onDelete: Cascade)
+  assessment_date        DateTime?            @db.Date
+  previous_condition     String?
+  current_condition      String?
+  motor_development      String?
+  muscle_strength        String?
+  mobility               String?
+  functional_improvement String?
+  goal_achievement       String?
+  therapist_comments     String?
+  next_review            DateTime?            @db.Date
+  created_at             DateTime             @default(now())
+  updated_at             DateTime             @updatedAt
+
+  @@index([child_id])
+  @@map("physiotherapy_progress")
+}
+
+/// Equipment / assistive device prescribed to the child.
+model PhysiotherapyEquipment {
+  id                    Int                  @id @default(autoincrement())
+  child_id              Int
+  child                 PhysiotherapyChild   @relation(fields: [child_id], references: [id], onDelete: Cascade)
+  equipment_name        String?
+  equipment_type        String?
+  prescription_date     DateTime?            @db.Date
+  assigned_professional String?
+  usage_instructions    String?
+  review_date           DateTime?            @db.Date
+  status                String               @default("active")
+  created_at            DateTime             @default(now())
+  updated_at            DateTime             @updatedAt
+
+  @@index([child_id])
+  @@map("physiotherapy_equipment")
+}
+
+/// Clinic appointment / referral for the child.
+model PhysiotherapyAppointment {
+  id                  Int                  @id @default(autoincrement())
+  child_id            Int
+  child               PhysiotherapyChild   @relation(fields: [child_id], references: [id], onDelete: Cascade)
+  appointment_date    DateTime?            @db.Date
+  appointment_time    String?              @db.VarChar(8)
+  appointment_type    String?
+  assigned_therapist  String?
+  referral_department String?
+  status              String               @default("scheduled")
+  referral_notes      String?
+  created_at          DateTime             @default(now())
+  updated_at          DateTime             @updatedAt
+
+  @@index([child_id])
+  @@map("physiotherapy_appointment")
 }

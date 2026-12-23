@@ -1,0 +1,176 @@
+/**
+ * Physiotherapy Clinic screens:
+ *  - the child's patient view lists her clinic records read-only;
+ *  - the staff list opens a child under /doctor/physiotherapy/:id;
+ *  - registration reuses an existing patient account;
+ *  - the detail record saves the assessment and adds sub-records.
+ */
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+  apiGet: vi.fn(),
+  apiPost: vi.fn(),
+  notify: vi.fn(),
+  user: { current: { id: 5, role: "doctor", first_name: "Amina", last_name: "Hassan" } as Record<string, unknown> },
+}));
+
+vi.mock("../api/client", () => ({ apiGet: mocks.apiGet, apiPost: mocks.apiPost }));
+vi.mock("../state/app-context", () => ({
+  useSession: () => ({ user: mocks.user.current }),
+  useToast: () => ({ notify: mocks.notify }),
+}));
+vi.mock("../realtime/socket", () => ({ useRealtimeSync: vi.fn() }));
+
+import {
+  PhysiotherapyDetailScreen,
+  PhysiotherapyListScreen,
+  PhysiotherapyPatientScreen,
+  PhysiotherapyRegisterScreen,
+} from "../screens/physiotherapy";
+
+const T0 = new Date("2026-12-23T09:00:00.000Z");
+
+function childRow(overrides: Record<string, unknown> = {}) {
+  return {
+    id: 41,
+    request_id: 9,
+    patient_ref: "H-0007",
+    full_name: "Baby Juma",
+    sex: "female",
+    chief_complaint: "Cannot walk without support",
+    muscle_tone: "hypotonia",
+    plans: [],
+    sessions: [],
+    progress: [],
+    equipment: [],
+    appointments: [],
+    ...overrides,
+  };
+}
+
+function requestRow(overrides: Record<string, unknown> = {}) {
+  return {
+    id: 9,
+    patient_id: 7,
+    patient: { id: 7, first_name: "Salma", last_name: "Juma" },
+    status: "accepted",
+    created_at: T0,
+    updated_at: T0,
+    child: childRow(),
+    ...overrides,
+  };
+}
+
+function renderAt(path: string) {
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <Routes>
+        <Route path="/physiotherapy" element={<PhysiotherapyPatientScreen />} />
+        <Route path="/physiotherapy/new" element={<PhysiotherapyRegisterScreen />} />
+        <Route
+          path="/doctor/physiotherapy"
+          element={<PhysiotherapyListScreen basePath="/doctor/physiotherapy" />}
+        />
+        <Route
+          path="/doctor/physiotherapy/:id"
+          element={<PhysiotherapyDetailScreen basePath="/doctor/physiotherapy" />}
+        />
+      </Routes>
+    </MemoryRouter>
+  );
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  mocks.user.current = { id: 5, role: "doctor", first_name: "Amina", last_name: "Hassan" };
+  mocks.apiGet.mockResolvedValue({ data: [] });
+  mocks.apiPost.mockResolvedValue({ data: requestRow() });
+});
+
+describe("Physiotherapy Clinic", () => {
+  it("shows the child's record read-only on the patient side", async () => {
+    mocks.user.current = { id: 7, role: "patient" };
+    mocks.apiGet.mockResolvedValue({
+      data: [
+        requestRow({
+          child: childRow({
+            plans: [{ id: 1, plan_number: "P-1", objectives: "Improve balance", status: "active" }],
+          }),
+        }),
+      ],
+    });
+    renderAt("/physiotherapy");
+
+    expect(await screen.findByText("My physiotherapy records")).toBeInTheDocument();
+    expect(screen.getByText("Baby Juma")).toBeInTheDocument();
+    expect(screen.getByText("Cannot walk without support")).toBeInTheDocument();
+    expect(screen.getByText("Improve balance")).toBeInTheDocument();
+    // The patient only reads: no add/delete controls.
+    expect(screen.queryByRole("button", { name: /Add/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Delete/ })).not.toBeInTheDocument();
+  });
+
+  it("lists the clinic records and opens a child", async () => {
+    mocks.apiGet.mockResolvedValue({ data: [requestRow()] });
+    renderAt("/doctor/physiotherapy");
+
+    const row = await screen.findByRole("link", { name: /Baby Juma/ });
+    expect(row).toHaveAttribute("href", "/doctor/physiotherapy/9");
+    expect(screen.getByRole("link", { name: /Register patient/ })).toHaveAttribute(
+      "href",
+      "/physiotherapy/new"
+    );
+  });
+
+  it("registers a child on the existing patient account", async () => {
+    mocks.apiGet.mockResolvedValue({
+      data: [{ id: 7, first_name: "Salma", last_name: "Juma", username: "salma", phone: "0711222333", profile: { date_of_birth: "1996-04-11", gender: "female" } }],
+    });
+    renderAt("/physiotherapy/new");
+
+    await screen.findByRole("option", { name: /Salma Juma/ });
+    fireEvent.change(screen.getByLabelText("Existing patient account"), { target: { value: "7" } });
+    fireEvent.change(screen.getByLabelText("Existing hospital number"), { target: { value: "H-0007" } });
+    fireEvent.click(screen.getByRole("button", { name: /Register record/ }));
+
+    await waitFor(() =>
+      expect(mocks.apiPost).toHaveBeenCalledWith(
+        "/physiotherapy/?action=register",
+        expect.objectContaining({ patient_id: "7", patient_ref: "H-0007", full_name: "Salma Juma" })
+      )
+    );
+  });
+
+  it("saves the assessment and adds a treatment plan on the record", async () => {
+    mocks.apiGet.mockResolvedValue({ data: requestRow() });
+    renderAt("/doctor/physiotherapy/9");
+
+    expect(await screen.findByRole("heading", { name: "Baby Juma", level: 1 })).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Chief complaint"), {
+      target: { value: "Weak legs" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Save record/ }));
+    await waitFor(() =>
+      expect(mocks.apiPost).toHaveBeenCalledWith(
+        "/physiotherapy/?action=update_child",
+        expect.objectContaining({ id: 9, chief_complaint: "Weak legs" })
+      )
+    );
+
+    // Add a treatment plan through its sub-record section.
+    const planSection = screen.getByRole("heading", { name: "Treatment plan" }).closest("section")!;
+    fireEvent.click(within(planSection).getByRole("button", { name: /Add/ }));
+    fireEvent.change(within(planSection).getByLabelText("Treatment objectives"), {
+      target: { value: "Improve balance" },
+    });
+    fireEvent.click(within(planSection).getByRole("button", { name: /Save/ }));
+    await waitFor(() =>
+      expect(mocks.apiPost).toHaveBeenCalledWith(
+        "/physiotherapy/?action=add_sub",
+        expect.objectContaining({ id: 9, kind: "plan", objectives: "Improve balance" })
+      )
+    );
+  });
+});

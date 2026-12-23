@@ -83,6 +83,7 @@ export function navItemsFor(user: User | null): NavItem[] {
       { to: "/admin/training", label: "Training", labelKey: "nav.training", icon: <GraduationCap size={20} /> },
       { to: "/admin/psychotherapy", label: "Psychology service", labelKey: "nav.psychologyService", icon: <Brain size={20} /> },
       { to: "/admin/rch", label: "RCH Service", labelKey: "nav.rchService", icon: <Baby size={20} /> },
+      { to: "/admin/physiotherapy", label: "Physiotherapy", labelKey: "nav.physiotherapy", icon: <Activity size={20} /> },
       { to: "/notifications", label: "Notifications", labelKey: "nav.notifications", icon: <Bell size={20} /> },
       { to: "/admin/audit", label: "Audit log", labelKey: "nav.auditLog", icon: <Activity size={20} /> },
     ];
@@ -97,6 +98,7 @@ export function navItemsFor(user: User | null): NavItem[] {
       { to: "/coordinator/training", label: "Training", labelKey: "nav.training", icon: <GraduationCap size={20} /> },
       { to: "/coordinator/psychotherapy", label: "Psychotherapy", labelKey: "nav.psychotherapy", icon: <Brain size={20} /> },
       { to: "/coordinator/rch", label: "RCH Service", labelKey: "nav.rchService", icon: <Baby size={20} /> },
+      { to: "/coordinator/physiotherapy", label: "Physiotherapy", labelKey: "nav.physiotherapy", icon: <Activity size={20} /> },
     ];
   }
   if (user?.role === "doctor") {
@@ -111,6 +113,7 @@ export function navItemsFor(user: User | null): NavItem[] {
       { to: "/doctor/training", label: "Training", labelKey: "nav.training", icon: <GraduationCap size={20} /> },
       { to: "/doctor/psychotherapy", label: "Psychotherapy", labelKey: "nav.psychotherapy", icon: <Brain size={20} /> },
       { to: "/doctor/rch", label: "RCH Service", labelKey: "nav.rchService", icon: <Baby size={20} /> },
+      { to: "/doctor/physiotherapy", label: "Physiotherapy", labelKey: "nav.physiotherapy", icon: <Activity size={20} /> },
       { to: "/notifications", label: "Notifications", labelKey: "nav.notifications", icon: <Bell size={20} /> },
     ];
   }
@@ -124,6 +127,7 @@ export function navItemsFor(user: User | null): NavItem[] {
     { to: "/training", label: "Training", labelKey: "nav.training", icon: <GraduationCap size={20} /> },
     { to: "/psychotherapy", label: "Psychotherapy", labelKey: "nav.psychotherapy", icon: <Brain size={20} /> },
     { to: "/mch-clinic", label: "MCH Clinic", labelKey: "nav.mchClinic", icon: <Baby size={20} /> },
+    { to: "/physiotherapy", label: "Physiotherapy", labelKey: "nav.physiotherapy", icon: <Activity size={20} /> },
     { to: "/notifications", label: "Notifications", labelKey: "nav.notifications", icon: <Bell size={20} /> },
   ];
 }

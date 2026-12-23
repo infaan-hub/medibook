@@ -37,6 +37,7 @@
     "register": "Register",
     "signOut": "Sign out",
     "mchClinic": "Mother's Clinic",
+    "physiotherapy": "Physiotherapy",
     "rchService": "RCH Service"
   },
   "roles": {

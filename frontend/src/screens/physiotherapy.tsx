@@ -1,0 +1,898 @@
+/**
+ * Physiotherapy Clinic (children).
+ *
+ *  - /physiotherapy          the child's own records (patient account)
+ *  - /physiotherapy/new      staff registration of a child (existing patient)
+ *  - /doctor|coordinator|admin/physiotherapy       staff clinic list
+ *  - /doctor|coordinator|admin/physiotherapy/:id   the clinic record: child
+ *    registration + assessment, treatment plans, sessions, progress reviews,
+ *    equipment and appointments.
+ */
+import { useCallback, useEffect, useState } from "react";
+import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
+import { useTranslation } from "react-i18next";
+import { Activity, ArrowLeft, ChevronRight, Plus, Save, UserPlus } from "lucide-react";
+import { apiGet, apiPost } from "../api/client";
+import { Button, Card, EmptyState, ErrorState, Skeleton } from "../components/ui";
+import { useSession, useToast } from "../state/app-context";
+import { useRealtimeSync } from "../realtime/socket";
+
+/* ------------------------------- helpers ---------------------------------- */
+
+type FieldKind = "text" | "textarea" | "number" | "date" | "select" | "time";
+
+interface FormField {
+  key: string;
+  label: string;
+  kind?: FieldKind;
+  options?: string[];
+  wide?: boolean;
+}
+
+function humanize(value: unknown): string {
+  const text = String(value ?? "").replaceAll("_", " ").trim();
+  return text ? text.charAt(0).toUpperCase() + text.slice(1) : "";
+}
+
+function staffBasePath(role: string | undefined): string {
+  if (role === "coordinator") return "/coordinator/physiotherapy";
+  if (role === "admin") return "/admin/physiotherapy";
+  return "/doctor/physiotherapy";
+}
+
+function patientName(r: any): string {
+  return (
+    r?.child?.full_name ||
+    `${r?.patient?.first_name ?? ""} ${r?.patient?.last_name ?? ""}`.trim() ||
+    `Patient #${r?.patient_id ?? r?.id ?? ""}`
+  );
+}
+
+const STATUS_TONE: Record<string, string> = {
+  pending: "pending",
+  accepted: "accepted",
+  completed: "completed",
+};
+
+function StatusBadge({ status }: { status: string }) {
+  return (
+    <span className={`psych-case-status psych-case-status--${STATUS_TONE[status] ?? "pending"}`}>
+      {humanize(status)}
+    </span>
+  );
+}
+
+function displayValue(field: FormField, value: unknown): string {
+  if (value === null || value === undefined || value === "") return "Not recorded";
+  if (field.kind === "date") return String(value).slice(0, 10);
+  const text = String(value);
+  if (field.options?.includes(text)) return humanize(text);
+  return text;
+}
+
+/* ------------------------------ form fields ------------------------------- */
+
+const REGISTRATION_FIELDS: FormField[] = [
+  { key: "patient_ref", label: "Existing hospital number" },
+  { key: "full_name", label: "Child's full name" },
+  { key: "date_of_birth", label: "Date of birth", kind: "date" },
+  { key: "age", label: "Age (years)", kind: "number" },
+  { key: "sex", label: "Sex", kind: "select", options: ["male", "female"] },
+  { key: "weight_kg", label: "Weight (kg)", kind: "number" },
+  { key: "height_cm", label: "Height / length (cm)", kind: "number" },
+  { key: "parent_name", label: "Parent / guardian" },
+  { key: "guardian_phone", label: "Guardian phone" },
+  { key: "address", label: "Address", kind: "textarea", wide: true },
+  {
+    key: "referral_source",
+    label: "Referral source",
+    kind: "select",
+    options: ["opd", "paediatric", "other_clinic"],
+  },
+  { key: "referral_date", label: "Referral date", kind: "date" },
+  { key: "medical_history", label: "Medical history", kind: "textarea", wide: true },
+  { key: "diagnosis", label: "Diagnosis", kind: "textarea", wide: true },
+];
+
+const ASSESSMENT_FIELDS: FormField[] = [
+  { key: "chief_complaint", label: "Chief complaint", kind: "textarea", wide: true },
+  { key: "history_present_illness", label: "History of present illness", kind: "textarea", wide: true },
+  { key: "birth_history", label: "Birth history", kind: "textarea", wide: true },
+  { key: "developmental_history", label: "Developmental history", kind: "textarea", wide: true },
+  {
+    key: "muscle_tone",
+    label: "Muscle tone",
+    kind: "select",
+    options: ["normal", "hypotonia", "hypertonia"],
+  },
+  { key: "muscle_strength", label: "Muscle strength" },
+  { key: "joint_movement", label: "Joint movement" },
+  { key: "balance", label: "Balance", kind: "select", options: ["normal", "impaired"] },
+  { key: "coordination", label: "Coordination", kind: "select", options: ["normal", "impaired"] },
+  { key: "posture", label: "Posture", kind: "textarea", wide: true },
+  {
+    key: "walking_pattern",
+    label: "Walking pattern",
+    kind: "select",
+    options: ["normal", "abnormal", "unable"],
+  },
+  { key: "pain_score", label: "Pain score (0–10)", kind: "number" },
+  { key: "functional_ability", label: "Functional ability", kind: "textarea", wide: true },
+  { key: "clinical_findings", label: "Clinical findings", kind: "textarea", wide: true },
+  { key: "healthcare_worker_name", label: "Physiotherapist" },
+  { key: "professional_registration_number", label: "Registration number" },
+];
+
+const SUB_FIELDS: Record<string, FormField[]> = {
+  plan: [
+    { key: "plan_number", label: "Treatment plan ID" },
+    { key: "clinical_diagnosis", label: "Clinical diagnosis" },
+    { key: "objectives", label: "Treatment objectives", kind: "textarea", wide: true },
+    { key: "method", label: "Treatment method" },
+    { key: "frequency", label: "Frequency (sessions/week)" },
+    { key: "duration", label: "Duration" },
+    { key: "start_date", label: "Start date", kind: "date" },
+    { key: "review_date", label: "Review date", kind: "date" },
+    { key: "physiotherapist", label: "Physiotherapist" },
+    { key: "status", label: "Plan status", kind: "select", options: ["active", "completed", "discontinued"] },
+  ],
+  session: [
+    { key: "plan_id", label: "Treatment plan ID", kind: "select" },
+    { key: "session_number", label: "Session number", kind: "number" },
+    { key: "session_date", label: "Session date", kind: "date" },
+    { key: "treatment_performed", label: "Treatment performed", kind: "textarea", wide: true },
+    { key: "duration_minutes", label: "Session duration (minutes)", kind: "number" },
+    { key: "child_response", label: "Child's response", kind: "select", options: ["good", "fair", "poor"] },
+    { key: "pain_before", label: "Pain before (0–10)", kind: "number" },
+    { key: "pain_after", label: "Pain after (0–10)", kind: "number" },
+    { key: "therapist_notes", label: "Therapist notes", kind: "textarea", wide: true },
+    { key: "next_appointment", label: "Next appointment", kind: "date" },
+    {
+      key: "attendance",
+      label: "Attendance",
+      kind: "select",
+      options: ["attended", "missed", "cancelled"],
+    },
+  ],
+  progress: [
+    { key: "assessment_date", label: "Assessment date", kind: "date" },
+    { key: "previous_condition", label: "Previous condition", kind: "textarea", wide: true },
+    { key: "current_condition", label: "Current condition", kind: "textarea", wide: true },
+    { key: "motor_development", label: "Motor development" },
+    { key: "muscle_strength", label: "Muscle strength" },
+    { key: "mobility", label: "Mobility" },
+    { key: "functional_improvement", label: "Functional improvement" },
+    {
+      key: "goal_achievement",
+      label: "Goal achievement",
+      kind: "select",
+      options: ["achieved", "partially_achieved", "not_achieved"],
+    },
+    { key: "therapist_comments", label: "Therapist comments", kind: "textarea", wide: true },
+    { key: "next_review", label: "Next review", kind: "date" },
+  ],
+  equipment: [
+    { key: "equipment_name", label: "Equipment name" },
+    { key: "equipment_type", label: "Equipment type" },
+    { key: "prescription_date", label: "Prescription date", kind: "date" },
+    { key: "assigned_professional", label: "Assigned professional" },
+    { key: "usage_instructions", label: "Usage instructions", kind: "textarea", wide: true },
+    { key: "review_date", label: "Review date", kind: "date" },
+    {
+      key: "status",
+      label: "Equipment status",
+      kind: "select",
+      options: ["active", "returned", "replaced"],
+    },
+  ],
+  appointment: [
+    { key: "appointment_date", label: "Appointment date", kind: "date" },
+    { key: "appointment_time", label: "Appointment time", kind: "time" },
+    {
+      key: "appointment_type",
+      label: "Appointment type",
+      kind: "select",
+      options: ["initial", "follow_up"],
+    },
+    { key: "assigned_therapist", label: "Assigned therapist" },
+    { key: "referral_department", label: "Referral department" },
+    {
+      key: "status",
+      label: "Appointment status",
+      kind: "select",
+      options: ["scheduled", "completed", "missed", "cancelled"],
+    },
+    { key: "referral_notes", label: "Referral notes", kind: "textarea", wide: true },
+  ],
+};
+
+const SUB_TITLES: Record<string, string> = {
+  plan: "Treatment plan",
+  session: "Session records",
+  progress: "Progress monitoring",
+  equipment: "Equipment and assistive devices",
+  appointment: "Appointments and referrals",
+};
+
+const SUB_KEYS: Record<string, string> = {
+  plan: "plans",
+  session: "sessions",
+  progress: "progress",
+  equipment: "equipment",
+  appointment: "appointments",
+};
+
+/* ------------------------------ field inputs ------------------------------ */
+
+function FieldInput({
+  field,
+  value,
+  onChange,
+  idPrefix,
+}: {
+  field: FormField;
+  value: unknown;
+  onChange: (value: string) => void;
+  idPrefix: string;
+}) {
+  const id = `${idPrefix}-${field.key}`;
+  const className = `admin-field${field.wide ? " admin-field--wide" : ""}`;
+  const text = value === null || value === undefined ? "" : String(value);
+  if (field.kind === "textarea") {
+    return (
+      <div className={className}>
+        <label htmlFor={id}>{field.label}</label>
+        <textarea id={id} rows={2} value={text} onChange={(e) => onChange(e.target.value)} />
+      </div>
+    );
+  }
+  if (field.kind === "select") {
+    return (
+      <div className={className}>
+        <label htmlFor={id}>{field.label}</label>
+        <select id={id} value={text} onChange={(e) => onChange(e.target.value)}>
+          <option value="">Select…</option>
+          {(field.options ?? []).map((option) => (
+            <option key={option} value={option}>
+              {humanize(option)}
+            </option>
+          ))}
+        </select>
+      </div>
+    );
+  }
+  return (
+    <div className={className}>
+      <label htmlFor={id}>{field.label}</label>
+      <input
+        id={id}
+        type={field.kind === "number" ? "number" : field.kind === "date" ? "date" : field.kind === "time" ? "time" : "text"}
+        value={text}
+        onChange={(e) => onChange(e.target.value)}
+      />
+    </div>
+  );
+}
+
+function RecordGrid({ fields, data }: { fields: FormField[]; data: any }) {
+  return (
+    <div className="rch-grid">
+      {fields.map((field) => (
+        <div key={field.key} className={field.wide ? "rch-field--wide" : undefined}>
+          <small>{field.label}</small>
+          <strong>{displayValue(field, data?.[field.key])}</strong>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/* --------------------------- generic sub-records -------------------------- */
+
+function SubRecordSection({
+  title,
+  fields,
+  rows,
+  readOnly,
+  onAdd,
+  onDelete,
+}: {
+  title: string;
+  fields: FormField[];
+  rows: any[];
+  readOnly?: boolean;
+  onAdd?: (data: Record<string, string>) => Promise<void>;
+  onDelete?: (id: number) => Promise<void>;
+}) {
+  const [adding, setAdding] = useState(false);
+  const [form, setForm] = useState<Record<string, string>>({});
+  const [saving, setSaving] = useState(false);
+
+  async function save() {
+    if (!onAdd) return;
+    setSaving(true);
+    try {
+      await onAdd(form);
+      setForm({});
+      setAdding(false);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <section className="rch-section">
+      <div className="rch-section__head">
+        <h3>{title}</h3>
+        <span className="rch-hint">{rows.length} recorded</span>
+        {!readOnly && (
+          <Button type="button" variant="secondary" onClick={() => setAdding((value) => !value)}>
+            <Plus size={15} /> {adding ? "Cancel" : "Add"}
+          </Button>
+        )}
+      </div>
+      {rows.length === 0 ? (
+        <p className="rch-empty">No records yet.</p>
+      ) : (
+        <div className="rch-form-stack">
+          {rows.map((row) => (
+            <div key={row.id}>
+              <RecordGrid fields={fields} data={row} />
+              {!readOnly && onDelete && (
+                <div className="rch-visit-card__actions" style={{ marginTop: 6 }}>
+                  <Button type="button" variant="secondary" onClick={() => void onDelete(row.id)}>
+                    Delete
+                  </Button>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+      {adding && !readOnly && (
+        <div className="rch-form-stack" style={{ marginTop: 10 }}>
+          <div className="rch-form-grid">
+            {fields.map((field) => (
+              <FieldInput
+                key={field.key}
+                field={field}
+                value={form[field.key]}
+                onChange={(value) => setForm((current) => ({ ...current, [field.key]: value }))}
+                idPrefix={`sub-${title}`}
+              />
+            ))}
+          </div>
+          <div className="rch-visit-card__actions">
+            <Button type="button" loading={saving} onClick={() => void save()}>
+              <Save size={15} /> Save
+            </Button>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/* ------------------------------- staff list ------------------------------- */
+
+export function PhysiotherapyListScreen({ basePath }: { basePath: string }) {
+  const { t } = useTranslation();
+  const [items, setItems] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  const load = useCallback(
+    async (silent = false) => {
+      if (!silent) setLoading(true);
+      setError("");
+      try {
+        const res = await apiGet<any[]>("/physiotherapy/");
+        setItems(res.data ?? []);
+      } catch (e: any) {
+        setError(e?.message || t("rch.unableToLoadRecords"));
+      } finally {
+        if (!silent) setLoading(false);
+      }
+    },
+    [t]
+  );
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  useRealtimeSync({
+    refresh: () => {
+      void load(true);
+    },
+    events: ["platform.data.updated"],
+    resources: ["physiotherapy"],
+  });
+
+  if (loading) {
+    return (
+      <div className="page admin-form-page">
+        <Skeleton lines={6} />
+      </div>
+    );
+  }
+  if (error) {
+    return (
+      <div className="page admin-form-page">
+        <ErrorState message={error} onRetry={() => void load()} />
+      </div>
+    );
+  }
+
+  return (
+    <div className="page admin-form-page">
+      <div className="doctor-page-header">
+        <div>
+          <p className="doctor-eyebrow">{t("rch.eyebrow")}</p>
+          <h1>Physiotherapy Clinic</h1>
+          <p>Children registered for physiotherapy. Open a child to maintain the clinic record.</p>
+        </div>
+        <div className="doctor-header-actions">
+          <Link to="/physiotherapy/new" className="doctor-primary-button">
+            <UserPlus size={16} /> Register patient
+          </Link>
+        </div>
+      </div>
+
+      {items.length === 0 ? (
+        <Card className="admin-table-card">
+          <EmptyState title="No physiotherapy records yet" description="Children registered at the clinic will appear here." />
+        </Card>
+      ) : (
+        <div className="rch-clinic-list">
+          {items.map((r) => (
+            <Link key={r.id} to={`${basePath}/${r.id}`} className="rch-clinic-row">
+              <div className="rch-clinic-row__main">
+                <strong>{patientName(r)}</strong>
+                <small>
+                  Physiotherapy record #{r.id}
+                  {r.child?.patient_ref ? ` · Hospital no: ${r.child.patient_ref}` : ""}
+                  {r.preferred_clinic ? ` · ${r.preferred_clinic}` : ""}
+                </small>
+              </div>
+              <StatusBadge status={r.status} />
+              <ChevronRight size={16} />
+            </Link>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ------------------------------ registration ------------------------------ */
+
+function ageFromIso(iso: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}/.test(iso)) return "";
+  const [year, month, day] = iso.slice(0, 10).split("-").map(Number);
+  const now = new Date();
+  let age = now.getUTCFullYear() - year;
+  const delta = now.getUTCMonth() + 1 - month;
+  if (delta < 0 || (delta === 0 && now.getUTCDate() < day)) age -= 1;
+  return age >= 0 && age <= 130 ? String(age) : "";
+}
+
+export function PhysiotherapyRegisterScreen() {
+  const { user } = useSession();
+  const { notify } = useToast();
+  const navigate = useNavigate();
+  const [patients, setPatients] = useState<any[]>([]);
+  const [form, setForm] = useState<Record<string, string>>({});
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (user?.role === "patient") return;
+    void apiGet<any[]>("/physiotherapy/patients/")
+      .then((res) => setPatients(res.data ?? []))
+      .catch((e: any) => setError(e?.message || "Could not load the patient list."));
+  }, [user?.role]);
+
+  if (user?.role === "patient") return <Navigate to="/physiotherapy" replace />;
+
+  function update(key: string, value: string) {
+    setForm((current) => {
+      const next = { ...current, [key]: value };
+      if (key === "date_of_birth" && !current.age) next.age = ageFromIso(value);
+      return next;
+    });
+  }
+
+  function choosePatient(value: string) {
+    const chosen = patients.find((p) => String(p.id) === value);
+    setForm((current) => ({
+      ...current,
+      patient_id: value,
+      full_name:
+        current.full_name || `${chosen?.first_name ?? ""} ${chosen?.last_name ?? ""}`.trim(),
+      guardian_phone: current.guardian_phone || chosen?.phone || "",
+      date_of_birth: current.date_of_birth || chosen?.profile?.date_of_birth?.slice(0, 10) || "",
+      sex: current.sex || (chosen?.profile?.gender === "male" ? "male" : chosen?.profile?.gender === "female" ? "female" : ""),
+    }));
+  }
+
+  async function submit() {
+    if (!form.patient_id) {
+      notify("error", "Choose the child's existing patient account.");
+      return;
+    }
+    setSaving(true);
+    try {
+      const res = await apiPost<any>("/physiotherapy/?action=register", form);
+      notify("success", "Physiotherapy record registered.");
+      navigate(`${staffBasePath(user?.role)}/${res.data.id}`);
+    } catch (e: any) {
+      notify("error", e?.message || "Could not register the physiotherapy record.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="page admin-form-page">
+      <div className="doctor-page-header">
+        <div>
+          <p className="doctor-eyebrow">Physiotherapy Clinic</p>
+          <h1>Register patient</h1>
+          <p>Register a child in the clinic, reusing the child's existing hospital registration.</p>
+        </div>
+        <div className="doctor-header-actions">
+          <Link to={staffBasePath(user?.role)} className="doctor-outline-button">
+            <ArrowLeft size={16} /> Back to Physiotherapy Clinic
+          </Link>
+        </div>
+      </div>
+
+      <Card className="admin-table-card">
+        {error && <p className="rch-hint">{error}</p>}
+        <div className="rch-form-stack">
+          <section className="rch-section">
+            <div className="rch-section__head">
+              <h3>Child patient</h3>
+            </div>
+            <div className="admin-field admin-field--wide">
+              <label htmlFor="phy-patient">Existing patient account</label>
+              <select id="phy-patient" value={form.patient_id ?? ""} onChange={(e) => choosePatient(e.target.value)}>
+                <option value="">Choose a patient…</option>
+                {patients.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.first_name} {p.last_name} · {p.username} {p.phone ? `· ${p.phone}` : ""}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </section>
+
+          <section className="rch-section">
+            <div className="rch-section__head">
+              <h3>Child information</h3>
+            </div>
+            <div className="rch-form-grid">
+              {REGISTRATION_FIELDS.map((field) => (
+                <FieldInput
+                  key={field.key}
+                  field={field}
+                  value={form[field.key]}
+                  onChange={(value) => update(field.key, value)}
+                  idPrefix="phy-register"
+                />
+              ))}
+            </div>
+          </section>
+
+          <div className="rch-form__foot">
+            <small>Registration opens the child's Physiotherapy Clinic record.</small>
+            <Button type="button" loading={saving} onClick={() => void submit()}>
+              <Plus size={16} /> Register record
+            </Button>
+          </div>
+        </div>
+      </Card>
+    </div>
+  );
+}
+
+/* ------------------------------ detail record ----------------------------- */
+
+export function PhysiotherapyDetailScreen({ basePath }: { basePath: string }) {
+  const params = useParams();
+  const navigate = useNavigate();
+  const { notify } = useToast();
+  const id = Number(params.id);
+  const [request, setRequest] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [childForm, setChildForm] = useState<Record<string, string>>({});
+  const [savingChild, setSavingChild] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(
+    async (silent = false) => {
+      if (!silent) setLoading(true);
+      setError("");
+      try {
+        const res = await apiGet<any>("/physiotherapy/", { id: String(id) });
+        setRequest(res.data);
+      } catch (e: any) {
+        if (e?.status === 404) navigate(basePath, { replace: true });
+        else setError(e?.message || "Could not load the physiotherapy record.");
+      } finally {
+        if (!silent) setLoading(false);
+      }
+    },
+    [id, navigate, basePath]
+  );
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  useEffect(() => {
+    if (!request?.child) {
+      setChildForm({});
+      return;
+    }
+    const next: Record<string, string> = {};
+    for (const field of [...REGISTRATION_FIELDS, ...ASSESSMENT_FIELDS]) {
+      const value = request.child[field.key];
+      next[field.key] =
+        value === null || value === undefined
+          ? ""
+          : field.kind === "date"
+            ? String(value).slice(0, 10)
+            : String(value);
+    }
+    setChildForm(next);
+  }, [request]);
+
+  useRealtimeSync({
+    refresh: () => {
+      void load(true);
+    },
+    events: ["platform.data.updated"],
+    resources: ["physiotherapy"],
+  });
+
+  if (loading) {
+    return (
+      <div className="page admin-form-page">
+        <Skeleton lines={6} />
+      </div>
+    );
+  }
+  if (error || !request) {
+    return (
+      <div className="page admin-form-page">
+        <ErrorState message={error || "Could not load the physiotherapy record."} onRetry={() => void load()} />
+      </div>
+    );
+  }
+
+  const child = request.child;
+  const editable = request.status === "accepted";
+
+  async function post(action: string, extra: Record<string, unknown> = {}) {
+    setBusy(true);
+    try {
+      const res = await apiPost<any>(`/physiotherapy/?action=${action}`, { id, ...extra });
+      if (action === "delete") {
+        navigate(basePath);
+        return null;
+      }
+      if (res?.data) setRequest(res.data);
+      return res?.data;
+    } catch (e: any) {
+      notify("error", e?.message || "Could not update the physiotherapy record.");
+      return null;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function saveChild() {
+    setSavingChild(true);
+    try {
+      await post("update_child", childForm);
+      notify("success", "Physiotherapy record saved.");
+    } finally {
+      setSavingChild(false);
+    }
+  }
+
+  return (
+    <div className="page admin-form-page">
+      <div className="doctor-page-header">
+        <div>
+          <p className="doctor-eyebrow">Physiotherapy record #{request.id}</p>
+          <h1>{patientName(request)}</h1>
+          <p>
+            {request.child?.patient_ref ? `Hospital no: ${request.child.patient_ref} · ` : ""}
+            {request.status}
+          </p>
+        </div>
+        <div className="doctor-header-actions">
+          <Link to={basePath} className="doctor-outline-button">
+            <ArrowLeft size={16} /> Back to Physiotherapy Clinic
+          </Link>
+        </div>
+      </div>
+
+      <Card className="admin-table-card">
+        <div className="rch-actions" style={{ marginBottom: 14 }}>
+          {request.status === "pending" && (
+            <Button loading={busy} onClick={() => void post("accept")}>
+              Register patient
+            </Button>
+          )}
+          {request.status === "accepted" && (
+            <Button variant="secondary" loading={busy} onClick={() => void post("complete")}>
+              Complete care
+            </Button>
+          )}
+          <Button
+            variant="secondary"
+            loading={busy}
+            onClick={() => {
+              if (window.confirm("Delete this physiotherapy record?")) void post("delete");
+            }}
+          >
+            Delete
+          </Button>
+        </div>
+
+        {!child ? (
+          <p className="rch-empty">No child information recorded yet.</p>
+        ) : (
+          <div className="rch-form-stack">
+            <section className="rch-section">
+              <div className="rch-section__head">
+                <h3>Child information and physiotherapy assessment</h3>
+              </div>
+              <div className="rch-form-grid">
+                {[...REGISTRATION_FIELDS, ...ASSESSMENT_FIELDS].map((field) => (
+                  <FieldInput
+                    key={field.key}
+                    field={field}
+                    value={childForm[field.key]}
+                    onChange={(value) => setChildForm((current) => ({ ...current, [field.key]: value }))}
+                    idPrefix="phy-child"
+                  />
+                ))}
+              </div>
+              {editable && (
+                <div className="rch-form__foot">
+                  <small>The child's registration information and assessment are saved together.</small>
+                  <Button type="button" loading={savingChild} onClick={() => void saveChild()}>
+                    <Save size={16} /> Save record
+                  </Button>
+                </div>
+              )}
+            </section>
+
+            {(["plan", "session", "progress", "equipment", "appointment"] as const).map((kind) => (
+              <SubRecordSection
+                key={kind}
+                title={SUB_TITLES[kind]}
+                fields={SUB_FIELDS[kind].map((field) =>
+                  kind === "session" && field.key === "plan_id"
+                    ? { ...field, options: (child.plans ?? []).map((plan: any) => String(plan.id)) }
+                    : field
+                )}
+                rows={child[SUB_KEYS[kind]] ?? []}
+                readOnly={!editable}
+                onAdd={editable ? (data) => post("add_sub", { kind, ...data }) : undefined}
+                onDelete={editable ? (subId) => post("delete_sub", { kind, sub_id: subId }) : undefined}
+              />
+            ))}
+          </div>
+        )}
+      </Card>
+    </div>
+  );
+}
+
+/* ------------------------------ patient view ------------------------------ */
+
+export function PhysiotherapyPatientScreen() {
+  const { user } = useSession();
+  const [items, setItems] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  const load = useCallback(async () => {
+    if (user?.role !== "patient") return;
+    setLoading(true);
+    setError("");
+    try {
+      const res = await apiGet<any[]>("/physiotherapy/");
+      setItems(res.data ?? []);
+    } catch (e: any) {
+      setError(e?.message || "Could not load your physiotherapy records.");
+    } finally {
+      setLoading(false);
+    }
+  }, [user?.role]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  useRealtimeSync({
+    refresh: () => {
+      void load();
+    },
+    events: ["platform.data.updated"],
+    resources: ["physiotherapy"],
+  });
+
+  if (user && user.role !== "patient") return <Navigate to={staffBasePath(user.role)} replace />;
+  if (loading) {
+    return (
+      <div className="page">
+        <Skeleton lines={6} />
+      </div>
+    );
+  }
+  if (error) {
+    return (
+      <div className="page">
+        <ErrorState message={error} onRetry={() => void load()} />
+      </div>
+    );
+  }
+
+  return (
+    <div className="page">
+      <div className="doctor-page-header">
+        <div>
+          <p className="doctor-eyebrow">Physiotherapy Clinic</p>
+          <h1>My physiotherapy records</h1>
+          <p>Your child's clinic records from the Physiotherapy Clinic.</p>
+        </div>
+      </div>
+
+      {items.length === 0 && (
+        <Card className="rch-patient-empty">
+          <EmptyState
+            title="Not registered yet"
+            description="A physiotherapist or clinic staff registers your child. The records appear here afterwards."
+          />
+        </Card>
+      )}
+
+      {items.map((r) => (
+        <Card key={r.id} className="rch-section">
+          <div className="rch-section__head">
+            <span className="rch-section__letter">
+              <Activity size={15} />
+            </span>
+            <h3>Physiotherapy record #{r.id}</h3>
+            <StatusBadge status={r.status} />
+          </div>
+          {r.status === "pending" ? (
+            <p className="rch-hint">The clinic is completing the registration. The record appears once it is accepted.</p>
+          ) : r.child ? (
+            <div className="rch-form-stack">
+              <RecordGrid fields={REGISTRATION_FIELDS} data={r.child} />
+              <RecordGrid fields={ASSESSMENT_FIELDS} data={r.child} />
+              {(["plan", "session", "progress", "equipment", "appointment"] as const).map((kind) => (
+                <SubRecordSection
+                  key={kind}
+                  title={SUB_TITLES[kind]}
+                  fields={SUB_FIELDS[kind]}
+                  rows={r.child[SUB_KEYS[kind]] ?? []}
+                  readOnly
+                />
+              ))}
+            </div>
+          ) : null}
+        </Card>
+      ))}
+    </div>
+  );
+}
