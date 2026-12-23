@@ -245,6 +245,21 @@ describe("Physiotherapy Clinic", () => {
     fireEvent.click(within(planSection).getByRole("button", { name: /Add/ }));
     // The plan ID autofills with the next sequential number.
     expect(within(planSection).getByLabelText("Treatment plan ID")).toHaveValue("PLAN-0001");
+    // The physiotherapist autofills and the numbers are real number inputs.
+    expect(within(planSection).getByLabelText("Physiotherapist")).toHaveValue("Amina Hassan");
+    expect(within(planSection).getByLabelText("Frequency (sessions/week)")).toHaveAttribute(
+      "type",
+      "number"
+    );
+    expect(within(planSection).getByLabelText("Duration (weeks)")).toHaveAttribute("type", "number");
+    // Every treatment method is offered as a drop-down.
+    expect(within(planSection).getByLabelText("Treatment method").tagName).toBe("SELECT");
+    fireEvent.change(within(planSection).getByLabelText("Treatment method"), {
+      target: { value: "balance_training" },
+    });
+    fireEvent.change(within(planSection).getByLabelText("Frequency (sessions/week)"), {
+      target: { value: "4" },
+    });
     fireEvent.change(within(planSection).getByLabelText("Treatment objectives"), {
       target: { value: "Improve balance" },
     });
@@ -252,7 +267,13 @@ describe("Physiotherapy Clinic", () => {
     await waitFor(() =>
       expect(mocks.apiPost).toHaveBeenCalledWith(
         "/physiotherapy/?action=add_sub",
-        expect.objectContaining({ id: 9, kind: "plan", objectives: "Improve balance" })
+        expect.objectContaining({
+          id: 9,
+          kind: "plan",
+          objectives: "Improve balance",
+          method: "balance_training",
+          frequency: "4",
+        })
       )
     );
     // Complete care and Delete sit below the Appointments and referrals

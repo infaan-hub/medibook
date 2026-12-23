@@ -175,14 +175,31 @@ const RECORD_FIELDS: FormField[] = [
   { key: "clinical_findings", label: "Clinical findings", kind: "textarea", wide: true },
 ];
 
+/** Treatment methods offered by the plan form. */
+const TREATMENT_METHODS = [
+  "exercises",
+  "stretching",
+  "strengthening",
+  "balance_training",
+  "gait_training",
+  "coordination_training",
+  "postural_correction",
+  "manual_therapy",
+  "mobilization",
+  "play_therapy",
+  "hydrotherapy",
+  "electrotherapy",
+  "home_program",
+];
+
 const SUB_FIELDS: Record<string, FormField[]> = {
   plan: [
     { key: "plan_number", label: "Treatment plan ID" },
     { key: "clinical_diagnosis", label: "Clinical diagnosis" },
     { key: "objectives", label: "Treatment objectives", kind: "textarea", wide: true },
-    { key: "method", label: "Treatment method" },
-    { key: "frequency", label: "Frequency (sessions/week)" },
-    { key: "duration", label: "Duration" },
+    { key: "method", label: "Treatment method", kind: "select", options: TREATMENT_METHODS },
+    { key: "frequency", label: "Frequency (sessions/week)", kind: "number" },
+    { key: "duration", label: "Duration (weeks)", kind: "number" },
     { key: "start_date", label: "Start date", kind: "date" },
     { key: "review_date", label: "Review date", kind: "date" },
     { key: "physiotherapist", label: "Physiotherapist" },
@@ -876,7 +893,14 @@ export function PhysiotherapyDetailScreen({ basePath }: { basePath: string }) {
                     : field
                 )}
                 rows={child[SUB_KEYS[kind]] ?? []}
-                defaults={kind === "plan" ? { plan_number: nextPlanNumber(child.plans ?? []) } : undefined}
+                defaults={
+                  kind === "plan"
+                    ? {
+                        plan_number: nextPlanNumber(child.plans ?? []),
+                        physiotherapist: physiotherapistName(request, user),
+                      }
+                    : undefined
+                }
                 readOnly={!editable}
                 onAdd={editable ? (data) => post("add_sub", { kind, ...data }) : undefined}
                 onDelete={editable ? (subId) => post("delete_sub", { kind, sub_id: subId }) : undefined}

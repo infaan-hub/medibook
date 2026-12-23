@@ -1298,8 +1298,10 @@ model PhysiotherapyPlan {
   clinical_diagnosis String?
   objectives         String?
   method             String?
-  frequency          String?
-  duration           String?
+  /// Sessions per week.
+  frequency          Int?
+  /// Expected treatment period in weeks.
+  duration           Int?
   start_date         DateTime?            @db.Date
   review_date        DateTime?            @db.Date
   physiotherapist    String?

@@ -314,11 +314,20 @@ describe("treatment plan, sessions and other sub-records", () => {
     await physiotherapy.addPhysiotherapySubRecord(DOCTOR_ACTOR, 9, "plan", {
       plan_number: "P-1",
       objectives: "Improve balance",
+      frequency: 4,
+      duration: 12,
       status: "active",
     });
 
     expect(db.physiotherapyPlan.create).toHaveBeenCalledWith({
-      data: { child_id: 41, plan_number: "P-1", objectives: "Improve balance", status: "active" },
+      data: {
+        child_id: 41,
+        plan_number: "P-1",
+        objectives: "Improve balance",
+        frequency: 4,
+        duration: 12,
+        status: "active",
+      },
     });
   });
 
