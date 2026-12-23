@@ -192,12 +192,17 @@ describe("RCH clinic request page", () => {
     expect(initialLink).toHaveClass("rch-details-link");
     expect(within(initialLink).getByText("Registered on: 2026-12-21")).toBeInTheDocument();
     expect(within(initialLink).getByText("View details")).toBeInTheDocument();
+    // ANC visits uses the same row style as the Initial Antenatal record,
+    // not the section tile style of the other buttons.
+    const visitsLink = screen.getByRole("link", { name: /ANC visits/ });
+    expect(visitsLink).toHaveAttribute("href", "/doctor/rch/clinic/4/visits");
+    expect(visitsLink).toHaveClass("rch-details-link");
+    expect(within(visitsLink).getByText("No ANC visits recorded yet.")).toBeInTheDocument();
     for (const [name, slug] of [
       ["Pregnancy", "pregnancy"],
       ["Examination", "exam"],
       ["Labs", "labs"],
       ["Medication", "medi"],
-      ["ANC visits", "visits"],
       ["Birth plan", "plan"],
       ["Danger signs", "danger"],
     ] as const) {
@@ -964,8 +969,8 @@ describe("RCH clinic record section pages", () => {
     });
     renderAt("/doctor/rch/clinic/4");
 
-    const anc2 = await screen.findByRole("link", { name: /ANC 2/ });
-    const anc1 = screen.getByRole("link", { name: /ANC 1/ });
+    const anc2 = await screen.findByRole("link", { name: /^ANC 2/ });
+    const anc1 = screen.getByRole("link", { name: /^ANC 1/ });
     expect(anc2).toHaveAttribute("href", "/doctor/rch/clinic/4/anc/12");
     expect(anc1).toHaveAttribute("href", "/doctor/rch/clinic/4/anc/11");
     expect(anc2).toHaveClass("rch-details-link");

@@ -50,7 +50,12 @@ import {
 export type StaffRole = "doctor" | "coordinator" | "admin";
 
 const INITIAL_SECTION = RCH_RECORD_SECTIONS.find((section) => section.slug === "initial");
-const OTHER_SECTIONS = RCH_RECORD_SECTIONS.filter((section) => section.slug !== "initial");
+const VISITS_SECTION = RCH_RECORD_SECTIONS.find((section) => section.slug === "visits");
+// ANC visits is listed as a record row like the Initial Antenatal record,
+// not as a section tile with Pregnancy / Examination / Labs / Medication.
+const OTHER_SECTIONS = RCH_RECORD_SECTIONS.filter(
+  (section) => section.slug !== "initial" && section.slug !== "visits"
+);
 
 export function AdminRchScreen() {
   return <RchStaffScreen role="admin" />;
@@ -343,6 +348,12 @@ export function RchRequestCard({
   const orderedVisits = openVisit
     ? [openVisit, ...visits.filter((visit: any) => visit.id !== openVisit.id)]
     : visits;
+  const latestVisit = visits[visits.length - 1];
+  const visitsSummary = openVisit
+    ? t("rch.openVisit")
+    : latestVisit?.next_appointment_date
+      ? `${t("rch.fields.next_appointment_date")}: ${rchDay(latestVisit.next_appointment_date)}`
+      : t("rch.noVisits");
 
   async function accept() {
     setAccepting(true);
@@ -523,6 +534,20 @@ export function RchRequestCard({
                     </small>
                   </div>
                   {initialClosed && <span className="rch-closed-badge">{t("rch.closed")}</span>}
+                  <span className="rch-hint">{t("rch.viewDetails")}</span>
+                  <ChevronRight size={16} />
+                </Link>
+              )}
+              {VISITS_SECTION && (
+                <Link
+                  to={`${sectionsBase}/${VISITS_SECTION.slug}`}
+                  className="rch-clinic-row rch-details-link"
+                >
+                  <VISITS_SECTION.icon size={18} />
+                  <div className="rch-clinic-row__main">
+                    <strong>{rchSectionLabel(VISITS_SECTION, t)}</strong>
+                    <small>{visitsSummary}</small>
+                  </div>
                   <span className="rch-hint">{t("rch.viewDetails")}</span>
                   <ChevronRight size={16} />
                 </Link>
