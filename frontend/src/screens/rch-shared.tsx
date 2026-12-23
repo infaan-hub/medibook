@@ -107,6 +107,33 @@ export function rchGestationalWeeks(lmp: unknown, edd: unknown, onDate: unknown)
   return "";
 }
 
+/** Yes/No answer plus its detail text, stored together in one RCH field. */
+export interface YesNoValue {
+  answer: "" | "yes" | "no";
+  detail: string;
+}
+
+/** Split a stored Yes/No field ("Yes: ...", "No", legacy free text). */
+export function parseYesNo(value: unknown): YesNoValue {
+  const text = String(value ?? "").trim();
+  if (!text) return { answer: "", detail: "" };
+  const match = /^(yes|no)\b[:,\-–]?\s*(.*)$/i.exec(text);
+  if (match) {
+    return { answer: match[1].toLowerCase() as "yes" | "no", detail: match[2].trim() };
+  }
+  // Legacy records wrote "None" for a negative history.
+  if (/^none$/i.test(text)) return { answer: "no", detail: "" };
+  return { answer: "", detail: text };
+}
+
+/** Compose the Yes/No answer and its detail back into one stored value. */
+export function composeYesNo(answer: "" | "yes" | "no", detail: string): string {
+  const text = detail.trim();
+  if (answer === "no") return "No";
+  if (answer === "yes") return text ? `Yes: ${text}` : "Yes";
+  return text;
+}
+
 /** `ANC 1` … `ANC 6+`, with `ANC 6+ (7)` for later visits. */
 export function rchVisitLabel(number: number, t: RchTranslate): string {
   if (number <= 5) return t("rch.visitLabel", { number });
@@ -200,9 +227,13 @@ export function rchDoctorName(request: any): string {
 
 interface FieldDef {
   key: string;
-  kind?: "text" | "textarea" | "number" | "date" | "select";
+  kind?: "text" | "textarea" | "number" | "date" | "select" | "yesno";
   wide?: boolean;
   step?: string;
+  /** For `yesno`: the detail input shown when Yes is chosen. */
+  detailKind?: "text" | "number" | "textarea";
+  /** For `yesno`: translation key of the detail input label. */
+  detailLabelKey?: string;
 }
 
 const SECTION_FIELDS: Record<string, FieldDef[]> = {
@@ -229,9 +260,27 @@ const SECTION_FIELDS: Record<string, FieldDef[]> = {
     { key: "para", kind: "number", step: "1" },
     { key: "abortions", kind: "number", step: "1" },
     { key: "living_children", kind: "number", step: "1" },
-    { key: "stillbirth_history", kind: "textarea", wide: true },
-    { key: "previous_c_section", kind: "textarea", wide: true },
-    { key: "previous_complications", kind: "textarea", wide: true },
+    {
+      key: "stillbirth_history",
+      kind: "yesno",
+      wide: true,
+      detailKind: "textarea",
+      detailLabelKey: "rch.fields.stillbirth_history_detail",
+    },
+    {
+      key: "previous_c_section",
+      kind: "yesno",
+      wide: true,
+      detailKind: "number",
+      detailLabelKey: "rch.fields.previous_c_section_count",
+    },
+    {
+      key: "previous_complications",
+      kind: "yesno",
+      wide: true,
+      detailKind: "textarea",
+      detailLabelKey: "rch.fields.previous_complications_detail",
+    },
     { key: "last_delivery_date", kind: "date" },
     { key: "lmp", kind: "date" },
     { key: "edd", kind: "date" },
@@ -338,9 +387,27 @@ const INITIAL_ANTENATAL_FIELDS: FieldDef[] = [
   { key: "trimester", kind: "select" },
   { key: "pregnancy_type", kind: "select" },
   { key: "last_delivery_date", kind: "date" },
-  { key: "stillbirth_history", kind: "textarea", wide: true },
-  { key: "previous_c_section", kind: "textarea", wide: true },
-  { key: "previous_complications", kind: "textarea", wide: true },
+  {
+    key: "stillbirth_history",
+    kind: "yesno",
+    wide: true,
+    detailKind: "textarea",
+    detailLabelKey: "rch.fields.stillbirth_history_detail",
+  },
+  {
+    key: "previous_c_section",
+    kind: "yesno",
+    wide: true,
+    detailKind: "number",
+    detailLabelKey: "rch.fields.previous_c_section_count",
+  },
+  {
+    key: "previous_complications",
+    kind: "yesno",
+    wide: true,
+    detailKind: "textarea",
+    detailLabelKey: "rch.fields.previous_complications_detail",
+  },
 ];
 
 /**
@@ -606,6 +673,80 @@ export function RchRecordView({ record }: { record: any }) {
 
 /* ---------------------------------- editor -------------------------------- */
 
+/**
+ * Yes/No answer with its detail input, stored in one RCH text field as
+ * "Yes: <detail>", "Yes" or "No" (legacy free text is kept as the detail).
+ */
+export function YesNoEditor({
+  id,
+  label,
+  value,
+  onChange,
+  detailKind = "text",
+  detailLabel,
+}: {
+  id: string;
+  label: string;
+  value: unknown;
+  onChange: (value: string) => void;
+  detailKind?: "text" | "number" | "textarea";
+  detailLabel: string;
+}) {
+  const { t } = useTranslation();
+  const { answer, detail } = parseYesNo(value);
+  // The detail is also shown for legacy text without a Yes/No answer, so no
+  // saved information is hidden.
+  const showDetail = answer === "yes" || (answer === "" && detail !== "");
+  const detailId = `${id}-detail`;
+
+  return (
+    <div className="admin-field admin-field--wide rch-yesno">
+      <span className="rch-yesno__label">{label}</span>
+      <div className="rch-yesno__options" role="radiogroup" aria-label={label}>
+        <label className="rch-yesno__option">
+          <input
+            type="radio"
+            name={id}
+            checked={answer === "yes"}
+            onChange={() => onChange(composeYesNo("yes", detail))}
+          />
+          <span>{t("rch.yes")}</span>
+        </label>
+        <label className="rch-yesno__option">
+          <input
+            type="radio"
+            name={id}
+            checked={answer === "no"}
+            onChange={() => onChange(composeYesNo("no", detail))}
+          />
+          <span>{t("rch.no")}</span>
+        </label>
+      </div>
+      {showDetail &&
+        (detailKind === "textarea" ? (
+          <textarea
+            id={detailId}
+            aria-label={detailLabel}
+            rows={2}
+            value={detail}
+            onChange={(e) => onChange(composeYesNo(answer, e.target.value))}
+          />
+        ) : (
+          <input
+            id={detailId}
+            aria-label={detailLabel}
+            type={detailKind === "number" ? "number" : "text"}
+            inputMode={detailKind === "number" ? "numeric" : undefined}
+            min={detailKind === "number" ? 0 : undefined}
+            step={detailKind === "number" ? "1" : undefined}
+            value={detail}
+            onChange={(e) => onChange(composeYesNo(answer, e.target.value))}
+          />
+        ))}
+    </div>
+  );
+}
+
 function EditorField({
   field,
   value,
@@ -649,6 +790,18 @@ function EditorField({
           ))}
         </select>
       </div>
+    );
+  }
+  if (kind === "yesno") {
+    return (
+      <YesNoEditor
+        id={id}
+        label={t(`rch.fields.${field.key}`)}
+        value={value}
+        onChange={onChange}
+        detailKind={field.detailKind}
+        detailLabel={t(field.detailLabelKey ?? `rch.fields.${field.key}`)}
+      />
     );
   }
   if (kind === "date") {

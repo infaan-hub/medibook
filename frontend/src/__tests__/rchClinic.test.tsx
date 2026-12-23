@@ -417,9 +417,11 @@ describe("RCH clinic record section pages", () => {
     expect(screen.getByLabelText("Trimester")).toHaveValue("first");
     expect(screen.getByLabelText("Pregnancy type")).toHaveValue("singleton");
     expect(screen.getByLabelText("Last delivery date")).toHaveValue("2023-06-18");
-    expect(screen.getByLabelText("Stillbirth history")).toHaveValue("None");
-    expect(screen.getByLabelText("Previous caesarean section")).toHaveValue("No");
-    expect(screen.getByLabelText("Previous complications")).toHaveValue("None");
+    // Obstetric history uses the Yes/No format; a legacy "None"/"No" reads as No.
+    for (const label of ["Stillbirth history", "Previous caesarean section", "Previous complications"]) {
+      const group = screen.getByRole("radiogroup", { name: label });
+      expect(within(group).getByRole("radio", { name: "No" })).toBeChecked();
+    }
     // Examination and the other sections are editable here too: they save to
     // the same RCH record as their own section pages.
     for (const [label, value] of [
@@ -449,6 +451,12 @@ describe("RCH clinic record section pages", () => {
     expect(screen.queryByLabelText("Full name")).not.toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText("Gravida (G)"), { target: { value: "10" } });
+    // Yes with a detail is stored as one value, e.g. "Yes: 2".
+    const cSection = screen.getByRole("radiogroup", { name: "Previous caesarean section" });
+    fireEvent.click(within(cSection).getByRole("radio", { name: "Yes" }));
+    fireEvent.change(screen.getByLabelText("Number of C-sections"), {
+      target: { value: "2" },
+    });
     fireEvent.click(screen.getByRole("button", { name: /Save record/ }));
     await waitFor(() => expect(mocks.apiPost).toHaveBeenCalled());
     const [url, payload] = mocks.apiPost.mock.calls[0];
@@ -466,7 +474,7 @@ describe("RCH clinic record section pages", () => {
         pregnancy_type: "singleton",
         last_delivery_date: "2023-06-18",
         stillbirth_history: "None",
-        previous_c_section: "No",
+        previous_c_section: "Yes: 2",
         previous_complications: "None",
       })
     );

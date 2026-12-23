@@ -19,7 +19,7 @@ import { ArrowLeft, Search } from "lucide-react";
 import { apiGet, apiPost } from "../api/client";
 import { Button, Card } from "../components/ui";
 import { useSession, useToast } from "../state/app-context";
-import { rchDay } from "./rch-shared";
+import { rchDay, YesNoEditor } from "./rch-shared";
 
 interface PatientOption {
   id: number;
@@ -30,7 +30,7 @@ interface PatientOption {
   profile?: { date_of_birth?: string | null } | null;
 }
 
-type FieldKind = "text" | "number" | "date" | "select" | "textarea";
+type FieldKind = "text" | "number" | "date" | "select" | "textarea" | "yesno";
 interface WizardField {
   key: string;
   kind?: FieldKind;
@@ -38,6 +38,10 @@ interface WizardField {
   wide?: boolean;
   options?: string[];
   placeholderKey?: string;
+  /** For `yesno`: the detail input shown when Yes is chosen. */
+  detailKind?: "text" | "number" | "textarea";
+  /** For `yesno`: translation key of the detail input label. */
+  detailLabelKey?: string;
 }
 
 const MARITAL_STATUSES = ["single", "married", "divorced", "widowed", "separated"];
@@ -65,9 +69,27 @@ const STEP_FIELDS: Record<number, WizardField[]> = {
     { key: "living_children", kind: "number", step: "1" },
     { key: "lmp", kind: "date" },
     { key: "last_delivery_date", kind: "date" },
-    { key: "stillbirth_history", kind: "textarea", wide: true },
-    { key: "previous_c_section", kind: "textarea", wide: true },
-    { key: "previous_complications", kind: "textarea", wide: true },
+    {
+      key: "stillbirth_history",
+      kind: "yesno",
+      wide: true,
+      detailKind: "textarea",
+      detailLabelKey: "rch.fields.stillbirth_history_detail",
+    },
+    {
+      key: "previous_c_section",
+      kind: "yesno",
+      wide: true,
+      detailKind: "number",
+      detailLabelKey: "rch.fields.previous_c_section_count",
+    },
+    {
+      key: "previous_complications",
+      kind: "yesno",
+      wide: true,
+      detailKind: "textarea",
+      detailLabelKey: "rch.fields.previous_complications_detail",
+    },
   ],
   4: [
     { key: "pregnancy_confirmation" },
@@ -467,6 +489,18 @@ function WizardFieldInput({
   const required = ["anc_number", "visit_date", "full_name", "phone"].includes(field.key);
   const label = `${t(`rch.fields.${field.key}`)}${required ? " *" : ""}`;
 
+  if (field.kind === "yesno") {
+    return (
+      <YesNoEditor
+        id={id}
+        label={label}
+        value={value}
+        onChange={onChange}
+        detailKind={field.detailKind}
+        detailLabel={t(field.detailLabelKey ?? `rch.fields.${field.key}`)}
+      />
+    );
+  }
   if (field.kind === "textarea") {
     return (
       <div className={className}>

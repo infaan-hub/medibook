@@ -4884,6 +4884,11 @@ button.treat-rec-link:disabled { opacity: 0.55; cursor: not-allowed; }
 .rch-check--static strong { font-size: 12px; font-weight: 650; color: #536b7a; }
 .rch-check--yes { border-color: #f2c9c9; background: #fff6f6; color: #a33a3a; }
 .rch-check--yes strong { color: #a33a3a; }
+.rch-yesno__label { display: block; margin-bottom: 6px; color: #536b7a; font-size: 12px; font-weight: 650; }
+.rch-yesno__options { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 8px; }
+.rch-yesno__option { display: inline-flex; align-items: center; gap: 7px; padding: 8px 12px; border: 1px solid #dce6eb; border-radius: 10px; background: #fbfdfe; color: #17384a; font-size: 13px; cursor: pointer; }
+.rch-yesno__option input { width: 15px; height: 15px; accent-color: #09a99e; }
+.rch-yesno textarea { width: 100%; }
 .rch-visits { display: flex; flex-direction: column; gap: 14px; }
 .rch-visit-card { display: flex; flex-direction: column; gap: 14px; padding: 16px; border: 1px solid #e3eaf0; border-radius: 14px; background: #fff; }
 .rch-visit-card__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }

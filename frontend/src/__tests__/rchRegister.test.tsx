@@ -5,7 +5,7 @@
  *  - the final step registers the request + record and opens /rch/:id/lab;
  *  - patients are redirected from the staff register form.
  */
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -147,9 +147,11 @@ describe("/rch/new registration wizard", () => {
     fireEvent.change(screen.getByLabelText(/Living children/), { target: { value: "1" } });
     fireEvent.change(screen.getByLabelText(/Last menstrual period/), { target: { value: "2026-09-20" } });
     fireEvent.change(screen.getByLabelText(/Last delivery date/), { target: { value: "2023-06-18" } });
-    fireEvent.change(screen.getByLabelText(/Stillbirth history/), { target: { value: "None" } });
-    fireEvent.change(screen.getByLabelText(/Previous caesarean section/), { target: { value: "No" } });
-    fireEvent.change(screen.getByLabelText(/Previous complications/), { target: { value: "None" } });
+    // Obstetric history uses Yes/No; answering fills the field.
+    for (const label of [/Stillbirth history/, /Previous caesarean section/, /Previous complications/]) {
+      const group = screen.getByLabelText(label);
+      fireEvent.click(within(group).getByRole("radio", { name: "No" }));
+    }
 
     await waitFor(() => expect(screen.getByLabelText(/Gestational age/)).toBeInTheDocument(), {
       timeout: 8000,
