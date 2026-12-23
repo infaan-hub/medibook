@@ -515,6 +515,21 @@ export function RchRequestCard({
           </div>
           {sectionsBase ? (
             <>
+              {VISITS_SECTION && (
+                <Link
+                  to={`${sectionsBase}/${VISITS_SECTION.slug}`}
+                  className="psych-section-heading rch-section-heading-link"
+                >
+                  <span>
+                    <VISITS_SECTION.icon size={18} />
+                  </span>
+                  <div>
+                    <h3>{rchSectionLabel(VISITS_SECTION, t)}</h3>
+                    <p>{t("rch.ancVisitsDesc")}</p>
+                  </div>
+                  <ChevronRight size={16} className="rch-section-heading-link__chevron" />
+                </Link>
+              )}
               {INITIAL_SECTION && (
                 <Link
                   to={`${sectionsBase}/${INITIAL_SECTION.slug}`}
@@ -530,21 +545,6 @@ export function RchRequestCard({
                   {initialClosed && <span className="rch-closed-badge">{t("rch.closed")}</span>}
                   <span className="rch-hint">{t("rch.viewDetails")}</span>
                   <ChevronRight size={16} />
-                </Link>
-              )}
-              {VISITS_SECTION && (
-                <Link
-                  to={`${sectionsBase}/${VISITS_SECTION.slug}`}
-                  className="psych-section-heading rch-section-heading-link"
-                >
-                  <span>
-                    <VISITS_SECTION.icon size={18} />
-                  </span>
-                  <div>
-                    <h3>{rchSectionLabel(VISITS_SECTION, t)}</h3>
-                    <p>{t("rch.ancVisitsDesc")}</p>
-                  </div>
-                  <ChevronRight size={16} className="rch-section-heading-link__chevron" />
                 </Link>
               )}
               {orderedVisits.map((visit: any) => (

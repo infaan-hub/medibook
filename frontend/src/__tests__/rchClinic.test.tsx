@@ -198,6 +198,9 @@ describe("RCH clinic request page", () => {
     expect(visitsLink).toHaveAttribute("href", "/doctor/rch/clinic/4/visits");
     expect(visitsLink).toHaveClass("rch-section-heading-link");
     expect(within(visitsLink).getByText("Open, record and close each ANC visit.")).toBeInTheDocument();
+    // ANC visits sits below the RCH4 record heading and above the Initial
+    // Antenatal record.
+    expect(visitsLink.compareDocumentPosition(initialLink) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     for (const [name, slug] of [
       ["Pregnancy", "pregnancy"],
       ["Examination", "exam"],
