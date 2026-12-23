@@ -276,6 +276,14 @@ describe("Physiotherapy Clinic", () => {
         })
       )
     );
+    // Session records: the number follows the recorded sessions and the
+    // session date autofills with today's attendance.
+    const sessionSection = screen.getByRole("heading", { name: "Session records" }).closest("section")!;
+    fireEvent.click(within(sessionSection).getByRole("button", { name: /Add/ }));
+    expect(within(sessionSection).getByLabelText("Session number")).toHaveValue(1);
+    expect(within(sessionSection).getByLabelText("Session date")).toHaveValue(
+      new Date().toISOString().slice(0, 10)
+    );
     // Complete care and Delete sit below the Appointments and referrals
     // section, with Delete below Complete care.
     const complete = screen.getByRole("button", { name: /Complete care/ });

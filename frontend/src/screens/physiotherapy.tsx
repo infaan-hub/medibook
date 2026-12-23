@@ -81,6 +81,15 @@ function nextPlanNumber(plans: any[]): string {
   return `PLAN-${String(highest + 1).padStart(4, "0")}`;
 }
 
+/** Next session number: one after the highest session already recorded. */
+function nextSessionNumber(sessions: any[]): string {
+  const highest = (sessions ?? []).reduce((max: number, session: any) => {
+    const value = Number(session?.session_number) || 0;
+    return Math.max(max, value);
+  }, 0);
+  return String(highest + 1);
+}
+
 const STATUS_TONE: Record<string, string> = {
   pending: "pending",
   accepted: "accepted",
@@ -899,7 +908,14 @@ export function PhysiotherapyDetailScreen({ basePath }: { basePath: string }) {
                         plan_number: nextPlanNumber(child.plans ?? []),
                         physiotherapist: physiotherapistName(request, user),
                       }
-                    : undefined
+                    : kind === "session"
+                      ? {
+                          // The session number follows the recorded sessions
+                          // and the session date is today's attendance.
+                          session_number: nextSessionNumber(child.sessions ?? []),
+                          session_date: new Date().toISOString().slice(0, 10),
+                        }
+                      : undefined
                 }
                 readOnly={!editable}
                 onAdd={editable ? (data) => post("add_sub", { kind, ...data }) : undefined}
