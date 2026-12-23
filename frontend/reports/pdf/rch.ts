@@ -15,15 +15,12 @@ import { ReportDoc, type ReportChrome } from "./doc";
 
 export const RCH4_CARD_TITLE = "KADI YA KLINIKI YA WAJA WAZITO — RCH 4";
 
-const INK = "#132b3a";
-const NAVY = "#0b3c5d";
-const TEAL = "#087f79";
-const MUTED = "#526b7a";
-const RULE = "#7f97a6";
-const SOFT = "#f1f6f8";
-const SOFT_ALT = "#f8fbfc";
+// Official printed-card palette: monochrome, thin rules, grey section bands.
+const INK = "#111111";
+const MUTED = "#444444";
+const RULE = "#777777";
+const SOFT = "#f2f2f2";
 const WHITE = "#ffffff";
-const LIGHT_TEXT = "#d7e8ef";
 
 const LEFT = page.marginX;
 const WIDTH = page.width - page.marginX * 2;
@@ -110,96 +107,107 @@ function checkMark(d: ReportDoc, x: number, y: number, size: number): void {
     .moveTo(x + size * 0.18, y + size * 0.52)
     .lineTo(x + size * 0.42, y + size * 0.78)
     .lineTo(x + size * 0.86, y + size * 0.16)
-    .lineWidth(1.3)
+    .lineWidth(1.1)
     .lineCap("round")
     .lineJoin("round")
-    .stroke(TEAL)
+    .stroke(INK)
     .restore();
 }
 
 /* ------------------------------ official chrome --------------------------- */
 
-function drawEmblem(d: ReportDoc, x: number, y: number): void {
-  const doc = d.doc;
-  const size = 36;
-  doc.save();
-  doc.roundedRect(x, y, size, size, 4).fill(NAVY);
-  doc.circle(x + size / 2, y + size / 2, 12.5).lineWidth(1).stroke(LIGHT_TEXT);
-  doc.circle(x + size / 2, y + size / 2, 9.5).lineWidth(0.5).stroke(LIGHT_TEXT);
-  // Simple medical cross inside the seal.
-  doc.rect(x + size / 2 - 1.5, y + size / 2 - 6.5, 3, 13).fill(WHITE);
-  doc.rect(x + size / 2 - 6.5, y + size / 2 - 1.5, 13, 3).fill(WHITE);
-  doc.font(fontFamily.bold).fontSize(4.2).fillColor(LIGHT_TEXT);
-  doc.text("AFYA", x, y + size - 8.2, { width: size, align: "center" });
-  doc.restore();
+/**
+ * Emblem placeholder: the official government emblem is never redrawn. A
+ * clearly marked placeholder is printed until an authorised asset is used.
+ */
+function drawEmblem(d: ReportDoc, x: number, y: number, size = 26): void {
+  box(d, x, y, size, size, { fill: WHITE, stroke: RULE, lineWidth: 0.5 });
+  text(d, x + 1.5, y + 5, "NEMBO YA SERIKALI", {
+    size: 3.9,
+    font: "semibold",
+    color: MUTED,
+    width: size - 3,
+    align: "center",
+    lineGap: 0.3,
+  });
+  text(d, x + 1.5, y + size - 5.5, "(PLACEHOLDER)", {
+    size: 3.4,
+    font: "regular",
+    color: MUTED,
+    width: size - 3,
+    align: "center",
+    lineBreak: false,
+  });
 }
 
 function drawOfficialHeader(d: ReportDoc, data: RchReportData): void {
   const clinic = data.card.a.clinicFacility || data.request.preferredClinic || "MCH Clinic";
   const anc = data.card.a.ancNumber || data.request.reference;
-  drawEmblem(d, LEFT, 12);
+  const centered = (y: number, value: string, options: Parameters<typeof text>[4] = {}) =>
+    text(d, LEFT, y, value, { width: WIDTH, align: "center", ...options });
 
-  const boxW = 60;
-  const boxX = LEFT + WIDTH - boxW;
-  box(d, boxX, 12, boxW, 38, { fill: NAVY, stroke: NAVY, lineWidth: 0.8 });
-  text(d, boxX, 17, "RCH 4", { size: 13.5, font: "bold", color: WHITE, width: boxW, align: "center" });
-  text(d, boxX, 33, "Toleo 2015", { size: 5.6, font: "semibold", color: LIGHT_TEXT, width: boxW, align: "center" });
-  text(d, boxX, 40.5, "KADI HAIUZWI", { size: 4.7, font: "semibold", color: LIGHT_TEXT, width: boxW, align: "center" });
+  drawEmblem(d, LEFT, 10, 30);
 
-  const centerX = LEFT + 42;
-  const centerW = boxX - centerX - 8;
-  text(d, centerX, 11.5, "JAMHURI YA MUUNGANO WA TANZANIA · SERIKALI YA MAPINDUZI YA ZANZIBAR", {
-    size: 5.5,
-    font: "semibold",
-    color: MUTED,
-    width: centerW,
-    align: "center",
-    characterSpacing: 0.25,
-  });
-  text(d, centerX, 19.5, "WIZARA YA AFYA NA USTAWI WA JAMII — ZANZIBAR", {
+  centered(4, "JAMHURI YA MUUNGANO WA TANZANIA", {
     size: 6.4,
     font: "bold",
-    color: NAVY,
-    width: centerW,
-    align: "center",
-    characterSpacing: 0.35,
+    color: INK,
+    characterSpacing: 0.3,
   });
-  text(d, centerX, 29, "KADI YA KLINIKI YA WAJA WAZITO", {
+  centered(11, "SERIKALI YA MAPINDUZI YA ZANZIBAR", {
+    size: 5,
+    font: "semibold",
+    color: MUTED,
+    characterSpacing: 0.2,
+  });
+  centered(17, "WIZARA YA AFYA NA USTAWI WA JAMII — ZANZIBAR", {
+    size: 5.8,
+    font: "bold",
+    color: INK,
+    characterSpacing: 0.2,
+  });
+  centered(26, "RCH 4", {
     size: 13,
     font: "bold",
-    color: NAVY,
-    width: centerW,
-    align: "center",
-    characterSpacing: 0.35,
+    color: INK,
+    characterSpacing: 0.6,
   });
-  text(d, centerX, 45.5, "RCH 4 · ANTENATAL CARE RECORD · KADI YA UCHUNGU WA MIMBA", {
-    size: 5.9,
+  centered(39, "KADI YA KLINIKI YA WAJA WAZITO", {
+    size: 9,
+    font: "bold",
+    color: INK,
+    characterSpacing: 0.3,
+  });
+  centered(48, "RCH 4 · ANTENATAL CARE RECORD · KADI YA UCHUNGU WA MIMBA", {
+    size: 5.2,
     font: "semibold",
-    color: TEAL,
-    width: centerW,
-    align: "center",
+    color: INK,
+    characterSpacing: 0.2,
   });
-  text(d, centerX, 54, `Kliniki / Clinic: ${clinic}  ·  ANC No: ${anc}`, {
-    size: 5.7,
+  centered(54.5, "Jaza au weka (✓) panapohusika.  ·  Toleo 2015  ·  KADI HAIUZWI", {
+    size: 4.6,
     font: "medium",
     color: MUTED,
-    width: centerW,
-    align: "center",
+  });
+  centered(60.5, `Kliniki / Clinic: ${clinic}  ·  ANC No: ${anc}`, {
+    size: 4.9,
+    font: "medium",
+    color: MUTED,
     ellipsis: true,
-    height: 8,
+    height: 6,
   });
 
-  rule(d, LEFT, 65.5, LEFT + WIDTH, NAVY, 1.3);
-  rule(d, LEFT, 68.4, LEFT + WIDTH, TEAL, 0.45);
+  rule(d, LEFT, 67.5, LEFT + WIDTH, INK, 0.9);
+  rule(d, LEFT, 69.5, LEFT + WIDTH, RULE, 0.4);
 }
 
 function drawOfficialFooter(d: ReportDoc, data: RchReportData, pageIndex: number, pageCount: number): void {
   const top = BODY_BOTTOM + 8;
-  rule(d, LEFT, top, LEFT + WIDTH, NAVY, 0.7);
+  rule(d, LEFT, top, LEFT + WIDTH, RULE, 0.5);
   text(d, LEFT, top + 5, "MediBook Zanzibar · Maternal and Child Health (MCH) Clinic · RCH4 electronic card", {
     size: 5.6,
     font: "semibold",
-    color: NAVY,
+    color: INK,
   });
   text(d, LEFT, top + 13, "Kadi hii haiuzwi · Nakala ya kielektroniki iliyojazwa kiotomatiki kutoka rekodi ya MCH Clinic", {
     size: 5.3,
@@ -226,14 +234,15 @@ function drawOfficialFooter(d: ReportDoc, data: RchReportData, pageIndex: number
 
 function sectionBar(d: ReportDoc, y: number, code: string, titleSw: string, titleEn: string): number {
   const h = 17;
-  box(d, LEFT, y, WIDTH, h, { fill: NAVY, stroke: NAVY, lineWidth: 0.5 });
-  box(d, LEFT, y, 20, h, { fill: TEAL, stroke: TEAL, lineWidth: 0.5 });
-  text(d, LEFT, y + 4.2, code, { size: 8.5, font: "bold", color: WHITE, width: 20, align: "center" });
-  text(d, LEFT + 26, y + 4.4, titleSw, { size: 6.7, font: "bold", color: WHITE });
+  // Printed table header: light grey band, thin black rules, black text.
+  box(d, LEFT, y, WIDTH, h, { fill: SOFT, stroke: INK, lineWidth: 0.6 });
+  box(d, LEFT, y, 20, h, { fill: WHITE, stroke: INK, lineWidth: 0.6 });
+  text(d, LEFT, y + 4.2, code, { size: 8.5, font: "bold", color: INK, width: 20, align: "center" });
+  text(d, LEFT + 26, y + 4.4, titleSw, { size: 6.7, font: "bold", color: INK });
   text(d, LEFT, y + 5, titleEn, {
     size: 5.4,
     font: "semibold",
-    color: LIGHT_TEXT,
+    color: MUTED,
     width: WIDTH - 8,
     align: "right",
     characterSpacing: 0.2,
@@ -290,7 +299,7 @@ function drawFieldGrid(
       text(d, x + 3, rowY + 2, field.label.toUpperCase(), {
         size: labelSize,
         font: "semibold",
-        color: MUTED,
+        color: INK,
         width: w - 6,
         height: labelH - 1,
         ellipsis: true,
@@ -327,7 +336,7 @@ function drawParagraphField(
   text(d, LEFT + 3, y + 2, label.toUpperCase(), {
     size: 4.65,
     font: "semibold",
-    color: MUTED,
+    color: INK,
     width: WIDTH - 6,
     lineBreak: false,
     characterSpacing: 0.12,
@@ -510,11 +519,11 @@ function drawAncGrid(d: ReportDoc, y: number, visits: RchCardVisit[], startIndex
   const gridH = headerH + rows.reduce((sum, row) => sum + row.height, 0);
 
   // Outer frame and header.
-  box(d, LEFT, y, WIDTH, headerH, { fill: NAVY, stroke: NAVY, lineWidth: 0.5 });
+  box(d, LEFT, y, WIDTH, headerH, { fill: SOFT, stroke: INK, lineWidth: 0.6 });
   text(d, LEFT + 4, y + 8, "KIPIMO / PARAMETER", {
     size: 5.6,
     font: "bold",
-    color: WHITE,
+    color: INK,
     width: labelW - 8,
     align: "center",
     characterSpacing: 0.25,
@@ -523,11 +532,11 @@ function drawAncGrid(d: ReportDoc, y: number, visits: RchCardVisit[], startIndex
     const visit = visits[startIndex + slot];
     const x = LEFT + labelW + slot * colW;
     const active = Boolean(visit);
-    box(d, x, y, colW, headerH, { fill: active ? TEAL : "#e8eff3", stroke: NAVY, lineWidth: 0.45 });
+    box(d, x, y, colW, headerH, { fill: active ? SOFT : WHITE, stroke: INK, lineWidth: 0.45 });
     text(d, x + 1.5, y + 5, visitColumnLabel(visit, startIndex + slot + 1), {
       size: 6.6,
       font: "bold",
-      color: active ? WHITE : INK,
+      color: INK,
       width: colW - 3,
       align: "center",
       lineBreak: false,
@@ -535,7 +544,7 @@ function drawAncGrid(d: ReportDoc, y: number, visits: RchCardVisit[], startIndex
     text(d, x + 1.5, y + 14, active ? "IMEJAZWA / FILLED" : "Wazi / Blank", {
       size: 4.4,
       font: "semibold",
-      color: active ? LIGHT_TEXT : MUTED,
+      color: MUTED,
       width: colW - 3,
       align: "center",
       lineBreak: false,
@@ -544,17 +553,14 @@ function drawAncGrid(d: ReportDoc, y: number, visits: RchCardVisit[], startIndex
 
   // Data rows.
   let rowY = y + headerH;
-  rows.forEach((row, rowIndex) => {
+  rows.forEach((row) => {
     const rowH = row.height;
-    if (rowIndex % 2 === 1) {
-      box(d, LEFT, rowY, WIDTH, rowH, { fill: SOFT_ALT, stroke: null as any });
-    }
     box(d, LEFT, rowY, WIDTH, rowH, { stroke: RULE, lineWidth: 0.45 });
     box(d, LEFT, rowY, labelW, rowH, { fill: SOFT, stroke: RULE, lineWidth: 0.45 });
     text(d, LEFT + 4, rowY + 4, row.sw, {
       size: 5.05,
       font: "bold",
-      color: NAVY,
+      color: INK,
       width: labelW - 8,
       lineBreak: false,
     });
@@ -586,7 +592,7 @@ function drawAncGrid(d: ReportDoc, y: number, visits: RchCardVisit[], startIndex
     rowY += rowH;
   });
 
-  box(d, LEFT, y, WIDTH, gridH, { stroke: NAVY, lineWidth: 0.7 });
+  box(d, LEFT, y, WIDTH, gridH, { stroke: INK, lineWidth: 0.7 });
   return y + gridH;
 }
 
@@ -616,7 +622,7 @@ function drawDangerSigns(d: ReportDoc, y: number, i: RchCardData["i"]): number {
     }
     if (row > 0) rule(d, x, itemY, x + colW, RULE, 0.45);
     const cb = 8;
-    box(d, x + 4, itemY + 4.5, cb, cb, { fill: WHITE, stroke: NAVY, lineWidth: 0.6 });
+    box(d, x + 4, itemY + 4.5, cb, cb, { fill: WHITE, stroke: INK, lineWidth: 0.6 });
     if (item.checked) checkMark(d, x + 4, itemY + 4.5, cb);
     text(d, x + 16, itemY + 2.8, item.sw, {
       size: 5.7,
@@ -753,13 +759,13 @@ function drawContinuationPage(d: ReportDoc, data: RchReportData, batchIndex: num
   text(d, LEFT + 4, y + 4, "MUHURI WA KLINIKI / FACILITY STAMP", {
     size: 5.4,
     font: "bold",
-    color: NAVY,
+    color: INK,
   });
   box(d, LEFT + stampW + 10, y, stampW, stampH, { stroke: RULE, lineWidth: 0.5 });
   text(d, LEFT + stampW + 14, y + 4, "SAINI NA CHEO CHA MHUDUMU / PROVIDER SIGNATURE & DESIGNATION", {
     size: 5.4,
     font: "bold",
-    color: NAVY,
+    color: INK,
   });
   y += stampH + 8;
   drawParagraphField(
