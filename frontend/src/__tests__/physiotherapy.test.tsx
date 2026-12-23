@@ -173,10 +173,12 @@ describe("Physiotherapy Clinic", () => {
 
     const link = await screen.findByRole("link", { name: /Child information/ });
     expect(link).toHaveAttribute("href", "/doctor/physiotherapy/9/info");
-    // The one-time fields leave the assessment section after the first save.
+    // Everything (one-time information and assessment) leaves the record
+    // section after the first save.
     expect(screen.queryByLabelText("Child's full name")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Medical history")).not.toBeInTheDocument();
-    expect(screen.getByLabelText("Chief complaint")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Chief complaint")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Save record/ })).not.toBeInTheDocument();
   });
 
   it("edits and saves the child information on its own page", async () => {
@@ -217,6 +219,10 @@ describe("Physiotherapy Clinic", () => {
     fireEvent.change(screen.getByLabelText("Chief complaint"), {
       target: { value: "Weak legs" },
     });
+    // The server marks the information as saved on the first save.
+    mocks.apiPost.mockResolvedValue({
+      data: requestRow({ child: childRow({ info_saved_at: T0.toISOString() }) }),
+    });
     fireEvent.click(screen.getByRole("button", { name: /Save record/ }));
     await waitFor(() =>
       expect(mocks.apiPost).toHaveBeenCalledWith(
@@ -229,6 +235,10 @@ describe("Physiotherapy Clinic", () => {
         })
       )
     );
+    // After saving, the section is replaced by the Child information card.
+    expect(await screen.findByRole("link", { name: /Child information/ })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Chief complaint")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Save record/ })).not.toBeInTheDocument();
 
     // Add a treatment plan through its sub-record section.
     const planSection = screen.getByRole("heading", { name: "Treatment plan" }).closest("section")!;

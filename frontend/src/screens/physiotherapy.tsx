@@ -726,10 +726,10 @@ export function PhysiotherapyDetailScreen({ basePath }: { basePath: string }) {
 
   const child = request.child;
   const editable = request.status === "accepted";
-  // Once the one-time information is saved it moves to its own page and
-  // leaves the assessment section.
+  // After the first save the whole child information and assessment lives on
+  // its own page; only the card link stays on the record.
   const infoSaved = Boolean(child?.info_saved_at);
-  const visibleFields = [...(infoSaved ? [] : ONE_TIME_INFO_FIELDS), ...RECORD_FIELDS];
+  const visibleFields = [...ONE_TIME_INFO_FIELDS, ...RECORD_FIELDS];
 
   async function post(action: string, extra: Record<string, unknown> = {}) {
     setBusy(true);
@@ -821,7 +821,9 @@ export function PhysiotherapyDetailScreen({ basePath }: { basePath: string }) {
                   <ChevronRight size={16} />
                 </Link>
               )}
-              {editable ? (
+              {editable &&
+                !infoSaved &&
+                (
                 <>
                   <div className="rch-form-grid">
                     {visibleFields.map((field) => (
@@ -841,7 +843,8 @@ export function PhysiotherapyDetailScreen({ basePath }: { basePath: string }) {
                     </Button>
                   </div>
                 </>
-              ) : (
+                )}
+              {!editable && !infoSaved && (
                 <>
                   {request.status === "pending" && (
                     <div className="rch-notice rch-notice--pending">
@@ -920,7 +923,7 @@ export function PhysiotherapyInfoScreen({ basePath }: { basePath: string }) {
   useEffect(() => {
     if (!request?.child) return;
     const next: Record<string, string> = {};
-    for (const field of ONE_TIME_INFO_FIELDS) {
+    for (const field of [...ONE_TIME_INFO_FIELDS, ...RECORD_FIELDS]) {
       const value = request.child[field.key];
       next[field.key] =
         value === null || value === undefined
@@ -960,7 +963,7 @@ export function PhysiotherapyInfoScreen({ basePath }: { basePath: string }) {
     setSaving(true);
     try {
       const payload = Object.fromEntries(
-        ONE_TIME_INFO_FIELDS.map((field) => [field.key, form[field.key] ?? ""])
+        [...ONE_TIME_INFO_FIELDS, ...RECORD_FIELDS].map((field) => [field.key, form[field.key] ?? ""])
       );
       const res = await apiPost<any>("/physiotherapy/?action=update_child", { id, ...payload });
       if (res?.data) setRequest(res.data);
@@ -993,7 +996,7 @@ export function PhysiotherapyInfoScreen({ basePath }: { basePath: string }) {
         ) : editable ? (
           <>
             <div className="rch-form-grid">
-              {ONE_TIME_INFO_FIELDS.map((field) => (
+              {[...ONE_TIME_INFO_FIELDS, ...RECORD_FIELDS].map((field) => (
                 <FieldInput
                   key={field.key}
                   field={field}
@@ -1004,14 +1007,14 @@ export function PhysiotherapyInfoScreen({ basePath }: { basePath: string }) {
               ))}
             </div>
             <div className="rch-form__foot">
-              <small>Identity, background and the first assessment signature.</small>
+              <small>Identity, background, assessment and the worker signature.</small>
               <Button type="button" loading={saving} onClick={() => void save()}>
                 <Save size={16} /> Save information
               </Button>
             </div>
           </>
         ) : (
-          <RecordGrid fields={ONE_TIME_INFO_FIELDS} data={child} />
+          <RecordGrid fields={[...ONE_TIME_INFO_FIELDS, ...RECORD_FIELDS]} data={child} />
         )}
       </Card>
     </div>
