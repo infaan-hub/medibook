@@ -255,9 +255,12 @@ describe("Physiotherapy Clinic", () => {
         expect.objectContaining({ id: 9, kind: "plan", objectives: "Improve balance" })
       )
     );
-    // Delete is placed below Complete care.
+    // Complete care and Delete sit below the Appointments and referrals
+    // section, with Delete below Complete care.
     const complete = screen.getByRole("button", { name: /Complete care/ });
     const remove = screen.getByRole("button", { name: /Delete/ });
+    const appointments = screen.getByRole("heading", { name: "Appointments and referrals" });
+    expect(appointments.compareDocumentPosition(complete) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(complete.compareDocumentPosition(remove) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });

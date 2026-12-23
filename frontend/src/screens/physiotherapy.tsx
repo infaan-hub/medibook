@@ -802,26 +802,6 @@ export function PhysiotherapyDetailScreen({ basePath }: { basePath: string }) {
       </div>
 
       <Card className="admin-table-card">
-        <div
-          className="rch-actions"
-          style={{ marginBottom: 14, flexDirection: "column", alignItems: "flex-start" }}
-        >
-          {request.status === "accepted" && (
-            <Button variant="secondary" loading={busy} onClick={() => void post("complete")}>
-              Complete care
-            </Button>
-          )}
-          <Button
-            variant="secondary"
-            loading={busy}
-            onClick={() => {
-              if (window.confirm("Delete this physiotherapy record?")) void post("delete");
-            }}
-          >
-            Delete
-          </Button>
-        </div>
-
         {!child ? (
           <p className="rch-empty">No child information recorded yet.</p>
         ) : (
@@ -904,6 +884,26 @@ export function PhysiotherapyDetailScreen({ basePath }: { basePath: string }) {
             ))}
           </div>
         )}
+
+        <div
+          className="rch-actions"
+          style={{ marginTop: 14, flexDirection: "column", alignItems: "flex-start" }}
+        >
+          {request.status === "accepted" && (
+            <Button variant="secondary" loading={busy} onClick={() => void post("complete")}>
+              Complete care
+            </Button>
+          )}
+          <Button
+            variant="secondary"
+            loading={busy}
+            onClick={() => {
+              if (window.confirm("Delete this physiotherapy record?")) void post("delete");
+            }}
+          >
+            Delete
+          </Button>
+        </div>
       </Card>
     </div>
   );
