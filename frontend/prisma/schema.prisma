@@ -1233,7 +1233,7 @@ model PhysiotherapyRequest {
   child            PhysiotherapyChild?
 
   @@index([status, created_at])
-  @@index([patient_id])
+  @@index([patient_id, created_at])
   @@index([doctor_id])
   @@map("physiotherapy_request")
 }
@@ -1310,7 +1310,7 @@ model PhysiotherapyPlan {
   updated_at         DateTime             @updatedAt
   sessions           PhysiotherapySession[]
 
-  @@index([child_id])
+  @@index([child_id, status])
   @@map("physiotherapy_plan")
 }
 
@@ -1334,7 +1334,7 @@ model PhysiotherapySession {
   created_at          DateTime             @default(now())
   updated_at          DateTime             @updatedAt
 
-  @@index([child_id])
+  @@index([child_id, session_date])
   @@index([plan_id])
   @@map("physiotherapy_session")
 }
@@ -1357,7 +1357,7 @@ model PhysiotherapyProgress {
   created_at             DateTime             @default(now())
   updated_at             DateTime             @updatedAt
 
-  @@index([child_id])
+  @@index([child_id, assessment_date])
   @@map("physiotherapy_progress")
 }
 
@@ -1376,7 +1376,7 @@ model PhysiotherapyEquipment {
   created_at            DateTime             @default(now())
   updated_at            DateTime             @updatedAt
 
-  @@index([child_id])
+  @@index([child_id, status])
   @@map("physiotherapy_equipment")
 }
 
@@ -1395,6 +1395,6 @@ model PhysiotherapyAppointment {
   created_at          DateTime             @default(now())
   updated_at          DateTime             @updatedAt
 
-  @@index([child_id])
+  @@index([child_id, appointment_date])
   @@map("physiotherapy_appointment")
 }

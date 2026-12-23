@@ -167,55 +167,95 @@ export function invalidatePsychotherapyCache() {
   psychotherapyCache.clear();
 }
 
+const PHYSIOTHERAPY_CACHE_TTL = 15_000;
+const physiotherapyCache = new Map<string, { data: unknown; ts: number }>();
+let physiotherapyCacheGeneration = 0;
+
+export function invalidatePhysiotherapyCache() {
+  physiotherapyCacheGeneration += 1;
+  physiotherapyCache.clear();
+}
+
 const inFlightGets = new Map<string, Promise<Envelope<unknown>>>();
 
 function invalidateForWrite(url: string) {
   if (url.includes("/training")) invalidateTrainingCache();
   if (url.includes("/psychotherapy")) invalidatePsychotherapyCache();
+  if (url.includes("/physiotherapy")) invalidatePhysiotherapyCache();
+}
+
+interface GetCache {
+  tag: string;
+  cache: Map<string, { data: unknown; ts: number }>;
+  ttl: number;
+  /** Live generation: a write advances it and invalidates the cache. */
+  generation: () => number;
+}
+
+function getCacheFor(url: string): GetCache | null {
+  if (url.includes("/training")) {
+    return {
+      tag: "TRAINING",
+      cache: trainingCache,
+      ttl: TRAINING_CACHE_TTL,
+      generation: () => trainingCacheGeneration,
+    };
+  }
+  if (url.includes("/psychotherapy")) {
+    return {
+      tag: "PSY",
+      cache: psychotherapyCache,
+      ttl: PSYCHOTHERAPY_CACHE_TTL,
+      generation: () => psychotherapyCacheGeneration,
+    };
+  }
+  if (url.includes("/physiotherapy")) {
+    return {
+      tag: "PHYSIO",
+      cache: physiotherapyCache,
+      ttl: PHYSIOTHERAPY_CACHE_TTL,
+      generation: () => physiotherapyCacheGeneration,
+    };
+  }
+  return null;
 }
 
 export async function apiGet<T>(url: string, params?: Record<string, unknown>): Promise<Envelope<T>> {
-  const isTraining = url.includes("/training");
-  const isPsy = url.includes("/psychotherapy");
   // Never reuse authenticated response data across accounts in this tab.
   const identityScope = tokenStore.getAccess() ?? "anonymous";
-  const generation = isTraining ? trainingCacheGeneration : isPsy ? psychotherapyCacheGeneration : 0;
-  const cacheKey = isTraining
-    ? `${identityScope}:TRAINING:${generation}:${url}:${JSON.stringify(params ?? {})}`
-    : isPsy
-      ? `${identityScope}:PSY:${generation}:${url}:${JSON.stringify(params ?? {})}`
-      : null;
+  const cacheConfig = getCacheFor(url);
+  const generation = cacheConfig ? cacheConfig.generation() : 0;
+  const cacheKey = cacheConfig
+    ? `${identityScope}:${cacheConfig.tag}:${generation}:${url}:${JSON.stringify(params ?? {})}`
+    : null;
   const requestKey = `${identityScope}:${generation}:${http.getUri({ url, params })}`;
-  if (cacheKey) {
-    const cache = isPsy ? psychotherapyCache : trainingCache;
-    const ttl = isPsy ? PSYCHOTHERAPY_CACHE_TTL : TRAINING_CACHE_TTL;
-    const hit = cache.get(cacheKey);
-    if (hit && Date.now() - hit.ts < ttl) {
+  if (cacheConfig && cacheKey) {
+    const hit = cacheConfig.cache.get(cacheKey);
+    if (hit && Date.now() - hit.ts < cacheConfig.ttl) {
       return hit.data as Envelope<T>;
     }
-    if (hit) cache.delete(cacheKey);
+    if (hit) cacheConfig.cache.delete(cacheKey);
   }
   const pending = inFlightGets.get(requestKey);
   if (pending) return pending as Promise<Envelope<T>>;
 
-  const generationAtStart = isTraining ? trainingCacheGeneration : isPsy ? psychotherapyCacheGeneration : null;
-  const request = http.get<Envelope<T>>(url, { params }).then(({ data }) => {
-    const result = envelope<T>(data, url, 200);
-    // A write during this GET advances the generation, preventing stale data
-    // from repopulating a cache that was already invalidated.
-    const generationStillCurrent = isTraining
-      ? generationAtStart === trainingCacheGeneration
-      : isPsy
-        ? generationAtStart === psychotherapyCacheGeneration
-        : false;
-    if (cacheKey && generationStillCurrent) {
-      const cache = isPsy ? psychotherapyCache : trainingCache;
-      cache.set(cacheKey, { data: result, ts: Date.now() });
-    }
-    return result;
-  }).finally(() => {
-    if (inFlightGets.get(requestKey) === request) inFlightGets.delete(requestKey);
-  });
+  const generationAtStart = generation;
+  const request = http
+    .get<Envelope<T>>(url, { params })
+    .then(({ data }) => {
+      const result = envelope<T>(data, url, 200);
+      // A write during this GET advances the generation, preventing stale data
+      // from repopulating a cache that was already invalidated.
+      const generationStillCurrent =
+        cacheConfig !== null && generationAtStart === cacheConfig.generation();
+      if (cacheKey && cacheConfig && generationStillCurrent) {
+        cacheConfig.cache.set(cacheKey, { data: result, ts: Date.now() });
+      }
+      return result;
+    })
+    .finally(() => {
+      if (inFlightGets.get(requestKey) === request) inFlightGets.delete(requestKey);
+    });
   inFlightGets.set(requestKey, request as Promise<Envelope<unknown>>);
   return request;
 }

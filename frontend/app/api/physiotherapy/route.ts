@@ -4,6 +4,9 @@ import type { AuthUser } from "@/lib/auth";
 import * as physiotherapy from "@/services/physiotherapy.service";
 
 export const maxDuration = 120;
+// Clinical data is never cached at the edge: every response is per-user and
+// can change at any moment.
+export const dynamic = "force-dynamic";
 
 function assertAuth(user: AuthUser | null): asserts user is AuthUser {
   if (!user) throw unauthorized();

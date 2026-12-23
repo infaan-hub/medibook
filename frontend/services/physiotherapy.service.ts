@@ -75,6 +75,45 @@ function includeFull() {
   };
 }
 
+/**
+ * Lighter include for the list endpoint: only what the summary cards show,
+ * instead of every sub-record with all its columns.
+ */
+function includeList() {
+  return {
+    patient: { select: { id: true, first_name: true, last_name: true, phone: true, profile_image_id: true } },
+    doctor: {
+      include: { user: { select: { id: true, first_name: true, last_name: true, profile_image_id: true } } },
+    },
+    child: {
+      select: {
+        id: true,
+        request_id: true,
+        full_name: true,
+        patient_ref: true,
+        info_saved_at: true,
+        plans: { select: { id: true, plan_number: true }, orderBy: { created_at: "asc" as const } },
+        sessions: {
+          select: { id: true, session_number: true, session_date: true },
+          orderBy: { created_at: "asc" as const },
+        },
+        progress: {
+          select: { id: true, assessment_date: true },
+          orderBy: { created_at: "asc" as const },
+        },
+        equipment: {
+          select: { id: true, equipment_name: true, prescription_date: true },
+          orderBy: { created_at: "asc" as const },
+        },
+        appointments: {
+          select: { id: true, appointment_date: true },
+          orderBy: { created_at: "asc" as const },
+        },
+      },
+    },
+  };
+}
+
 function serializeRequest(req: any, actor: AuthUser) {
   const isPatient = actor.role === "patient";
   const canSeeRecord = !isPatient || ["accepted", "completed"].includes(req.status);
@@ -385,6 +424,25 @@ async function findStaffRequest(actor: AuthUser, id: number) {
   return findRequest(actor, id);
 }
 
+/**
+ * The child being written to, loaded with a light select: mutations only need
+ * the request status and the child id, not the whole record with every
+ * sub-record.
+ */
+async function findEditableChild(actor: AuthUser, id: number) {
+  assertStaff(actor);
+  if (!Number.isInteger(id) || id <= 0) throw badRequest("Invalid physiotherapy record id.");
+  const req = await prisma.physiotherapyRequest.findUnique({
+    where: { id },
+    select: { id: true, status: true, child: { select: { id: true, info_saved_at: true } } },
+  });
+  if (!req) throw notFound("Physiotherapy record not found.");
+  assertEditable(req);
+  const child = req.child;
+  if (!child) throw conflict("This physiotherapy record has no child information yet.");
+  return { status: req.status, childId: child.id, infoSaved: Boolean(child.info_saved_at) };
+}
+
 function assertEditable(req: any): void {
   if (req.status === "pending") throw conflict("Register the patient before editing the clinic record.");
   if (req.status === "completed") throw conflict("Completed physiotherapy records are read-only.");
@@ -407,7 +465,7 @@ export async function listPhysiotherapyRequests(
   if (filters.patient_id) where.patient_id = filters.patient_id;
   const rows = await prisma.physiotherapyRequest.findMany({
     where,
-    include: includeFull(),
+    include: includeList(),
     orderBy: { created_at: "desc" },
   });
   return rows.map((row) => serializeRequest(row, actor));
@@ -600,18 +658,16 @@ const ONE_TIME_INFO_KEYS = [
 ];
 
 export async function updatePhysiotherapyChild(actor: AuthUser, id: number, body: AnyRecord) {
-  const req = await findStaffRequest(actor, id);
-  assertEditable(req);
-  if (!req.child) throw conflict("This physiotherapy record has no child information yet.");
+  const { childId, infoSaved } = await findEditableChild(actor, id);
   const data = childUpdateData(body);
   // The first save of the child's information marks it as stored so it is
   // only shown on the Child information page afterwards.
   const infoFilled = ONE_TIME_INFO_KEYS.some(
     (key) => data[key] !== undefined && data[key] !== null && data[key] !== ""
   );
-  if (!req.child.info_saved_at && infoFilled) data.info_saved_at = new Date();
+  if (!infoSaved && infoFilled) data.info_saved_at = new Date();
   if (Object.keys(data).length > 0) {
-    await prisma.physiotherapyChild.update({ where: { id: req.child.id }, data });
+    await prisma.physiotherapyChild.update({ where: { id: childId }, data });
   }
   broadcastPlatformDataUpdated("physiotherapy");
   return serializeRequest(await reload(id), actor);
@@ -630,13 +686,11 @@ async function assertPlanOfChild(childId: number, planId: number | null | undefi
 }
 
 export async function addPhysiotherapySubRecord(actor: AuthUser, id: number, rawKind: unknown, body: AnyRecord) {
-  const req = await findStaffRequest(actor, id);
-  assertEditable(req);
-  if (!req.child) throw conflict("This physiotherapy record has no child information yet.");
+  const { childId } = await findEditableChild(actor, id);
   const kind = parseSubKind(rawKind);
-  const data = subUpdateData(kind, body, req.child.id);
-  if (kind === "session") await assertPlanOfChild(req.child.id, data.plan_id);
-  await subDelegate(kind).create({ data: { child_id: req.child.id, ...data } });
+  const data = subUpdateData(kind, body, childId);
+  if (kind === "session") await assertPlanOfChild(childId, data.plan_id);
+  await subDelegate(kind).create({ data: { child_id: childId, ...data } });
   broadcastPlatformDataUpdated("physiotherapy");
   return serializeRequest(await reload(id), actor);
 }
@@ -648,15 +702,13 @@ export async function updatePhysiotherapySubRecord(
   subId: number,
   body: AnyRecord
 ) {
-  const req = await findStaffRequest(actor, id);
-  assertEditable(req);
-  if (!req.child) throw conflict("This physiotherapy record has no child information yet.");
+  const { childId } = await findEditableChild(actor, id);
   const kind = parseSubKind(rawKind);
   if (!Number.isInteger(subId) || subId <= 0) throw badRequest("Invalid physiotherapy sub-record id.");
   const existing = await subDelegate(kind).findUnique({ where: { id: subId } });
-  if (!existing || existing.child_id !== req.child.id) throw notFound("Physiotherapy record not found.");
-  const data = subUpdateData(kind, body, req.child.id);
-  if (kind === "session") await assertPlanOfChild(req.child.id, data.plan_id);
+  if (!existing || existing.child_id !== childId) throw notFound("Physiotherapy record not found.");
+  const data = subUpdateData(kind, body, childId);
+  if (kind === "session") await assertPlanOfChild(childId, data.plan_id);
   await subDelegate(kind).update({ where: { id: subId }, data });
   broadcastPlatformDataUpdated("physiotherapy");
   return serializeRequest(await reload(id), actor);
@@ -668,13 +720,11 @@ export async function deletePhysiotherapySubRecord(
   rawKind: unknown,
   subId: number
 ) {
-  const req = await findStaffRequest(actor, id);
-  assertEditable(req);
-  if (!req.child) throw conflict("This physiotherapy record has no child information yet.");
+  const { childId } = await findEditableChild(actor, id);
   const kind = parseSubKind(rawKind);
   if (!Number.isInteger(subId) || subId <= 0) throw badRequest("Invalid physiotherapy sub-record id.");
   const existing = await subDelegate(kind).findUnique({ where: { id: subId } });
-  if (!existing || existing.child_id !== req.child.id) throw notFound("Physiotherapy record not found.");
+  if (!existing || existing.child_id !== childId) throw notFound("Physiotherapy record not found.");
   await subDelegate(kind).delete({ where: { id: subId } });
   broadcastPlatformDataUpdated("physiotherapy");
   return serializeRequest(await reload(id), actor);
