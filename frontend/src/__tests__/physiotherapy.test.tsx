@@ -25,6 +25,7 @@ vi.mock("../realtime/socket", () => ({ useRealtimeSync: vi.fn() }));
 
 import {
   PhysiotherapyDetailScreen,
+  PhysiotherapyInfoScreen,
   PhysiotherapyListScreen,
   PhysiotherapyPatientScreen,
   PhysiotherapyRegisterScreen,
@@ -76,6 +77,10 @@ function renderAt(path: string) {
         <Route
           path="/doctor/physiotherapy/:id"
           element={<PhysiotherapyDetailScreen basePath="/doctor/physiotherapy" />}
+        />
+        <Route
+          path="/doctor/physiotherapy/:id/info"
+          element={<PhysiotherapyInfoScreen basePath="/doctor/physiotherapy" />}
         />
       </Routes>
     </MemoryRouter>
@@ -160,11 +165,52 @@ describe("Physiotherapy Clinic", () => {
     );
   });
 
+  it("moves the one-time information to its own page once saved", async () => {
+    mocks.apiGet.mockResolvedValue({
+      data: requestRow({ child: childRow({ info_saved_at: T0.toISOString() }) }),
+    });
+    renderAt("/doctor/physiotherapy/9");
+
+    const link = await screen.findByRole("link", { name: /Child information/ });
+    expect(link).toHaveAttribute("href", "/doctor/physiotherapy/9/info");
+    // The one-time fields leave the assessment section after the first save.
+    expect(screen.queryByLabelText("Child's full name")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Medical history")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Chief complaint")).toBeInTheDocument();
+  });
+
+  it("edits and saves the child information on its own page", async () => {
+    mocks.apiGet.mockResolvedValue({
+      data: requestRow({
+        child: childRow({ info_saved_at: T0.toISOString(), parent_name: "Mama Juma" }),
+      }),
+    });
+    renderAt("/doctor/physiotherapy/9/info");
+
+    expect(await screen.findByRole("heading", { name: "Child information", level: 1 })).toBeInTheDocument();
+    // The saved information fills the form after it loads.
+    await waitFor(() => expect(screen.getByLabelText("Parent / guardian")).toHaveValue("Mama Juma"));
+    fireEvent.change(screen.getByLabelText("Parent / guardian"), {
+      target: { value: "Baba Juma" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Save information/ }));
+    await waitFor(() =>
+      expect(mocks.apiPost).toHaveBeenCalledWith(
+        "/physiotherapy/?action=update_child",
+        expect.objectContaining({ id: 9, parent_name: "Baba Juma" })
+      )
+    );
+  });
+
   it("saves the assessment and adds a treatment plan on the record", async () => {
     mocks.apiGet.mockResolvedValue({ data: requestRow() });
     renderAt("/doctor/physiotherapy/9");
 
     expect(await screen.findByRole("heading", { name: "Baby Juma", level: 1 })).toBeInTheDocument();
+    // Wait for the record to fill the form before editing it.
+    await waitFor(() =>
+      expect(screen.getByLabelText("Chief complaint")).toHaveValue("Cannot walk without support")
+    );
     fireEvent.change(screen.getByLabelText("Chief complaint"), {
       target: { value: "Weak legs" },
     });

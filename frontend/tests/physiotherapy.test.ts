@@ -273,6 +273,19 @@ describe("updatePhysiotherapyChild", () => {
     });
   });
 
+  it("marks the one-time information as saved on its first save", async () => {
+    db.physiotherapyRequest.findUnique.mockResolvedValue(requestRow());
+    db.physiotherapyChild.update.mockResolvedValue(childRow());
+    db.physiotherapyRequest.findUniqueOrThrow.mockResolvedValue(requestRow());
+
+    await physiotherapy.updatePhysiotherapyChild(DOCTOR_ACTOR, 9, { parent_name: "Mama Juma" });
+
+    expect(db.physiotherapyChild.update).toHaveBeenCalledWith({
+      where: { id: 41 },
+      data: { parent_name: "Mama Juma", info_saved_at: expect.any(Date) },
+    });
+  });
+
   it("rejects invalid enum values and a completed record", async () => {
     db.physiotherapyRequest.findUnique.mockResolvedValue(requestRow());
     await expectStatus(

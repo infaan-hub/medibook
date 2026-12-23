@@ -1275,6 +1275,9 @@ model PhysiotherapyChild {
   clinical_findings                String?
   healthcare_worker_name           String?
   professional_registration_number String?
+  /// Set when the one-time child information was first saved; afterwards it
+  /// moves to the Child information page instead of the assessment section.
+  info_saved_at                    DateTime?
   created_at                       DateTime                   @default(now())
   updated_at                       DateTime                   @updatedAt
   plans                            PhysiotherapyPlan[]

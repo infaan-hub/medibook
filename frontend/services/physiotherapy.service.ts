@@ -576,11 +576,39 @@ export async function deletePhysiotherapyRequest(actor: AuthUser, id: number) {
 
 /* ------------------------------ child record ----------------------------- */
 
+/**
+ * One-time child information (identity, background, first worker signature).
+ * Once saved it moves to the Child information page and leaves the assessment
+ * section.
+ */
+const ONE_TIME_INFO_KEYS = [
+  "full_name",
+  "date_of_birth",
+  "age",
+  "sex",
+  "parent_name",
+  "guardian_phone",
+  "address",
+  "referral_source",
+  "referral_date",
+  "birth_history",
+  "medical_history",
+  "developmental_history",
+  "healthcare_worker_name",
+  "professional_registration_number",
+];
+
 export async function updatePhysiotherapyChild(actor: AuthUser, id: number, body: AnyRecord) {
   const req = await findStaffRequest(actor, id);
   assertEditable(req);
   if (!req.child) throw conflict("This physiotherapy record has no child information yet.");
   const data = childUpdateData(body);
+  // The first save of the child's information marks it as stored so it is
+  // only shown on the Child information page afterwards.
+  const infoFilled = ONE_TIME_INFO_KEYS.some(
+    (key) => data[key] !== undefined && data[key] !== null && data[key] !== ""
+  );
+  if (!req.child.info_saved_at && infoFilled) data.info_saved_at = new Date();
   if (Object.keys(data).length > 0) {
     await prisma.physiotherapyChild.update({ where: { id: req.child.id }, data });
   }

@@ -11,7 +11,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Activity, ArrowLeft, ChevronRight, Plus, Save, UserPlus } from "lucide-react";
+import { Activity, ArrowLeft, ChevronRight, ClipboardCheck, Plus, Save, UserPlus } from "lucide-react";
 import { apiGet, apiPost } from "../api/client";
 import { Button, Card, EmptyState, ErrorState, Skeleton } from "../components/ui";
 import { useSession, useToast } from "../state/app-context";
@@ -75,16 +75,14 @@ function displayValue(field: FormField, value: unknown): string {
 /* ------------------------------ form fields ------------------------------- */
 
 /**
- * Child information maintained on the clinic record. Registration only asks
- * the fields in REGISTER_FIELDS below; the rest are filled later on the record.
+ * One-time child information: identity, background and the first worker
+ * signature. It is asked once, then lives on /…/physiotherapy/:id/info.
  */
-const CHILD_INFO_FIELDS: FormField[] = [
+const ONE_TIME_INFO_FIELDS: FormField[] = [
   { key: "full_name", label: "Child's full name" },
   { key: "date_of_birth", label: "Date of birth", kind: "date" },
   { key: "age", label: "Age (years)", kind: "number" },
   { key: "sex", label: "Sex", kind: "select", options: ["male", "female"] },
-  { key: "weight_kg", label: "Weight (kg)", kind: "number" },
-  { key: "height_cm", label: "Height / length (cm)", kind: "number" },
   { key: "parent_name", label: "Parent / guardian" },
   { key: "guardian_phone", label: "Guardian phone" },
   { key: "address", label: "Address", kind: "textarea", wide: true, compact: true },
@@ -95,21 +93,35 @@ const CHILD_INFO_FIELDS: FormField[] = [
     options: ["opd", "paediatric", "other_clinic"],
   },
   { key: "referral_date", label: "Referral date", kind: "date" },
+  { key: "birth_history", label: "Birth history", kind: "textarea", wide: true },
   { key: "medical_history", label: "Medical history", kind: "textarea", wide: true, compact: true },
-  { key: "diagnosis", label: "Diagnosis", kind: "textarea", wide: true, compact: true },
+  { key: "developmental_history", label: "Developmental history", kind: "textarea", wide: true },
+  { key: "healthcare_worker_name", label: "Physiotherapist" },
+  { key: "professional_registration_number", label: "Registration number" },
 ];
 
-/** Registration asks only these fields; measurements and notes come later. */
-const REGISTER_LATER_KEYS = ["weight_kg", "height_cm", "medical_history", "diagnosis"];
-const REGISTER_FIELDS = CHILD_INFO_FIELDS.filter(
-  (field) => !REGISTER_LATER_KEYS.includes(field.key)
+/** Registration asks only the identity/contact fields; the rest come later. */
+const REGISTER_FIELDS = ONE_TIME_INFO_FIELDS.filter((field) =>
+  [
+    "full_name",
+    "date_of_birth",
+    "age",
+    "sex",
+    "parent_name",
+    "guardian_phone",
+    "address",
+    "referral_source",
+    "referral_date",
+  ].includes(field.key)
 );
 
-const ASSESSMENT_FIELDS: FormField[] = [
+/** Repeatable clinical data recorded at each visit. */
+const RECORD_FIELDS: FormField[] = [
+  { key: "weight_kg", label: "Weight (kg)", kind: "number" },
+  { key: "height_cm", label: "Height / length (cm)", kind: "number" },
+  { key: "diagnosis", label: "Diagnosis", kind: "textarea", wide: true, compact: true },
   { key: "chief_complaint", label: "Chief complaint", kind: "textarea", wide: true },
   { key: "history_present_illness", label: "History of present illness", kind: "textarea", wide: true },
-  { key: "birth_history", label: "Birth history", kind: "textarea", wide: true },
-  { key: "developmental_history", label: "Developmental history", kind: "textarea", wide: true },
   {
     key: "muscle_tone",
     label: "Muscle tone",
@@ -130,8 +142,6 @@ const ASSESSMENT_FIELDS: FormField[] = [
   { key: "pain_score", label: "Pain score (0–10)", kind: "number" },
   { key: "functional_ability", label: "Functional ability", kind: "textarea", wide: true },
   { key: "clinical_findings", label: "Clinical findings", kind: "textarea", wide: true },
-  { key: "healthcare_worker_name", label: "Physiotherapist" },
-  { key: "professional_registration_number", label: "Registration number" },
 ];
 
 const SUB_FIELDS: Record<string, FormField[]> = {
@@ -654,7 +664,7 @@ export function PhysiotherapyDetailScreen({ basePath }: { basePath: string }) {
       return;
     }
     const next: Record<string, string> = {};
-    for (const field of [...CHILD_INFO_FIELDS, ...ASSESSMENT_FIELDS]) {
+    for (const field of [...ONE_TIME_INFO_FIELDS, ...RECORD_FIELDS]) {
       const value = request.child[field.key];
       next[field.key] =
         value === null || value === undefined
@@ -691,6 +701,10 @@ export function PhysiotherapyDetailScreen({ basePath }: { basePath: string }) {
 
   const child = request.child;
   const editable = request.status === "accepted";
+  // Once the one-time information is saved it moves to its own page and
+  // leaves the assessment section.
+  const infoSaved = Boolean(child?.info_saved_at);
+  const visibleFields = [...(infoSaved ? [] : ONE_TIME_INFO_FIELDS), ...RECORD_FIELDS];
 
   async function post(action: string, extra: Record<string, unknown> = {}) {
     setBusy(true);
@@ -713,7 +727,10 @@ export function PhysiotherapyDetailScreen({ basePath }: { basePath: string }) {
   async function saveChild() {
     setSavingChild(true);
     try {
-      await post("update_child", childForm);
+      const payload = Object.fromEntries(
+        visibleFields.map((field) => [field.key, childForm[field.key] ?? ""])
+      );
+      await post("update_child", payload);
       notify("success", "Physiotherapy record saved.");
     } finally {
       setSavingChild(false);
@@ -764,10 +781,25 @@ export function PhysiotherapyDetailScreen({ basePath }: { basePath: string }) {
               <div className="rch-section__head">
                 <h3>Child information and physiotherapy assessment</h3>
               </div>
+              {infoSaved && (
+                <Link
+                  to={`${basePath}/${request.id}/info`}
+                  className="rch-clinic-row rch-details-link"
+                  style={{ marginBottom: 10 }}
+                >
+                  <ClipboardCheck size={18} />
+                  <div className="rch-clinic-row__main">
+                    <strong>Child information</strong>
+                    <small>{child.full_name || "Identity, background and first assessment"}</small>
+                  </div>
+                  <span className="rch-hint">View detail</span>
+                  <ChevronRight size={16} />
+                </Link>
+              )}
               {editable ? (
                 <>
                   <div className="rch-form-grid">
-                    {[...CHILD_INFO_FIELDS, ...ASSESSMENT_FIELDS].map((field) => (
+                    {visibleFields.map((field) => (
                       <FieldInput
                         key={field.key}
                         field={field}
@@ -778,7 +810,7 @@ export function PhysiotherapyDetailScreen({ basePath }: { basePath: string }) {
                     ))}
                   </div>
                   <div className="rch-form__foot">
-                    <small>The child's registration information and assessment are saved together.</small>
+                    <small>The child's information and assessment are saved together.</small>
                     <Button type="button" loading={savingChild} onClick={() => void saveChild()}>
                       <Save size={16} /> Save record
                     </Button>
@@ -797,7 +829,7 @@ export function PhysiotherapyDetailScreen({ basePath }: { basePath: string }) {
                       </div>
                     </div>
                   )}
-                  <RecordGrid fields={[...CHILD_INFO_FIELDS, ...ASSESSMENT_FIELDS]} data={child} />
+                  <RecordGrid fields={visibleFields} data={child} />
                 </>
               )}
             </section>
@@ -818,6 +850,136 @@ export function PhysiotherapyDetailScreen({ basePath }: { basePath: string }) {
               />
             ))}
           </div>
+        )}
+      </Card>
+    </div>
+  );
+}
+
+/* ------------------------------ child information ------------------------- */
+
+/**
+ * The one-time child information, kept on its own page once the first
+ * assessment is saved. It stays editable while the record is accepted.
+ */
+export function PhysiotherapyInfoScreen({ basePath }: { basePath: string }) {
+  const params = useParams();
+  const navigate = useNavigate();
+  const { notify } = useToast();
+  const id = Number(params.id);
+  const [request, setRequest] = useState<any>(null);
+  const [form, setForm] = useState<Record<string, string>>({});
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const res = await apiGet<any>("/physiotherapy/", { id: String(id) });
+      setRequest(res.data);
+    } catch (e: any) {
+      if (e?.status === 404) navigate(basePath, { replace: true });
+      else setError(e?.message || "Could not load the physiotherapy record.");
+    } finally {
+      setLoading(false);
+    }
+  }, [id, navigate, basePath]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  useEffect(() => {
+    if (!request?.child) return;
+    const next: Record<string, string> = {};
+    for (const field of ONE_TIME_INFO_FIELDS) {
+      const value = request.child[field.key];
+      next[field.key] =
+        value === null || value === undefined
+          ? ""
+          : field.kind === "date"
+            ? String(value).slice(0, 10)
+            : String(value);
+    }
+    setForm(next);
+  }, [request]);
+
+  if (loading) {
+    return (
+      <div className="page admin-form-page">
+        <Skeleton lines={6} />
+      </div>
+    );
+  }
+  if (error || !request) {
+    return (
+      <div className="page admin-form-page">
+        <ErrorState message={error || "Could not load the physiotherapy record."} onRetry={() => void load()} />
+      </div>
+    );
+  }
+
+  const child = request.child;
+  const editable = request.status === "accepted";
+
+  async function save() {
+    setSaving(true);
+    try {
+      const payload = Object.fromEntries(
+        ONE_TIME_INFO_FIELDS.map((field) => [field.key, form[field.key] ?? ""])
+      );
+      const res = await apiPost<any>("/physiotherapy/?action=update_child", { id, ...payload });
+      if (res?.data) setRequest(res.data);
+      notify("success", "Child information saved.");
+    } catch (e: any) {
+      notify("error", e?.message || "Could not save the child information.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="page admin-form-page">
+      <div className="doctor-page-header">
+        <div>
+          <p className="doctor-eyebrow">Physiotherapy record #{request.id}</p>
+          <h1>Child information</h1>
+          <p>{patientName(request)}</p>
+        </div>
+        <div className="doctor-header-actions">
+          <Link to={`${basePath}/${request.id}`} className="doctor-outline-button">
+            <ArrowLeft size={16} /> Back to record
+          </Link>
+        </div>
+      </div>
+
+      <Card className="admin-table-card">
+        {!child ? (
+          <p className="rch-empty">No child information recorded yet.</p>
+        ) : editable ? (
+          <>
+            <div className="rch-form-grid">
+              {ONE_TIME_INFO_FIELDS.map((field) => (
+                <FieldInput
+                  key={field.key}
+                  field={field}
+                  value={form[field.key]}
+                  onChange={(value) => setForm((current) => ({ ...current, [field.key]: value }))}
+                  idPrefix="phy-info"
+                />
+              ))}
+            </div>
+            <div className="rch-form__foot">
+              <small>Identity, background and the first assessment signature.</small>
+              <Button type="button" loading={saving} onClick={() => void save()}>
+                <Save size={16} /> Save information
+              </Button>
+            </div>
+          </>
+        ) : (
+          <RecordGrid fields={ONE_TIME_INFO_FIELDS} data={child} />
         )}
       </Card>
     </div>
@@ -906,8 +1068,8 @@ export function PhysiotherapyPatientScreen() {
             <p className="rch-hint">The clinic is completing the registration. The record appears once it is accepted.</p>
           ) : r.child ? (
             <div className="rch-form-stack">
-              <RecordGrid fields={CHILD_INFO_FIELDS} data={r.child} />
-              <RecordGrid fields={ASSESSMENT_FIELDS} data={r.child} />
+              <RecordGrid fields={ONE_TIME_INFO_FIELDS} data={r.child} />
+              <RecordGrid fields={RECORD_FIELDS} data={r.child} />
               {(["plan", "session", "progress", "equipment", "appointment"] as const).map((kind) => (
                 <SubRecordSection
                   key={kind}
