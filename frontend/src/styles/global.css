@@ -4874,6 +4874,7 @@ button.treat-rec-link:disabled { opacity: 0.55; cursor: not-allowed; }
 .rch-form-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 14px; }
 .rch-form-grid .admin-field--wide { grid-column: 1 / -1; }
 .rch-form-grid .admin-field textarea { min-height: 84px; padding: 10px 12px; }
+.rch-form-grid .admin-field.admin-field--compact textarea { min-height: 40px; padding: 8px 10px; }
 .rch-hint { color: #718294; font-size: 11px; font-weight: 500; line-height: 1.35; }
 .rch-form__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding-top: 14px; border-top: 1px solid #e7eef2; }
 .rch-form__foot small { color: #82909d; font-size: 12px; }

@@ -27,6 +27,8 @@ interface FormField {
   kind?: FieldKind;
   options?: string[];
   wide?: boolean;
+  /** Shorter textarea for long free-text fields that rarely need many lines. */
+  compact?: boolean;
 }
 
 function humanize(value: unknown): string {
@@ -82,7 +84,7 @@ const REGISTRATION_FIELDS: FormField[] = [
   { key: "height_cm", label: "Height / length (cm)", kind: "number" },
   { key: "parent_name", label: "Parent / guardian" },
   { key: "guardian_phone", label: "Guardian phone" },
-  { key: "address", label: "Address", kind: "textarea", wide: true },
+  { key: "address", label: "Address", kind: "textarea", wide: true, compact: true },
   {
     key: "referral_source",
     label: "Referral source",
@@ -90,8 +92,8 @@ const REGISTRATION_FIELDS: FormField[] = [
     options: ["opd", "paediatric", "other_clinic"],
   },
   { key: "referral_date", label: "Referral date", kind: "date" },
-  { key: "medical_history", label: "Medical history", kind: "textarea", wide: true },
-  { key: "diagnosis", label: "Diagnosis", kind: "textarea", wide: true },
+  { key: "medical_history", label: "Medical history", kind: "textarea", wide: true, compact: true },
+  { key: "diagnosis", label: "Diagnosis", kind: "textarea", wide: true, compact: true },
 ];
 
 const ASSESSMENT_FIELDS: FormField[] = [
@@ -236,13 +238,18 @@ function FieldInput({
   idPrefix: string;
 }) {
   const id = `${idPrefix}-${field.key}`;
-  const className = `admin-field${field.wide ? " admin-field--wide" : ""}`;
+  const className = `admin-field${field.wide ? " admin-field--wide" : ""}${field.compact ? " admin-field--compact" : ""}`;
   const text = value === null || value === undefined ? "" : String(value);
   if (field.kind === "textarea") {
     return (
       <div className={className}>
         <label htmlFor={id}>{field.label}</label>
-        <textarea id={id} rows={2} value={text} onChange={(e) => onChange(e.target.value)} />
+        <textarea
+          id={id}
+          rows={field.compact ? 1 : 2}
+          value={text}
+          onChange={(e) => onChange(e.target.value)}
+        />
       </div>
     );
   }
