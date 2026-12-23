@@ -306,6 +306,10 @@ describe("Physiotherapy Clinic", () => {
     // A new plan continues the sequence.
     fireEvent.click(screen.getByRole("button", { name: /Add/ }));
     expect(screen.getByLabelText("Treatment plan ID")).toHaveValue("PLAN-0002");
+    // The add form is shown above the saved plans.
+    const addForm = screen.getByLabelText("Treatment plan ID");
+    const savedPlan = screen.getByText("PLAN-0001");
+    expect(addForm.compareDocumentPosition(savedPlan) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     await waitFor(() =>

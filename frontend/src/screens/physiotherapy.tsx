@@ -507,26 +507,9 @@ function SubRecordSection({
           </Button>
         )}
       </div>
-      {rows.length === 0 ? (
-        <p className="rch-empty">No records yet.</p>
-      ) : (
-        <div className="rch-form-stack">
-          {rows.map((row) => (
-            <div key={row.id}>
-              <RecordGrid fields={fields} data={row} />
-              {!readOnly && onDelete && (
-                <div className="rch-visit-card__actions" style={{ marginTop: 6 }}>
-                  <Button type="button" variant="secondary" onClick={() => void onDelete(row.id)}>
-                    Delete
-                  </Button>
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
-      )}
+      {/* The add form comes first; the saved data is listed below it. */}
       {adding && !readOnly && (
-        <div className="rch-form-stack" style={{ marginTop: 10 }}>
+        <div className="rch-form-stack" style={{ marginBottom: 10 }}>
           <div className="rch-form-grid">
             {fields.map((field) => (
               <FieldInput
@@ -543,6 +526,24 @@ function SubRecordSection({
               <Save size={15} /> Save
             </Button>
           </div>
+        </div>
+      )}
+      {rows.length === 0 ? (
+        <p className="rch-empty">No records yet.</p>
+      ) : (
+        <div className="rch-form-stack">
+          {rows.map((row) => (
+            <div key={row.id}>
+              <RecordGrid fields={fields} data={row} />
+              {!readOnly && onDelete && (
+                <div className="rch-visit-card__actions" style={{ marginTop: 6 }}>
+                  <Button type="button" variant="secondary" onClick={() => void onDelete(row.id)}>
+                    Delete
+                  </Button>
+                </div>
+              )}
+            </div>
+          ))}
         </div>
       )}
     </section>
