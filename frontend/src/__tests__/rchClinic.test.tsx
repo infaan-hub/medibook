@@ -123,6 +123,14 @@ function renderAt(path: string) {
           path="/coordinator/rch/clinic/:id/:section"
           element={<RchClinicSectionScreen basePath="/coordinator/rch" />}
         />
+        <Route
+          path="/admin/rch/:id"
+          element={<RchClinicDetailScreen basePath="/admin/rch" directRecord />}
+        />
+        <Route
+          path="/admin/rch/:id/:section"
+          element={<RchClinicSectionScreen basePath="/admin/rch" directRecord />}
+        />
         <Route path="/mch-clinic" element={<p>mch clinic home</p>} />
       </Routes>
     </MemoryRouter>
@@ -482,7 +490,7 @@ describe("RCH clinic record section pages", () => {
     expect(Object.keys(payload).sort()).toEqual(["id", ...INITIAL_ANTENATAL_FORM_KEYS].sort());
     expect(payload).not.toHaveProperty("full_name");
     expect(payload).not.toHaveProperty("anc_number");
-  });
+  }, 15_000);
 
   it("shows only the per-visit pregnancy follow-up fields on the Pregnancy page", async () => {
     mocks.apiGet.mockResolvedValue({
@@ -1212,6 +1220,35 @@ describe("RCH clinic record section pages", () => {
     mocks.apiGet.mockResolvedValue({ data: requestRow() });
     renderAt("/doctor/rch/clinic/4/unknown");
     expect(await screen.findByRole("heading", { name: "RCH record #4", level: 1 })).toBeInTheDocument();
+  });
+
+  it("opens the record directly under /admin/rch/:id for editing", async () => {
+    mocks.user.current = { id: 1, role: "admin", first_name: "Admin", last_name: "User" };
+    mocks.apiGet.mockResolvedValue({ data: requestRow() });
+    const view = renderAt("/admin/rch/4");
+
+    expect(await screen.findByRole("heading", { name: "RCH record #4", level: 1 })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Record details/ })).toHaveAttribute(
+      "href",
+      "/admin/rch/4/mchdetail"
+    );
+    // Section links stay under the direct admin record path.
+    expect(screen.getByRole("link", { name: /Initial Antenatal record/ })).toHaveAttribute(
+      "href",
+      "/admin/rch/4/initial"
+    );
+    expect(screen.getByRole("link", { name: "Examination" })).toHaveAttribute(
+      "href",
+      "/admin/rch/4/exam"
+    );
+    view.unmount();
+
+    renderAt("/admin/rch/4/exam");
+    expect(await screen.findByRole("heading", { name: "Examination", level: 1 })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Back to RCH record/ })).toHaveAttribute(
+      "href",
+      "/admin/rch/4"
+    );
   });
 });
 

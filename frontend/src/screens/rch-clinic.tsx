@@ -197,7 +197,22 @@ export function RchClinicListScreen({ basePath }: { basePath: string }) {
 
 /* ------------------------------ clinic/:id -------------------------------- */
 
-export function RchClinicDetailScreen({ basePath }: { basePath: string }) {
+/**
+ * The record's base path: `.../clinic/:id` for doctors and coordinators, or
+ * `.../:id` directly under the RCH home for admin (`/admin/rch/:id`).
+ */
+function recordBaseOf(basePath: string, id: number, directRecord?: boolean): string {
+  return directRecord ? `${basePath}/${id}` : `${basePath}/clinic/${id}`;
+}
+
+export function RchClinicDetailScreen({
+  basePath,
+  directRecord,
+}: {
+  basePath: string;
+  /** Link to `basePath/:id` instead of `basePath/clinic/:id`. */
+  directRecord?: boolean;
+}) {
   const { t } = useTranslation();
   const params = useParams();
   const navigate = useNavigate();
@@ -278,8 +293,8 @@ export function RchClinicDetailScreen({ basePath }: { basePath: string }) {
         role={role}
         doctors={doctors.filter((doctor: any) => doctor.is_available)}
         onChanged={() => void load(true)}
-        detailsHref={`${basePath}/clinic/${request.id}/mchdetail`}
-        sectionsBase={`${basePath}/clinic/${request.id}`}
+        detailsHref={`${recordBaseOf(basePath, request.id, directRecord)}/mchdetail`}
+        sectionsBase={recordBaseOf(basePath, request.id, directRecord)}
       />
     </div>
   );
@@ -287,7 +302,14 @@ export function RchClinicDetailScreen({ basePath }: { basePath: string }) {
 
 /* ------------------------- clinic/:id/mchdetail --------------------------- */
 
-export function RchClinicRecordDetailsScreen({ basePath }: { basePath: string }) {
+export function RchClinicRecordDetailsScreen({
+  basePath,
+  directRecord,
+}: {
+  basePath: string;
+  /** Link to `basePath/:id` instead of `basePath/clinic/:id`. */
+  directRecord?: boolean;
+}) {
   const { t } = useTranslation();
   const params = useParams();
   const navigate = useNavigate();
@@ -347,7 +369,7 @@ export function RchClinicRecordDetailsScreen({ basePath }: { basePath: string })
           <p>{rchPatientName(request)}</p>
         </div>
         <div className="doctor-header-actions">
-          <Link to={`${basePath}/clinic/${request.id}`} className="doctor-outline-button">
+          <Link to={recordBaseOf(basePath, request.id, directRecord)} className="doctor-outline-button">
             <ArrowLeft size={16} /> {t("rch.backToRecord")}
           </Link>
         </div>
@@ -372,7 +394,14 @@ export function RchClinicRecordDetailsScreen({ basePath }: { basePath: string })
 
 /* ----------------------- clinic/:id/:section form -------------------------- */
 
-export function RchClinicSectionScreen({ basePath }: { basePath: string }) {
+export function RchClinicSectionScreen({
+  basePath,
+  directRecord,
+}: {
+  basePath: string;
+  /** Link to `basePath/:id` instead of `basePath/clinic/:id`. */
+  directRecord?: boolean;
+}) {
   const { t } = useTranslation();
   const params = useParams();
   const navigate = useNavigate();
@@ -414,10 +443,10 @@ export function RchClinicSectionScreen({ basePath }: { basePath: string }) {
     // and the obstetric history lives in the initial antenatal record.
     const target =
       params.section === "personal"
-        ? `${basePath}/clinic/${requestId}/mchdetail`
+        ? `${recordBaseOf(basePath, requestId, directRecord)}/mchdetail`
         : params.section === "history"
-          ? `${basePath}/clinic/${requestId}/initial`
-          : `${basePath}/clinic/${requestId}`;
+          ? `${recordBaseOf(basePath, requestId, directRecord)}/initial`
+          : recordBaseOf(basePath, requestId, directRecord);
     return <Navigate to={target} replace />;
   }
   if (loading) {
@@ -444,7 +473,7 @@ export function RchClinicSectionScreen({ basePath }: { basePath: string }) {
           <p>{rchPatientName(request)}</p>
         </div>
         <div className="doctor-header-actions">
-          <Link to={`${basePath}/clinic/${request.id}`} className="doctor-outline-button">
+          <Link to={recordBaseOf(basePath, request.id, directRecord)} className="doctor-outline-button">
             <ArrowLeft size={16} /> {t("rch.backToRecord")}
           </Link>
         </div>
@@ -472,7 +501,14 @@ export function RchClinicSectionScreen({ basePath }: { basePath: string }) {
 /* ----------------------- clinic/:id/anc/:visitId record -------------------- */
 
 /** One ANC visit record, reached from the ANC visit rows on the record page. */
-export function RchClinicAncScreen({ basePath }: { basePath: string }) {
+export function RchClinicAncScreen({
+  basePath,
+  directRecord,
+}: {
+  basePath: string;
+  /** Link to `basePath/:id` instead of `basePath/clinic/:id`. */
+  directRecord?: boolean;
+}) {
   const { t } = useTranslation();
   const params = useParams();
   const navigate = useNavigate();
@@ -527,7 +563,7 @@ export function RchClinicAncScreen({ basePath }: { basePath: string }) {
     (a: any, b: any) => a.visit_number - b.visit_number
   );
   const visit = visits.find((item: any) => item.id === visitId);
-  if (!visit) return <Navigate to={`${basePath}/clinic/${request.id}`} replace />;
+  if (!visit) return <Navigate to={recordBaseOf(basePath, request.id, directRecord)} replace />;
 
   return (
     <div className="page admin-form-page">
@@ -538,7 +574,7 @@ export function RchClinicAncScreen({ basePath }: { basePath: string }) {
           <p>{rchPatientName(request)}</p>
         </div>
         <div className="doctor-header-actions">
-          <Link to={`${basePath}/clinic/${request.id}`} className="doctor-outline-button">
+          <Link to={recordBaseOf(basePath, request.id, directRecord)} className="doctor-outline-button">
             <ArrowLeft size={16} /> {t("rch.backToRecord")}
           </Link>
         </div>

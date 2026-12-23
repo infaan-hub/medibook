@@ -214,6 +214,8 @@ export function RchStaffScreen({ role }: { role: StaffRole }) {
               role={role}
               doctors={availableDoctors}
               onChanged={onChanged}
+              detailsHref={`/admin/rch/${r.id}`}
+              sectionsBase={`/admin/rch/${r.id}`}
             />
           ))
         )}
@@ -247,6 +249,8 @@ export function RchStaffScreen({ role }: { role: StaffRole }) {
           role={role}
           doctors={availableDoctors}
           onChanged={onChanged}
+          detailsHref={`/admin/rch/${r.id}`}
+          sectionsBase={`/admin/rch/${r.id}`}
         />
       ))}
     </div>

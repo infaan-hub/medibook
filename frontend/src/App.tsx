@@ -402,6 +402,10 @@ export default function App() {
                 <Route path="/admin/training" element={<RequireRole role="admin"><AdminTrainingScreen /></RequireRole>} />
                 <Route path="/admin/psychotherapy" element={<RequireRole role="admin"><AdminPsychotherapyScreen /></RequireRole>} />
                 <Route path="/admin/rch" element={<RequireRole role="admin"><AdminRchScreen /></RequireRole>} />
+                <Route path="/admin/rch/:id/mchdetail" element={<RequireRole role="admin"><RchClinicRecordDetailsScreen basePath="/admin/rch" directRecord /></RequireRole>} />
+                <Route path="/admin/rch/:id/anc/:visitId" element={<RequireRole role="admin"><RchClinicAncScreen basePath="/admin/rch" directRecord /></RequireRole>} />
+                <Route path="/admin/rch/:id/:section" element={<RequireRole role="admin"><RchClinicSectionScreen basePath="/admin/rch" directRecord /></RequireRole>} />
+                <Route path="/admin/rch/:id" element={<RequireRole role="admin"><RchClinicDetailScreen basePath="/admin/rch" directRecord /></RequireRole>} />
                 <Route path="/admin/appointments" element={<RequireRole role="admin"><AdminAppointmentsScreen /></RequireRole>} />
                 <Route path="/admin/home-visit" element={<RequireRole role="admin"><AdminAppointmentsScreen /></RequireRole>} />
                 <Route path="/specialties" element={<SpecialtyListPage />} />
