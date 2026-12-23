@@ -698,12 +698,13 @@ describe("RCH clinic record section pages", () => {
           request_id: 4,
           anc_number: "Anc34",
           full_name: "tertr",
+          lmp: "2026-09-14",
           visits: [
             visitRow({
               id: 4,
               visit_number: 2,
+              visit_date: "2026-12-21",
               next_appointment_date: "2999-01-01",
-              blood_pressure: "118/74",
             }),
           ],
         },
@@ -715,25 +716,18 @@ describe("RCH clinic record section pages", () => {
     // No new ANC is established: the closed visit is reopened in place.
     expect(mocks.apiPost).not.toHaveBeenCalled();
     expect(screen.queryByText("Closed")).not.toBeInTheDocument();
-    for (const label of [
-      "Visit date",
-      "Gestational age (weeks)",
-      "Weight (kg)",
-      "Blood pressure",
-      "Fundal height",
-      "Fetal heartbeat",
-      "Laboratory results",
-      "Medication given",
-      "Clinical observations",
-      "Healthcare worker name",
-      "Healthcare worker signature",
-      "Next appointment date",
-    ]) {
+    for (const label of ["Visit date", "Gestational age (weeks)", "Next appointment date"]) {
       expect(screen.getByLabelText(label)).toBeInTheDocument();
     }
-    expect(screen.getByLabelText("Blood pressure")).toHaveValue("118/74");
+    // The visit date is the saved day and the gestational age is counted
+    // from the Initial Antenatal record's LMP (14 weeks on 2026-12-21).
+    expect(screen.getByLabelText("Visit date")).toHaveValue("2026-12-21");
+    expect(screen.getByLabelText("Gestational age (weeks)")).toHaveValue(14);
 
-    fireEvent.change(screen.getByLabelText("Weight (kg)"), { target: { value: "65" } });
+    // A later visit date recounts the weeks from the LMP.
+    fireEvent.change(screen.getByLabelText("Visit date"), { target: { value: "2026-12-28" } });
+    expect(screen.getByLabelText("Gestational age (weeks)")).toHaveValue(15);
+
     fireEvent.click(screen.getByRole("button", { name: /Save visit/ }));
     await waitFor(() =>
       expect(mocks.apiPost).toHaveBeenCalledWith(
@@ -742,8 +736,8 @@ describe("RCH clinic record section pages", () => {
           id: 4,
           visit_id: 4,
           reopen: true,
-          blood_pressure: "118/74",
-          weight_kg: "65",
+          visit_date: "2026-12-28",
+          gestational_age_weeks: "15",
           next_appointment_date: "2999-01-01",
         })
       )
@@ -790,9 +784,9 @@ describe("RCH clinic record section pages", () => {
 
     expect(await screen.findByRole("heading", { name: "ANC visits", level: 1 })).toBeInTheDocument();
     expect(screen.getAllByText("Closed")).toHaveLength(2);
-    // ANC 2's saved data is shown read-only.
-    expect(screen.getByText("118/74")).toBeInTheDocument();
-    expect(screen.getByText("22 cm")).toBeInTheDocument();
+    // ANC 2's visit date and next appointment are shown read-only.
+    expect(screen.getByText("2026-12-21")).toBeInTheDocument();
+    expect(screen.getByText("2027-02-05")).toBeInTheDocument();
     expect(screen.getByText(/This visit is closed/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Save & close visit/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Delete/ })).not.toBeInTheDocument();
@@ -900,20 +894,7 @@ describe("RCH clinic record section pages", () => {
       expect(mocks.apiPost).toHaveBeenCalledWith("/rch/?action=add_visit", { id: 4 })
     );
     expect(await screen.findByText("ANC 2")).toBeInTheDocument();
-    for (const label of [
-      "Visit date",
-      "Gestational age (weeks)",
-      "Weight (kg)",
-      "Blood pressure",
-      "Fundal height",
-      "Fetal heartbeat",
-      "Laboratory results",
-      "Medication given",
-      "Clinical observations",
-      "Healthcare worker name",
-      "Healthcare worker signature",
-      "Next appointment date",
-    ]) {
+    for (const label of ["Visit date", "Gestational age (weeks)", "Next appointment date"]) {
       expect(screen.getByLabelText(label)).toBeInTheDocument();
     }
   });

@@ -835,6 +835,9 @@ export async function addRchVisit(actor: AuthUser, id: number, body: any) {
         data: {
           record_id: record.id,
           visit_number: visitNumber,
+          // A new visit is dated the day it is opened; the initial visit only
+          // records its next appointment date.
+          ...(visitNumber === initialNumber ? {} : { visit_date: new Date() }),
           ...data,
         },
       });

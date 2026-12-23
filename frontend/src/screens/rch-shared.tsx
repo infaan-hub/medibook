@@ -78,6 +78,35 @@ export function rchDay(value: unknown): string {
   return /^\d{4}-\d{2}-\d{2}/.test(text) ? text.slice(0, 10) : "";
 }
 
+/**
+ * Gestational age in weeks on a given day, counted with real date arithmetic
+ * from the Initial Antenatal record's LMP (or EDD when LMP is missing).
+ */
+export function rchGestationalWeeks(lmp: unknown, edd: unknown, onDate: unknown): string {
+  const day = rchDay(onDate);
+  if (!day) return "";
+  const at = Date.parse(`${day}T00:00:00.000Z`);
+  if (!Number.isFinite(at)) return "";
+  const lmpDay = rchDay(lmp);
+  if (lmpDay) {
+    const start = Date.parse(`${lmpDay}T00:00:00.000Z`);
+    if (Number.isFinite(start)) {
+      const days = Math.floor((at - start) / 86_400_000);
+      if (days >= 0) return String(Math.floor(days / 7));
+    }
+  }
+  const eddDay = rchDay(edd);
+  if (eddDay) {
+    const end = Date.parse(`${eddDay}T00:00:00.000Z`);
+    if (Number.isFinite(end)) {
+      const daysUntilEdd = Math.round((end - at) / 86_400_000);
+      const weeks = Math.floor((280 - daysUntilEdd) / 7);
+      if (weeks >= 0) return String(weeks);
+    }
+  }
+  return "";
+}
+
 /** `ANC 1` … `ANC 6+`, with `ANC 6+ (7)` for later visits. */
 export function rchVisitLabel(number: number, t: RchTranslate): string {
   if (number <= 5) return t("rch.visitLabel", { number });
@@ -352,17 +381,11 @@ export const INITIAL_ANTENATAL_FORM_KEYS: string[] = INITIAL_FORM_FIELDS.map((fi
 const VISIT_FIELDS: FieldDef[] = [
   { key: "visit_date", kind: "date" },
   { key: "gestational_age_weeks", kind: "number", step: "1" },
-  { key: "weight_kg", kind: "number", step: "0.1" },
-  { key: "blood_pressure" },
-  { key: "fundal_height" },
-  { key: "fetal_heartbeat" },
-  { key: "lab_results", kind: "textarea", wide: true },
-  { key: "medication_given", kind: "textarea", wide: true },
-  { key: "clinical_observations", kind: "textarea", wide: true },
-  { key: "healthcare_worker_name" },
-  { key: "healthcare_worker_signature" },
   { key: "next_appointment_date", kind: "date" },
 ];
+
+const VISIT_DATE_KEY = "visit_date";
+const VISIT_GA_KEY = "gestational_age_weeks";
 
 /** ANC 1 only records the next appointment date that closes the first visit. */
 const FIRST_VISIT_FIELDS: FieldDef[] = [{ key: "next_appointment_date", kind: "date" }];
@@ -1063,6 +1086,8 @@ function RchVisitsPanel({ request, onChanged }: { request: any; onChanged: () =>
           visit={visit}
           isInitial={visit.id === initialVisit?.id}
           reopened={visit.id === reopenedId}
+          lmp={request.record?.lmp}
+          edd={request.record?.edd}
           onChanged={() => {
             if (visit.id === reopenedId) setReopenedId(null);
             onChanged();
@@ -1088,6 +1113,8 @@ function RchVisitEditor({
   visit,
   isInitial,
   reopened,
+  lmp,
+  edd,
   onChanged,
 }: {
   requestId: number;
@@ -1096,6 +1123,9 @@ function RchVisitEditor({
   isInitial: boolean;
   /** Explicitly reopened while closed, so it can be edited again. */
   reopened?: boolean;
+  /** Initial Antenatal baseline used to count the gestational age. */
+  lmp?: unknown;
+  edd?: unknown;
   onChanged: () => void;
 }) {
   const { t } = useTranslation();
@@ -1107,17 +1137,32 @@ function RchVisitEditor({
   const editable = !closed || Boolean(reopened);
   const fields = isInitial && !reopened ? FIRST_VISIT_FIELDS : VISIT_FIELDS;
   // Keep every visit field in state so reopening a closed visit shows its
-  // saved values; only the rendered fields are submitted.
-  const [form, setForm] = useState<Record<string, string>>(() => initialVisitForm(visit, VISIT_FIELDS));
+  // saved values; only the rendered fields are submitted. The visit date is
+  // the day the visit is opened and the gestational age is counted from the
+  // Initial Antenatal record.
+  const [form, setForm] = useState<Record<string, string>>(() => {
+    const initial = initialVisitForm(visit, VISIT_FIELDS);
+    if (!initial[VISIT_DATE_KEY]) initial[VISIT_DATE_KEY] = new Date().toISOString().slice(0, 10);
+    if (!initial[VISIT_GA_KEY]) initial[VISIT_GA_KEY] = rchGestationalWeeks(lmp, edd, initial[VISIT_DATE_KEY]);
+    return initial;
+  });
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
   function update(key: string, value: string) {
-    setForm((current) => ({ ...current, [key]: value }));
+    setForm((current) => {
+      const next = { ...current, [key]: value };
+      // Recount the gestational age when the visit date changes.
+      if (key === VISIT_DATE_KEY) {
+        const weeks = rchGestationalWeeks(lmp, edd, value);
+        if (weeks) next[VISIT_GA_KEY] = weeks;
+      }
+      return next;
+    });
   }
 
   async function save() {
-    if (isInitial && !reopened && !form.next_appointment_date) {
+    if (!form.next_appointment_date) {
       notify("error", t("rch.nextAppointmentRequired"));
       return;
     }
