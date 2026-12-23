@@ -1329,21 +1329,30 @@ export function PhysiotherapyPatientScreen() {
       )}
 
       {items.map((r) => (
-        <Card key={r.id} className="rch-section">
-          <div className="rch-section__head">
-            <span className="rch-section__letter">
-              <Activity size={15} />
-            </span>
-            <h3>Physiotherapy record #{r.id}</h3>
-            <StatusBadge status={r.status} />
-          </div>
-          {r.status === "pending" ? (
-            <p className="rch-hint">The clinic is completing the registration. The record appears once it is accepted.</p>
-          ) : r.child ? (
-            <div className="rch-form-stack">
-              <RecordGrid fields={ONE_TIME_INFO_FIELDS} data={r.child} />
-              <RecordGrid fields={RECORD_FIELDS} data={r.child} />
-              {(["plan", "session", "progress", "equipment", "appointment"] as const).map((kind) => (
+        <Card key={r.id} className="admin-table-card">
+          <div className="rch-form-stack">
+            <section className="rch-section">
+              <div className="rch-section__head">
+                <span className="rch-section__letter">
+                  <Activity size={15} />
+                </span>
+                <h3>Child information and physiotherapy assessment</h3>
+                <StatusBadge status={r.status} />
+              </div>
+              <p className="rch-hint">Physiotherapy record #{r.id}</p>
+              {r.status === "pending" ? (
+                <p className="rch-hint">
+                  The clinic is completing the registration. The record appears once it is accepted.
+                </p>
+              ) : r.child ? (
+                <RecordGrid fields={[...ONE_TIME_INFO_FIELDS, ...RECORD_FIELDS]} data={r.child} />
+              ) : null}
+            </section>
+
+            {/* Same sections as the clinic record, view only. */}
+            {r.status !== "pending" &&
+              r.child &&
+              (["plan", "session", "progress", "equipment", "appointment"] as const).map((kind) => (
                 <SubRecordSection
                   key={kind}
                   title={SUB_TITLES[kind]}
@@ -1352,8 +1361,7 @@ export function PhysiotherapyPatientScreen() {
                   readOnly
                 />
               ))}
-            </div>
-          ) : null}
+          </div>
         </Card>
       ))}
     </div>
