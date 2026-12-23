@@ -1022,14 +1022,24 @@ function RchVisitsPanel({ request, onChanged }: { request: any; onChanged: () =>
     ? [openVisit, ...visits.filter((visit: any) => visit.id !== openVisit.id)]
     : visits;
   const initialVisit = visits[0];
+  const latestVisit = visits[visits.length - 1];
   const [creating, setCreating] = useState(false);
+  const [reopenedId, setReopenedId] = useState<number | null>(null);
   const creatingRef = useRef(false);
+  const today = new Date().toISOString().slice(0, 10);
+  const nextDue = rchDay(latestVisit?.next_appointment_date);
+  const due = Boolean(nextDue) && nextDue <= today;
+  const reopenedVisit = visits.find((visit: any) => visit.id === reopenedId) ?? null;
 
-  // Opening a visit establishes it in the record ("Open visit"), so the
-  // information filled afterwards belongs to it. It is only possible once
-  // every previous ANC visit is closed.
+  // Before the next appointment day the latest closed visit is reopened for
+  // editing ("free and clear", ready to use). On/after that day the next ANC
+  // visit is established instead.
   const openNextVisit = useCallback(async () => {
     if (creatingRef.current || openVisit) return;
+    if (latestVisit && latestVisit.next_appointment_date && !due) {
+      setReopenedId(latestVisit.id);
+      return;
+    }
     creatingRef.current = true;
     setCreating(true);
     try {
@@ -1041,7 +1051,7 @@ function RchVisitsPanel({ request, onChanged }: { request: any; onChanged: () =>
       creatingRef.current = false;
       setCreating(false);
     }
-  }, [openVisit, request.id, onChanged, notify, t]);
+  }, [openVisit, latestVisit, due, request.id, onChanged, notify, t]);
 
   return (
     <div className="rch-visits">
@@ -1052,11 +1062,15 @@ function RchVisitsPanel({ request, onChanged }: { request: any; onChanged: () =>
           requestId={request.id}
           visit={visit}
           isInitial={visit.id === initialVisit?.id}
-          onChanged={onChanged}
+          reopened={visit.id === reopenedId}
+          onChanged={() => {
+            if (visit.id === reopenedId) setReopenedId(null);
+            onChanged();
+          }}
         />
       ))}
 
-      {openVisit ? null : visits.length === 0 ? (
+      {openVisit || reopenedVisit ? null : visits.length === 0 ? (
         <RchVisitAddForm requestId={request.id} nextNumber={1} onChanged={onChanged} />
       ) : (
         <div>
@@ -1073,21 +1087,28 @@ function RchVisitEditor({
   requestId,
   visit,
   isInitial,
+  reopened,
   onChanged,
 }: {
   requestId: number;
   visit: any;
   /** The record's first visit: it only records the next appointment date. */
   isInitial: boolean;
+  /** Explicitly reopened while closed, so it can be edited again. */
+  reopened?: boolean;
   onChanged: () => void;
 }) {
   const { t } = useTranslation();
   const { notify } = useToast();
-  // Any visit is closed once its next appointment date is saved: its data is
-  // locked and only the next opened visit accepts new information.
+  // A visit is closed once its next appointment date is saved. It is shown
+  // read-only unless it was explicitly reopened, in which case the full form
+  // is editable and it closes again when saved.
   const closed = Boolean(visit.next_appointment_date);
-  const fields = isInitial ? FIRST_VISIT_FIELDS : VISIT_FIELDS;
-  const [form, setForm] = useState<Record<string, string>>(() => initialVisitForm(visit, fields));
+  const editable = !closed || Boolean(reopened);
+  const fields = isInitial && !reopened ? FIRST_VISIT_FIELDS : VISIT_FIELDS;
+  // Keep every visit field in state so reopening a closed visit shows its
+  // saved values; only the rendered fields are submitted.
+  const [form, setForm] = useState<Record<string, string>>(() => initialVisitForm(visit, VISIT_FIELDS));
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
@@ -1096,13 +1117,19 @@ function RchVisitEditor({
   }
 
   async function save() {
-    if (isInitial && !form.next_appointment_date) {
+    if (isInitial && !reopened && !form.next_appointment_date) {
       notify("error", t("rch.nextAppointmentRequired"));
       return;
     }
     setSaving(true);
     try {
-      await apiPost("/rch/?action=update_visit", { id: requestId, visit_id: visit.id, ...form });
+      const payload = Object.fromEntries(fields.map((field) => [field.key, form[field.key]]));
+      await apiPost("/rch/?action=update_visit", {
+        id: requestId,
+        visit_id: visit.id,
+        ...payload,
+        ...(reopened ? { reopen: true } : {}),
+      });
       notify("success", t("rch.visitSaved"));
       onChanged();
     } catch (e: any) {
@@ -1131,12 +1158,12 @@ function RchVisitEditor({
       <div className="rch-visit-card__head">
         <div className="rch-visit-card__title">
           <strong>{rchVisitLabel(visit.visit_number, t)}</strong>
-          {closed && <span className="rch-closed-badge">{t("rch.closed")}</span>}
+          {closed && !reopened && <span className="rch-closed-badge">{t("rch.closed")}</span>}
         </div>
-        {!closed && (
+        {editable && (
           <div className="rch-visit-card__actions">
             <Button type="button" loading={saving} onClick={() => void save()}>
-              <Save size={15} /> {isInitial ? t("rch.saveAndCloseVisit") : t("rch.saveVisit")}
+              <Save size={15} /> {isInitial && !reopened ? t("rch.saveAndCloseVisit") : t("rch.saveVisit")}
             </Button>
             {!isInitial && (
               <Button type="button" variant="secondary" loading={deleting} onClick={() => void remove()}>
@@ -1146,14 +1173,9 @@ function RchVisitEditor({
           </div>
         )}
       </div>
-      {closed ? (
-        <div className="rch-form-stack">
-          <FieldGrid fields={fields} data={visit} />
-          <p className="rch-hint">{isInitial ? t("rch.firstVisitClosed") : t("rch.visitClosedHint")}</p>
-        </div>
-      ) : (
+      {editable ? (
         <>
-          {isInitial && <p className="rch-hint">{t("rch.firstVisitHint")}</p>}
+          {isInitial && !reopened && <p className="rch-hint">{t("rch.firstVisitHint")}</p>}
           <div className="rch-form-grid">
             {fields.map((field) => (
               <EditorField
@@ -1166,6 +1188,11 @@ function RchVisitEditor({
             ))}
           </div>
         </>
+      ) : (
+        <div className="rch-form-stack">
+          <FieldGrid fields={fields} data={visit} />
+          <p className="rch-hint">{isInitial ? t("rch.firstVisitClosed") : t("rch.visitClosedHint")}</p>
+        </div>
       )}
     </div>
   );

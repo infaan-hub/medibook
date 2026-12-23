@@ -654,14 +654,14 @@ describe("RCH clinic record section pages", () => {
     }
   });
 
-  it("opens a brand-new ANC visit without reopening the closed one", async () => {
+  it("opens a brand-new ANC visit on the next appointment day without reopening the closed one", async () => {
     const closed = requestRow({
       record: {
         id: 31,
         request_id: 4,
         anc_number: "Anc34",
         full_name: "tertr",
-        visits: [visitRow({ id: 4, visit_number: 2, next_appointment_date: "2026-12-24" })],
+        visits: [visitRow({ id: 4, visit_number: 2, next_appointment_date: "2020-01-01" })],
       },
     });
     const opened = requestRow({
@@ -671,7 +671,7 @@ describe("RCH clinic record section pages", () => {
         anc_number: "Anc34",
         full_name: "tertr",
         visits: [
-          visitRow({ id: 4, visit_number: 2, next_appointment_date: "2026-12-24" }),
+          visitRow({ id: 4, visit_number: 2, next_appointment_date: "2020-01-01" }),
           visitRow({ id: 5, visit_number: 3, next_appointment_date: null }),
         ],
       },
@@ -688,6 +688,66 @@ describe("RCH clinic record section pages", () => {
     expect(screen.getByText("Closed")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Save & close visit/ })).not.toBeInTheDocument();
     expect(mocks.apiPost).not.toHaveBeenCalledWith("/rch/?action=update_visit", expect.anything());
+  });
+
+  it("reopens the closed visit for editing before the next appointment date", async () => {
+    mocks.apiGet.mockResolvedValue({
+      data: requestRow({
+        record: {
+          id: 31,
+          request_id: 4,
+          anc_number: "Anc34",
+          full_name: "tertr",
+          visits: [
+            visitRow({
+              id: 4,
+              visit_number: 2,
+              next_appointment_date: "2999-01-01",
+              blood_pressure: "118/74",
+            }),
+          ],
+        },
+      }),
+    });
+    renderAt("/doctor/rch/clinic/4/visits");
+
+    fireEvent.click(await screen.findByRole("button", { name: /Open visit/ }));
+    // No new ANC is established: the closed visit is reopened in place.
+    expect(mocks.apiPost).not.toHaveBeenCalled();
+    expect(screen.queryByText("Closed")).not.toBeInTheDocument();
+    for (const label of [
+      "Visit date",
+      "Gestational age (weeks)",
+      "Weight (kg)",
+      "Blood pressure",
+      "Fundal height",
+      "Fetal heartbeat",
+      "Laboratory results",
+      "Medication given",
+      "Clinical observations",
+      "Healthcare worker name",
+      "Healthcare worker signature",
+      "Next appointment date",
+    ]) {
+      expect(screen.getByLabelText(label)).toBeInTheDocument();
+    }
+    expect(screen.getByLabelText("Blood pressure")).toHaveValue("118/74");
+
+    fireEvent.change(screen.getByLabelText("Weight (kg)"), { target: { value: "65" } });
+    fireEvent.click(screen.getByRole("button", { name: /Save visit/ }));
+    await waitFor(() =>
+      expect(mocks.apiPost).toHaveBeenCalledWith(
+        "/rch/?action=update_visit",
+        expect.objectContaining({
+          id: 4,
+          visit_id: 4,
+          reopen: true,
+          blood_pressure: "118/74",
+          weight_kg: "65",
+          next_appointment_date: "2999-01-01",
+        })
+      )
+    );
   });
 
   it("does not open a new ANC visit by itself while the next appointment is pending", async () => {
@@ -818,7 +878,7 @@ describe("RCH clinic record section pages", () => {
   });
 
   it("establishes the next ANC visit when Open visit is clicked", async () => {
-    const closed = requestWithVisit({ next_appointment_date: "2027-01-05" });
+    const closed = requestWithVisit({ next_appointment_date: "2020-01-01" });
     const opened = requestRow({
       record: {
         id: 31,
@@ -826,7 +886,7 @@ describe("RCH clinic record section pages", () => {
         anc_number: "Anc34",
         full_name: "tertr",
         visits: [
-          visitRow({ id: 11, visit_number: 1, next_appointment_date: "2027-01-05" }),
+          visitRow({ id: 11, visit_number: 1, next_appointment_date: "2020-01-01" }),
           visitRow({ id: 12, visit_number: 2, next_appointment_date: null }),
         ],
       },

@@ -869,10 +869,12 @@ export async function updateRchVisit(actor: AuthUser, id: number, body: any) {
   const visit = await resolveVisit(req, body);
   const data = visitUpdateData(body ?? {});
   if (Object.keys(data).length === 0) return serializeRequest(req, actor);
-  // A closed visit is locked: its saved information can no longer change.
-  if (isVisitClosed(visit)) throw conflict("This ANC visit is closed and cannot be edited.");
+  // A closed visit is locked unless it is explicitly reopened for editing:
+  // reopening keeps its next appointment date, so it closes again on save.
+  const reopen = body?.reopen === true;
+  if (isVisitClosed(visit) && !reopen) throw conflict("This ANC visit is closed and cannot be edited.");
   const initial = initialVisitOf(req);
-  if (initial && visit.id === initial.id) assertFirstVisitUpdate(data);
+  if (initial && visit.id === initial.id && !reopen) assertFirstVisitUpdate(data);
 
   await rchTransaction(async (tx: any) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`medibook:rch-request:${id}`}))`;

@@ -1421,6 +1421,36 @@ describe("updateRchVisit / deleteRchVisit — ANC visit editing by id or number"
     expect(db.$transaction).not.toHaveBeenCalled();
   });
 
+  it("reopens a closed visit for editing when reopen is requested", async () => {
+    const row = requestRow({
+      status: "accepted",
+      record: recordRow({
+        visits: [
+          visitRow({ id: 12, visit_number: 2, next_appointment_date: new Date("2027-02-05T00:00:00.000Z") }),
+        ],
+      }),
+    });
+    db.rchRequest.findUnique.mockResolvedValue(row);
+    db.tx.rchRequest.findUnique.mockResolvedValue({ status: "accepted" });
+    db.tx.rchVisit.update.mockResolvedValue(visitRow({ id: 12 }));
+    db.rchRequest.findUniqueOrThrow.mockResolvedValue(row);
+
+    await rch.updateRchVisit(DOCTOR_ACTOR, 7, {
+      visit_number: 2,
+      reopen: true,
+      blood_pressure: "118/74",
+      next_appointment_date: "2027-02-05",
+    });
+
+    expect(db.tx.rchVisit.update).toHaveBeenCalledWith({
+      where: { id: 12 },
+      data: {
+        blood_pressure: "118/74",
+        next_appointment_date: new Date("2027-02-05T00:00:00.000Z"),
+      },
+    });
+  });
+
   it("refuses visit edits while pending or completed and loses cleanly on a race", async () => {
     db.rchRequest.findUnique.mockResolvedValue(
       requestRow({
