@@ -11,6 +11,7 @@ export const ambulanceUnitSchema = z.object({
   longitude: z.number().min(-180).max(180).nullable().optional(),
   is_active: z.boolean().optional(),
   is_available: z.boolean().optional(),
+  driver_user_id: z.coerce.number().int().positive().nullable().optional(),
 }).passthrough();
 
 export const ambulanceUnitPatchSchema = ambulanceUnitSchema.partial();

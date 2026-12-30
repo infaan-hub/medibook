@@ -4,20 +4,31 @@ import { Ambulance, Plus, Save } from "lucide-react";
 import { Button, Card, EmptyState, ErrorState, Skeleton } from "../components/ui";
 import { useToast } from "../state/app-context";
 import { createAmbulanceUnit, listAmbulanceUnits, updateAmbulanceUnit, type AmbulanceUnit } from "../api/ambulance";
+import { apiGet } from "../api/client";
 
-const empty = { name: "", plate_number: "", driver_name: "", phone: "", unit_type: "basic", base_name: "", is_active: true, is_available: true };
+type DriverUser = { id: number; first_name: string; last_name: string; username: string; email: string; role: string };
+const empty = { name: "", plate_number: "", driver_name: "", phone: "", unit_type: "basic", base_name: "", is_active: true, is_available: true, driver_user_id: "" as string | number };
 
 export function AdminAmbulanceUnitsScreen() {
   const { t } = useTranslation();
   const { notify } = useToast();
   const [items, setItems] = useState<AmbulanceUnit[] | null>(null);
+  const [drivers, setDrivers] = useState<DriverUser[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [form, setForm] = useState<any>(empty);
   const [saving, setSaving] = useState(false);
 
   async function load() {
-    try { const r = await listAmbulanceUnits(false); setItems(r.data ?? []); setError(null); }
-    catch (e) { setError(e instanceof Error ? e.message : t("common.tryAgainError")); }
+    try {
+      const [r, d] = await Promise.all([
+        listAmbulanceUnits(false),
+        apiGet<DriverUser[]>("/admin/users/", { role: "driver" }).catch(() => ({ data: [] as any })),
+      ]);
+      setItems(r.data ?? []);
+      const dr = (d as any).data;
+      setDrivers(Array.isArray(dr) ? dr : (dr?.results ?? []));
+      setError(null);
+    } catch (e) { setError(e instanceof Error ? e.message : t("common.tryAgainError")); }
   }
   useEffect(() => { void load(); }, []);
 
@@ -25,7 +36,8 @@ export function AdminAmbulanceUnitsScreen() {
     e.preventDefault();
     setSaving(true);
     try {
-      await createAmbulanceUnit(form);
+      const payload = { ...form, driver_user_id: form.driver_user_id ? Number(form.driver_user_id) : null };
+      await createAmbulanceUnit(payload);
       notify("success", "Ambulance unit saved.");
       setForm(empty);
       await load();
@@ -37,6 +49,20 @@ export function AdminAmbulanceUnitsScreen() {
     try { await updateAmbulanceUnit(unit.id, patch); await load(); }
     catch (e) { notify("error", e instanceof Error ? e.message : t("common.tryAgainError")); }
   }
+
+  async function assignDriver(unit: AmbulanceUnit, driverUserId: string) {
+    try {
+      await updateAmbulanceUnit(unit.id, { driver_user_id: driverUserId ? Number(driverUserId) : null } as any);
+      notify("success", "Driver assignment updated.");
+      await load();
+    } catch (e) { notify("error", e instanceof Error ? e.message : t("common.tryAgainError")); }
+  }
+
+  const driverLabel = (id?: number | null) => {
+    if (!id) return "No driver account assigned";
+    const d = drivers.find((x) => x.id === id);
+    return d ? `${d.first_name} ${d.last_name}`.trim() || d.username || d.email : `Driver #${id}`;
+  };
 
   return (
     <div className="page ambulance-page">
@@ -87,6 +113,13 @@ export function AdminAmbulanceUnitsScreen() {
               <span className="ambulance__label">Base / station</span>
               <input className="input ambulance__input" placeholder="Hospital or station name" value={form.base_name} onChange={(e) => setForm({ ...form, base_name: e.target.value })} />
             </label>
+            <label className="form__label ambulance__field">
+              <span className="ambulance__label">Driver account (for /driver app)</span>
+              <select className="input ambulance__input" value={form.driver_user_id} onChange={(e) => setForm({ ...form, driver_user_id: e.target.value })}>
+                <option value="">No driver account linked</option>
+                {drivers.map((d) => <option key={d.id} value={d.id}>{(d.first_name || d.username)} {d.last_name} ({d.email})</option>)}
+              </select>
+            </label>
           </div>
 
           <div className="ambulance__form-actions">
@@ -105,7 +138,14 @@ export function AdminAmbulanceUnitsScreen() {
                 <div className="ambulance__queue-title"><Ambulance size={16} /> <strong>{u.name}</strong> {u.plate_number ? <span className="muted">({u.plate_number})</span> : null}</div>
                 <span className={`badge badge--${u.is_available ? "done" : "cancelled"}`}>{u.is_available ? "Available" : "Busy"}</span>
               </div>
-              <p className="muted">{u.driver_name || "No driver"} {u.phone ? `· ${u.phone}` : ""} {u.base_name ? `· ${u.base_name}` : ""} · {u.unit_type}</p>
+              <p className="muted">{u.driver_name || "No driver name"} {u.phone ? `· ${u.phone}` : ""} {u.base_name ? `· ${u.base_name}` : ""} · {u.unit_type}</p>
+              <p className="muted"><strong>Driver app account:</strong> {driverLabel((u as any).driver_user_id)}</p>
+              <div className="ambulance__dispatch-form" style={{ marginTop: 10 }}>
+                <select className="input" value={(u as any).driver_user_id ?? ""} onChange={(e) => void assignDriver(u, e.target.value)}>
+                  <option value="">No driver account linked</option>
+                  {drivers.map((d) => <option key={d.id} value={d.id}>{(d.first_name || d.username)} {d.last_name} ({d.email})</option>)}
+                </select>
+              </div>
               <div className="ambulance__queue-actions">
                 <Button variant="secondary" onClick={() => void toggle(u, { is_available: !u.is_available })}>{u.is_available ? "Mark busy" : "Mark available"}</Button>
                 <Button variant="secondary" onClick={() => void toggle(u, { is_active: !u.is_active })}>{u.is_active ? "Deactivate" : "Activate"}</Button>

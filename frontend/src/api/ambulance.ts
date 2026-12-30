@@ -30,8 +30,12 @@ export interface AmbulanceUnit {
   base_name: string;
   latitude: number | null;
   longitude: number | null;
+  current_latitude?: number | null;
+  current_longitude?: number | null;
+  location_updated_at?: string | null;
   is_active: boolean;
   is_available: boolean;
+  driver_user_id?: number | null;
 }
 
 export function listAmbulanceRequests(): Promise<Envelope<AmbulanceRequest[]>> {
