@@ -47,20 +47,52 @@ export function AdminAmbulanceUnitsScreen() {
         </div>
       </div>
 
-      <Card>
-        <h2 className="section__title"><Plus size={16} /> Add unit</h2>
-        <form className="form" onSubmit={submit}>
-          <div className="ambulance__dispatch-form">
-            <input className="input" placeholder="Unit name (e.g. Ambulance 01)" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
-            <input className="input" placeholder="Plate number" value={form.plate_number} onChange={(e) => setForm({ ...form, plate_number: e.target.value })} />
-            <input className="input" placeholder="Driver name" value={form.driver_name} onChange={(e) => setForm({ ...form, driver_name: e.target.value })} />
-            <input className="input" placeholder="Driver phone" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
-            <select className="input" value={form.unit_type} onChange={(e) => setForm({ ...form, unit_type: e.target.value })}>
-              <option value="basic">Basic</option><option value="icu">ICU</option><option value="neonatal">Neonatal</option><option value="maternity">Maternity</option>
-            </select>
-            <input className="input" placeholder="Base / station" value={form.base_name} onChange={(e) => setForm({ ...form, base_name: e.target.value })} />
+      <Card className="ambulance__request-card ambulance-unit-form">
+        <div className="ambulance__request-head">
+          <div className="ambulance__request-icon"><Plus size={20} /></div>
+          <div>
+            <h2 className="ambulance__request-title">Add unit</h2>
+            <p className="ambulance__request-sub">Register an ambulance unit so coordinators can assign it to fast-track requests.</p>
           </div>
-          <Button type="submit" loading={saving}><Save size={15} /> Save unit</Button>
+        </div>
+
+        <form className="ambulance__form" onSubmit={submit}>
+          <div className="ambulance__form-grid">
+            <label className="form__label ambulance__field">
+              <span className="ambulance__label">Unit name</span>
+              <input className="input ambulance__input" placeholder="e.g. Ambulance 01" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
+            </label>
+            <label className="form__label ambulance__field">
+              <span className="ambulance__label">Plate number</span>
+              <input className="input ambulance__input" placeholder="e.g. T 123 ABC" value={form.plate_number} onChange={(e) => setForm({ ...form, plate_number: e.target.value })} />
+            </label>
+            <label className="form__label ambulance__field">
+              <span className="ambulance__label">Driver name</span>
+              <input className="input ambulance__input" placeholder="Driver full name" value={form.driver_name} onChange={(e) => setForm({ ...form, driver_name: e.target.value })} />
+            </label>
+            <label className="form__label ambulance__field">
+              <span className="ambulance__label">Driver phone</span>
+              <input className="input ambulance__input" placeholder="+255..." value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+            </label>
+            <label className="form__label ambulance__field">
+              <span className="ambulance__label">Unit type</span>
+              <select className="input ambulance__input" value={form.unit_type} onChange={(e) => setForm({ ...form, unit_type: e.target.value })}>
+                <option value="basic">Basic</option>
+                <option value="icu">ICU</option>
+                <option value="neonatal">Neonatal</option>
+                <option value="maternity">Maternity</option>
+              </select>
+            </label>
+            <label className="form__label ambulance__field">
+              <span className="ambulance__label">Base / station</span>
+              <input className="input ambulance__input" placeholder="Hospital or station name" value={form.base_name} onChange={(e) => setForm({ ...form, base_name: e.target.value })} />
+            </label>
+          </div>
+
+          <div className="ambulance__form-actions">
+            <p className="muted ambulance__form-note"><Ambulance size={14} /> Saved units appear below and can be assigned by coordinators during dispatch.</p>
+            <Button type="submit" loading={saving} className="ambulance-unit-form__submit"><Save size={15} /> Save unit</Button>
+          </div>
         </form>
       </Card>
 

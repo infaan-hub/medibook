@@ -5033,3 +5033,5 @@ button.treat-rec-link:disabled { opacity: 0.55; cursor: not-allowed; }
 .ambulance__suggestion-main strong { font-size: 14px; color: #1e293b; }
 .ambulance__suggestion-main small { font-size: 12px; color: #64748b; }
 .ambulance__field--pickup { position: relative; }
+.ambulance-unit-form__submit { min-width: 160px; }
+.ambulance-unit-form .ambulance__request-icon { background: #0f766e; box-shadow: 0 6px 14px rgba(15,118,110,.2); }
