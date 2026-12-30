@@ -5,6 +5,7 @@ import * as repo from "@/repositories/ambulance.repository";
 import * as units from "@/repositories/ambulance-unit.repository";
 import { prisma } from "@/lib/db";
 import { notify, broadcastAmbulanceEvent } from "@/lib/notify";
+import { haversineKm } from "@/lib/geo";
 import type { AuthUser } from "@/lib/auth";
 import type { AmbulanceRequestStatus } from "@prisma/client";
 
@@ -18,6 +19,13 @@ const OPEN_STATUSES: AmbulanceRequestStatus[] = [
 
 function canManage(user: AuthUser) {
   return user.role === "admin" || user.role === "coordinator";
+}
+
+async function assertDriverOwnsRequest(user: AuthUser, row: any) {
+  if (user.role !== "driver") return false;
+  const unit = await prisma.ambulanceUnit.findFirst({ where: { driver_user_id: user.id }, select: { id: true } });
+  if (!unit || row.unit_id !== unit.id) throw forbidden("You do not have access to this dispatch.");
+  return true;
 }
 
 function normalizePhone(v: string) {
@@ -72,6 +80,15 @@ export async function createAmbulanceRequest(user: AuthUser, body: unknown) {
 export async function listAmbulanceRequests(user: AuthUser) {
   if (user.role === "patient") return repo.listAmbulanceForPatient(user.id);
   if (canManage(user)) return repo.listAmbulanceQueue();
+  if (user.role === "driver") {
+    const unit = await prisma.ambulanceUnit.findFirst({ where: { driver_user_id: user.id }, select: { id: true } });
+    if (!unit) return [];
+    return prisma.ambulanceRequest.findMany({
+      where: { unit_id: unit.id },
+      orderBy: [{ status: "asc" }, { created_at: "desc" }],
+      include: { patient: { select: { id: true, first_name: true, last_name: true, email: true, phone: true, profile_image_id: true } } },
+    }) as any;
+  }
   throw forbidden("You do not have access to ambulance requests.");
 }
 
@@ -80,6 +97,7 @@ export async function getAmbulanceRequest(user: AuthUser, id: number) {
   if (!row) throw notFound("Ambulance request not found.");
   if (user.role === "patient" && row.patient_id !== user.id) throw forbidden("You do not have access to this request.");
   if (user.role === "patient" || canManage(user)) return row;
+  if (user.role === "driver") { await assertDriverOwnsRequest(user, row); return row; }
   throw forbidden("You do not have access to this request.");
 }
 
@@ -113,13 +131,25 @@ export async function updateAmbulanceRequest(user: AuthUser, id: number, body: u
     return updated;
   }
 
-  if (!canManage(user)) throw forbidden("You do not have access to this request.");
+  const isDriver = user.role === "driver";
+  if (isDriver) {
+    await assertDriverOwnsRequest(user, row);
+    // drivers can only progress status + update ETA; no reassignment/cancel-as-staff
+    if (data.assigned_unit !== undefined || data.assigned_phone !== undefined || data.unit_id !== undefined || data.cancelled_reason !== undefined) {
+      throw forbidden("Drivers can only update status and ETA.");
+    }
+  } else if (!canManage(user)) {
+    throw forbidden("You do not have access to this request.");
+  }
 
   const nextStatus = data.status ?? row.status;
   if (data.status && data.status !== row.status) {
     const allowed = ALLOWED[row.status];
     if (!allowed.includes(data.status)) {
       throw badRequest(`Cannot change ambulance request from ${row.status} to ${data.status}.`);
+    }
+    if (isDriver && ["cancelled"].includes(data.status)) {
+      throw forbidden("Drivers cannot cancel dispatches.");
     }
   }
 
@@ -175,4 +205,43 @@ export async function updateAmbulanceRequest(user: AuthUser, id: number, body: u
 
   broadcastAmbulanceEvent(updated, "ambulance.updated");
   return updated;
+}
+
+export async function updateDriverLocation(user: AuthUser, body: unknown) {
+  if (user.role !== "driver") throw forbidden("Only drivers can update location.");
+  const b = (body ?? {}) as Record<string, unknown>;
+  const latitude = Number(b.latitude);
+  const longitude = Number(b.longitude);
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
+    throw badRequest("Valid latitude and longitude are required.");
+  }
+  const unit = await prisma.ambulanceUnit.findFirst({ where: { driver_user_id: user.id } });
+  if (!unit) throw notFound("No ambulance unit assigned to this driver.");
+
+  const updated = await prisma.ambulanceUnit.update({
+    where: { id: unit.id },
+    data: { current_latitude: latitude, current_longitude: longitude, location_updated_at: new Date() },
+  });
+
+  // Auto-update ETA for active dispatched/en_route requests for this unit
+  const active = await prisma.ambulanceRequest.findMany({
+    where: { unit_id: unit.id, status: { in: ["dispatched", "en_route"] } },
+    select: { id: true, pickup_latitude: true, pickup_longitude: true, patient_id: true, status: true },
+  });
+  const SPEED_KMH = 30; // urban assumption
+  for (const r of active) {
+    const km = haversineKm({ latitude, longitude }, { latitude: r.pickup_latitude, longitude: r.pickup_longitude });
+    const eta = Math.max(1, Math.round(((km ?? 0) / SPEED_KMH) * 60));
+    await prisma.ambulanceRequest.update({ where: { id: r.id }, data: { eta_minutes: eta } }).catch(() => {});
+    broadcastAmbulanceEvent({ id: r.id, patient_id: r.patient_id, status: r.status }, "ambulance.updated");
+  }
+
+  return { ...updated, active_dispatches: active.length };
+}
+
+export async function getDriverUnit(user: AuthUser) {
+  if (user.role !== "driver") throw forbidden("Only drivers can access this.");
+  const unit = await prisma.ambulanceUnit.findFirst({ where: { driver_user_id: user.id } });
+  if (!unit) throw notFound("No ambulance unit assigned to this driver.");
+  return unit;
 }

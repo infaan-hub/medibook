@@ -104,6 +104,12 @@ export function navItemsFor(user: User | null): NavItem[] {
       { to: "/coordinator/physiotherapy", label: "Physiotherapy", labelKey: "nav.physiotherapy", icon: <Activity size={20} /> },
     ];
   }
+  if (user?.role === "driver") {
+    return [
+      { to: "/driver/dispatches", label: "Dispatches", labelKey: "nav.driverDispatches", icon: <Ambulance size={20} /> },
+      { to: "/notifications", label: "Notifications", labelKey: "nav.notifications", icon: <Bell size={20} /> },
+    ];
+  }
   if (user?.role === "doctor") {
     return [
       { to: "/doctor/dashboard", label: "Dashboard", labelKey: "nav.dashboard", icon: <LayoutDashboard size={20} /> },
@@ -155,6 +161,12 @@ export function bottomNavItemsFor(user: User | null): NavItem[] {
       { to: "/coordinator/emergency", label: "Emergency", labelKey: "nav.emergency", icon: <Siren size={20} /> },
       { to: "/coordinator/ambulance", label: "Ambulance", labelKey: "nav.ambulance", icon: <Ambulance size={20} /> },
       { to: "/coordinator/patient", label: "Patients", labelKey: "nav.patients", icon: <UsersIcon size={20} /> },
+    ];
+  }
+  if (user?.role === "driver") {
+    return [
+      { to: "/driver/dispatches", label: "Dispatches", labelKey: "nav.driverDispatches", icon: <Ambulance size={20} /> },
+      { to: "/notifications", label: "Notifications", labelKey: "nav.notifications", icon: <Bell size={20} /> },
     ];
   }
   if (user?.role === "doctor") {

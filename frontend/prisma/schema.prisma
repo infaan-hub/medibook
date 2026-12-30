@@ -32,6 +32,7 @@ enum Role {
   doctor
   admin
   coordinator
+  driver
 }
 
 /// Appointment lifecycle:
@@ -153,6 +154,7 @@ model User {
   rch_requests           RchRequest[]           @relation("RchRequests")
   physiotherapy_requests PhysiotherapyRequest[] @relation("PhysiotherapyRequests")
   ambulance_requests     AmbulanceRequest[]     @relation("AmbulancePatientRequests")
+  ambulance_units        AmbulanceUnit[]        @relation("AmbulanceUnitDriver")
   treatments             MedicalTreatment[]
   health_records         HealthRecord[]
   prescriptions          Prescription[]
@@ -1445,23 +1447,30 @@ model AmbulanceRequest {
   @@map("ambulance_request")
 }
 
-/// Admin-managed ambulance unit/driver registry (Phase 2b).
+/// Admin-managed ambulance unit/driver registry (Phase 2b+3).
 model AmbulanceUnit {
-  id           Int                @id @default(autoincrement())
-  name         String             @db.VarChar(120)
-  plate_number String             @default("") @db.VarChar(40)
-  driver_name  String             @default("") @db.VarChar(120)
-  phone        String             @default("") @db.VarChar(16)
-  unit_type    String             @default("basic") @db.VarChar(30)
-  base_name    String             @default("") @db.VarChar(120)
-  latitude     Float?
-  longitude    Float?
-  is_active    Boolean            @default(true)
-  is_available Boolean            @default(true)
-  created_at   DateTime           @default(now())
-  updated_at   DateTime           @updatedAt
-  requests     AmbulanceRequest[]
+  id             Int                @id @default(autoincrement())
+  name           String             @db.VarChar(120)
+  plate_number   String             @default("") @db.VarChar(40)
+  driver_name    String             @default("") @db.VarChar(120)
+  phone          String             @default("") @db.VarChar(16)
+  unit_type      String             @default("basic") @db.VarChar(30)
+  base_name      String             @default("") @db.VarChar(120)
+  latitude       Float?
+  longitude      Float?
+  /// Live GPS position reported by the driver app.
+  current_latitude   Float?
+  current_longitude  Float?
+  location_updated_at DateTime?
+  is_active      Boolean            @default(true)
+  is_available   Boolean            @default(true)
+  created_at     DateTime           @default(now())
+  updated_at     DateTime           @updatedAt
+  driver_user    User?              @relation("AmbulanceUnitDriver", fields: [driver_user_id], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  driver_user_id Int?               @map("driver_user_id")
+  requests       AmbulanceRequest[]
 
   @@index([is_active, is_available])
+  @@index([driver_user_id])
   @@map("ambulance_unit")
 }

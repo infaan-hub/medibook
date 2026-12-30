@@ -19,7 +19,7 @@ import { useSession, type SessionStatus } from "../state/app-context";
 
 export const LOGIN_PATH = "/login";
 
-export type Role = "patient" | "doctor" | "admin" | "coordinator";
+export type Role = "patient" | "doctor" | "admin" | "coordinator" | "driver";
 
 export interface RoleUser {
   role: Role;
@@ -83,6 +83,7 @@ export function homeForRole(user: RoleUser): string {
   if (doctorOnboardingIncomplete(user)) return DOCTOR_ONBOARDING_PATH;
   if (user.role === "doctor") return "/doctor/dashboard";
   if (user.role === "coordinator") return "/coordinator/dashboard";
+  if (user.role === "driver") return "/driver/dispatches";
   if (user.role === "admin" && user.is_superuser) return "/admin";
   // Admin without superuser (or patient) — shared profile is always safe
   // and never loops through RequirePatient.
@@ -122,6 +123,9 @@ export function roleOwnsPath(pathname: string, user: RoleUser): boolean {
   }
   if (pathname.startsWith("/coordinator/")) {
     return user.role === "coordinator";
+  }
+  if (pathname.startsWith("/driver/") || pathname === "/driver") {
+    return user.role === "driver";
   }
   // Appointment detail pages are shared by every signed-in role. The list,
   // booking, and rescheduling routes below remain patient-only.

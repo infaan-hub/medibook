@@ -164,6 +164,7 @@ const PatientEmergencyScreen = lazyWithRetry(() => import("./screens/emergency")
 const DoctorEmergencyScreen = lazyWithRetry(() => import("./screens/emergency").then((m) => ({ default: m.DoctorEmergencyScreen })));
 const PatientAmbulanceScreen = lazyWithRetry(() => import("./screens/ambulance").then((m) => ({ default: m.PatientAmbulanceScreen })));
 const AdminAmbulanceUnitsScreen = lazyWithRetry(() => import("./screens/admin-ambulance").then((m) => ({ default: m.AdminAmbulanceUnitsScreen })));
+const DriverAmbulanceScreen = lazyWithRetry(() => import("./screens/driver-ambulance").then((m) => ({ default: m.DriverAmbulanceScreen })));
 const DoctorHealthTipsScreen = lazyWithRetry(() => import("./screens/doctor-health-tips").then((m) => ({ default: m.DoctorHealthTipsScreen })));
 
 function PageFallback() {
@@ -404,6 +405,8 @@ export default function App() {
                 <Route path="/coordinator/appointment" element={<RequireRole role="coordinator"><CoordinatorScreen /></RequireRole>} />
                 <Route path="/coordinator/emergency" element={<RequireRole role="coordinator"><CoordinatorScreen /></RequireRole>} />
                 <Route path="/coordinator/ambulance" element={<RequireRole role="coordinator"><CoordinatorScreen /></RequireRole>} />
+                <Route path="/driver/dispatches" element={<RequireRole role="driver"><DriverAmbulanceScreen /></RequireRole>} />
+                <Route path="/driver" element={<Navigate to="/driver/dispatches" replace />} />
                 <Route path="/coordinator/patient" element={<RequireRole role="coordinator"><CoordinatorScreen /></RequireRole>} />
 <Route path="/coordinator/training" element={<RequireRole role="coordinator"><CoordinatorTrainingScreen /></RequireRole>} />
 <Route path="/coordinator/psychotherapy" element={<RequireRole role="coordinator"><CoordinatorPsychotherapyScreen /></RequireRole>} />

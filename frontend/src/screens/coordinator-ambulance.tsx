@@ -154,13 +154,15 @@ export function CoordinatorAmbulance({ items, loading, error, onRetry, onChanged
     return items.filter((i) => i.status === filter);
   }, [items, filter]);
   const activeCount = items.filter((i) => !["completed", "cancelled"].includes(i.status)).length;
-  const avgDispatchMin = useMemo(() => {
-    const times = items
-      .filter((i) => i.dispatched_at && i.requested_at)
-      .map((i) => (Date.parse(i.dispatched_at as string) - Date.parse(i.requested_at)) / 60000)
-      .filter((n) => Number.isFinite(n) && n >= 0);
-    if (!times.length) return null;
-    return Math.round(times.reduce((a, b) => a + b, 0) / times.length);
+  const metrics = useMemo(() => {
+    const avg = (vals: number[]) => vals.length ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length) : null;
+    const mins = (a?: string | null, b?: string | null) => (a && b ? (Date.parse(a) - Date.parse(b)) / 60000 : null);
+    const dispatch = items.map((i) => mins(i.dispatched_at, i.requested_at)).filter((n): n is number => n != null && Number.isFinite(n) && n >= 0);
+    const arrival = items.map((i) => mins(i.arrived_at, i.requested_at)).filter((n): n is number => n != null && Number.isFinite(n) && n >= 0);
+    const completion = items.map((i) => mins(i.completed_at, i.requested_at)).filter((n): n is number => n != null && Number.isFinite(n) && n >= 0);
+    const completed = items.filter((i) => i.status === "completed").length;
+    const cancelled = items.filter((i) => i.status === "cancelled").length;
+    return { avgDispatch: avg(dispatch), avgArrival: avg(arrival), avgCompletion: avg(completion), completed, cancelled, total: items.length };
   }, [items]);
 
   return (
@@ -170,7 +172,16 @@ export function CoordinatorAmbulance({ items, loading, error, onRetry, onChanged
           <h1 className="page__title"><Ambulance size={22} /> {t("ambulance.dispatchTitle")}</h1>
           <p className="page__subtitle">{t("ambulance.dispatchSubtitle")}</p>
         </div>
-        <div className="ambulance__count"><CheckCircle2 size={16} /> {activeCount} {t("ambulance.active")}{avgDispatchMin != null ? <span className="muted"> · {t("ambulance.avgDispatch", { minutes: avgDispatchMin })}</span> : null}</div>
+        <div className="ambulance__count"><CheckCircle2 size={16} /> {activeCount} {t("ambulance.active")}</div>
+      </div>
+
+      <div className="home__stats" style={{ marginBottom: 12 }}>
+        <Card className="home__stat"><strong>{metrics.total}</strong><span>Total requests</span></Card>
+        <Card className="home__stat"><strong>{metrics.completed}</strong><span>Completed</span></Card>
+        <Card className="home__stat"><strong>{metrics.avgDispatch != null ? `${metrics.avgDispatch} min` : "—"}</strong><span>Avg dispatch</span></Card>
+        <Card className="home__stat"><strong>{metrics.avgArrival != null ? `${metrics.avgArrival} min` : "—"}</strong><span>Avg arrival</span></Card>
+        <Card className="home__stat"><strong>{metrics.avgCompletion != null ? `${metrics.avgCompletion} min` : "—"}</strong><span>Avg completion</span></Card>
+        <Card className="home__stat"><strong>{metrics.cancelled}</strong><span>Cancelled</span></Card>
       </div>
       <div className="ambulance__filters">
         {["active", "requested", "dispatched", "en_route", "completed", "cancelled", "all"].map((f) => (

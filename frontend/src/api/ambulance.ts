@@ -65,3 +65,9 @@ export function createAmbulanceUnit(payload: Partial<AmbulanceUnit> & { name: st
 export function updateAmbulanceUnit(id: number, payload: Partial<AmbulanceUnit>): Promise<Envelope<AmbulanceUnit>> {
   return apiPatch<AmbulanceUnit>(`/ambulance/units/${id}/`, payload);
 }
+export function getDriverUnit(): Promise<Envelope<AmbulanceUnit>> {
+  return apiGet<AmbulanceUnit>("/ambulance/driver/location/");
+}
+export function updateDriverLocation(payload: { latitude: number; longitude: number }): Promise<Envelope<any>> {
+  return apiPost<any>("/ambulance/driver/location/", payload);
+}

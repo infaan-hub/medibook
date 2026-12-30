@@ -11,7 +11,7 @@ export interface User {
   email: string;
   first_name: string;
   last_name: string;
-  role: "patient" | "doctor" | "admin" | "coordinator";
+  role: "patient" | "doctor" | "admin" | "coordinator" | "driver";
   /** Preferred UI language — follows the account across devices. */
   language?: UserLanguage;
   phone: string;
