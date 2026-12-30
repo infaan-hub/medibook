@@ -53,6 +53,16 @@ function Row({ item, units, onChanged }: { item: AmbulanceRequest; units: Ambula
       });
   }, [units, item.pickup_latitude, item.pickup_longitude]);
 
+  useEffect(() => {
+    if (unitId !== "" || item.status !== "requested") return;
+    const first = rankedUnits.find((u) => u.is_available);
+    if (first) {
+      setUnitId(first.id);
+      setUnit([first.name, first.plate_number].filter(Boolean).join(" - "));
+      setPhone(first.phone || "");
+    }
+  }, [rankedUnits, unitId, item.status]);
+
   function pickUnit(id: string) {
     const n = id ? Number(id) : "";
     setUnitId(n);
