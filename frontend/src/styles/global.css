@@ -4993,3 +4993,33 @@ button.treat-rec-link:disabled { opacity: 0.55; cursor: not-allowed; }
 .ambulance__queue-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
 .ambulance__filters { display: flex; gap: 8px; flex-wrap: wrap; }
 .ambulance__count { display: inline-flex; align-items: center; gap: 6px; color: #166534; font-weight: 600; }
+/* Ambulance request form */
+.ambulance__request-card { padding: 0; overflow: hidden; border: 1px solid #fde2e2; }
+.ambulance__request-head { display: flex; gap: 14px; align-items: flex-start; padding: 20px 20px 16px; background: linear-gradient(135deg, #fff5f5, #fffaf7); border-bottom: 1px solid #fde8e8; }
+.ambulance__request-icon { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: #dc2626; color: #fff; flex: 0 0 auto; box-shadow: 0 6px 14px rgba(220,38,38,.2); }
+.ambulance__request-title { margin: 0; font-size: 22px; color: #7f1d1d; }
+.ambulance__request-sub { margin: 4px 0 0; color: #7f5b5b; font-size: 13px; line-height: 1.5; }
+.ambulance__form { padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+.ambulance__form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; }
+.ambulance__field { display: flex; flex-direction: column; gap: 8px; margin: 0; }
+.ambulance__label { font-size: 13px; font-weight: 700; color: #334155; }
+.ambulance__input { min-height: 46px; border-radius: 12px; border: 1px solid #dbe3ea; background: #fcfdff; }
+.ambulance__input:focus { border-color: #f87171; box-shadow: 0 0 0 4px rgba(220,38,38,.08); }
+.ambulance__textarea { min-height: 110px; resize: vertical; }
+.ambulance__location-box { padding: 14px 16px; border: 1px dashed #f3b7b7; border-radius: 14px; background: #fff8f8; }
+.ambulance__location-box.is-ready { border-style: solid; border-color: #86efac; background: #f6fff8; }
+.ambulance__location-box-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.ambulance__location-box-top strong { display: inline-flex; align-items: center; gap: 8px; color: #991b1b; }
+.ambulance__location-box.is-ready .ambulance__location-box-top strong { color: #166534; }
+.ambulance__form-actions { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; padding-top: 6px; border-top: 1px solid #f1f5f9; }
+.ambulance__form-note { display: inline-flex; align-items: flex-start; gap: 8px; margin: 0; max-width: 520px; font-size: 12px; line-height: 1.5; }
+.ambulance__form-note svg { color: #dc2626; flex: 0 0 auto; margin-top: 2px; }
+.ambulance__submit { min-width: 220px; min-height: 48px; font-weight: 700; }
+@media (max-width: 720px) {
+  .ambulance__form-grid { grid-template-columns: 1fr; }
+  .ambulance__request-head, .ambulance__form { padding: 16px; }
+  .ambulance__submit { width: 100%; }
+}
+.ambulance__submit.btn, .ambulance__submit { background: #dc2626; border-color: #dc2626; color: #fff; }
+.ambulance__submit.btn:hover, .ambulance__submit:hover { background: #b91c1c; border-color: #b91c1c; }
+.ambulance__submit:disabled { opacity: .55; cursor: not-allowed; }

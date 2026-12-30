@@ -189,41 +189,63 @@ export function PatientAmbulanceScreen() {
           )}
         </Card>
       ) : (
-        <Card>
-          <h2 className="emergency__form-title"><Ambulance size={18} /> {t("ambulance.requestTitle")}</h2>
-          <p className="muted" style={{ marginTop: 0 }}>{t("ambulance.requestHelp")}</p>
-          <form className="form" onSubmit={submit}>
-            <label className="form__label">
-              {t("ambulance.emergencyType")}
-              <select className="input" value={emergencyType} onChange={(e) => setEmergencyType(e.target.value)}>
-                {EMERGENCY_TYPES.map((v) => <option key={v} value={v}>{labelType(t, v)}</option>)}
-              </select>
-            </label>
-            <label className="form__label">
-              {t("ambulance.patientCount")}
-              <input className="input" type="number" min={1} max={20} value={patientCount} onChange={(e) => setPatientCount(Number(e.target.value || 1))} />
-            </label>
-            <label className="form__label">
-              {t("ambulance.contactPhone")}
-              <input className="input" value={contactPhone} onChange={(e) => setContactPhone(e.target.value)} placeholder={t("ambulance.contactPhonePlaceholder")} />
-            </label>
-            <label className="form__label">
-              {t("ambulance.pickupAddress")}
-              <input className="input" value={pickupAddress} onChange={(e) => setPickupAddress(e.target.value)} placeholder={t("ambulance.pickupPlaceholder")} />
-            </label>
-            <div className="ambulance__location-row">
-              <Button type="button" variant="secondary" onClick={() => void useMyLocation()} loading={locating}>
-                <MapPin size={15} /> {pickup ? t("ambulance.locationUpdated") : t("ambulance.useMyLocation")}
-              </Button>
-              {pickup && <span className="muted">{pickup.latitude.toFixed(5)}, {pickup.longitude.toFixed(5)}</span>}
+        <Card className="ambulance__request-card">
+          <div className="ambulance__request-head">
+            <div className="ambulance__request-icon"><Ambulance size={20} /></div>
+            <div>
+              <h2 className="ambulance__request-title">{t("ambulance.requestTitle")}</h2>
+              <p className="ambulance__request-sub">{t("ambulance.requestHelp")}</p>
             </div>
-            <label className="form__label">
-              {t("ambulance.notes")}
-              <textarea className="input" rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={t("ambulance.notesPlaceholder")} />
+          </div>
+
+          <form className="ambulance__form" onSubmit={submit}>
+            <div className="ambulance__form-grid">
+              <label className="form__label ambulance__field">
+                <span className="ambulance__label">{t("ambulance.emergencyType")}</span>
+                <select className="input ambulance__input" value={emergencyType} onChange={(e) => setEmergencyType(e.target.value)}>
+                  {EMERGENCY_TYPES.map((v) => <option key={v} value={v}>{labelType(t, v)}</option>)}
+                </select>
+              </label>
+
+              <label className="form__label ambulance__field">
+                <span className="ambulance__label">{t("ambulance.patientCount")}</span>
+                <input className="input ambulance__input" type="number" min={1} max={20} value={patientCount} onChange={(e) => setPatientCount(Number(e.target.value || 1))} />
+              </label>
+
+              <label className="form__label ambulance__field">
+                <span className="ambulance__label">{t("ambulance.contactPhone")}</span>
+                <input className="input ambulance__input" value={contactPhone} onChange={(e) => setContactPhone(e.target.value)} placeholder={t("ambulance.contactPhonePlaceholder")} />
+              </label>
+
+              <label className="form__label ambulance__field">
+                <span className="ambulance__label">{t("ambulance.pickupAddress")}</span>
+                <input className="input ambulance__input" value={pickupAddress} onChange={(e) => setPickupAddress(e.target.value)} placeholder={t("ambulance.pickupPlaceholder")} />
+              </label>
+            </div>
+
+            <div className={`ambulance__location-box${pickup ? " is-ready" : ""}`}>
+              <div className="ambulance__location-box-top">
+                <div>
+                  <strong><MapPin size={15} /> {t("ambulance.useMyLocation")}</strong>
+                  <p className="muted" style={{ margin: "4px 0 0" }}>{pickup ? `${pickup.latitude.toFixed(5)}, ${pickup.longitude.toFixed(5)}` : t("ambulance.locationRequired")}</p>
+                </div>
+                <Button type="button" variant={pickup ? "secondary" : "primary"} onClick={() => void useMyLocation()} loading={locating}>
+                  <MapPin size={15} /> {pickup ? t("ambulance.locationUpdated") : t("ambulance.useMyLocation")}
+                </Button>
+              </div>
+            </div>
+
+            <label className="form__label ambulance__field">
+              <span className="ambulance__label">{t("ambulance.notes")}</span>
+              <textarea className="input ambulance__input ambulance__textarea" rows={4} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={t("ambulance.notesPlaceholder")} />
             </label>
-            <Button type="submit" loading={saving} disabled={!pickup}>
-              <Ambulance size={16} /> {t("ambulance.submit")}
-            </Button>
+
+            <div className="ambulance__form-actions">
+              <p className="muted ambulance__form-note"><AlertTriangle size={14} /> {t("ambulance.callFirstBody")}</p>
+              <Button type="submit" loading={saving} disabled={!pickup} className="ambulance__submit">
+                <Ambulance size={16} /> {t("ambulance.submit")}
+              </Button>
+            </div>
           </form>
         </Card>
       )}
