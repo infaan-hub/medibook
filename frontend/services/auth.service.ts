@@ -238,14 +238,8 @@ async function issueLoginOtp(user: {
 
   const message = `Your MediBook login code is ${code}. It expires in ${LOGIN_OTP_TTL_MS / 60_000} minutes.`;
 
-  const emailTask = sendMail(
-    loginVerificationMail(user, code, LOGIN_OTP_TTL_MS / 60_000)
-  )
-    .then(() => true)
-    .catch((error) => {
-      console.warn("[auth] login code email failed:", error);
-      return false;
-    });
+  // Email OTP paused by product decision: use web push on device only.
+  const emailSent = false;
 
   const pushTask = notifyWithPush(user.id, "system", message, null, "Login code")
     .then(({ push }) => push.sent > 0)
@@ -254,10 +248,7 @@ async function issueLoginOtp(user: {
       return false;
     });
 
-  const [emailSent, pushSent] = await Promise.all([
-    withTimeout(emailTask, LOGIN_OTP_DELIVERY_TIMEOUT_MS, false),
-    withTimeout(pushTask, LOGIN_OTP_DELIVERY_TIMEOUT_MS, false),
-  ]);
+  const pushSent = await withTimeout(pushTask, LOGIN_OTP_DELIVERY_TIMEOUT_MS, false);
 
   return { challenge, emailSent, pushSent };
 }

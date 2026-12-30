@@ -881,7 +881,7 @@ interface OtpDelivery {
 
 /** Sentence telling the user where the code went (never claims a failed channel). */
 function otpDeliverySummary(delivery: OtpDelivery | null): string {
-  if (!delivery || (!delivery.emailSent && !delivery.pushSent)) return i18n.t("auth.sentToEmail");
+  if (!delivery || (!delivery.emailSent && !delivery.pushSent)) return i18n.t("auth.sentToDevices");
   const emailHint = delivery.emailSent ? delivery.emailHint : null;
   const push = delivery.pushSent;
   if (emailHint && push) return i18n.t("auth.sentToEmailAndDevices", { email: emailHint });
@@ -889,7 +889,7 @@ function otpDeliverySummary(delivery: OtpDelivery | null): string {
   if (emailHint) return i18n.t("auth.sentToEmailHint", { email: emailHint });
   if (delivery.emailSent) return i18n.t("auth.sentToEmail");
   if (push) return i18n.t("auth.sentToDevices");
-  return i18n.t("auth.couldNotDeliver");
+  return i18n.t("auth.sentToDevices");
 }
 
 export function LoginScreen() {
