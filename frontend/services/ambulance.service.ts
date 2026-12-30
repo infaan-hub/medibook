@@ -3,7 +3,7 @@ import { parse } from "@/validators/base";
 import { ambulanceCreateSchema, ambulanceUpdateSchema } from "@/validators/ambulance";
 import * as repo from "@/repositories/ambulance.repository";
 import { prisma } from "@/lib/db";
-import { notify } from "@/lib/notify";
+import { notify, broadcastAmbulanceEvent } from "@/lib/notify";
 import type { AuthUser } from "@/lib/auth";
 import type { AmbulanceRequestStatus } from "@prisma/client";
 
@@ -64,6 +64,7 @@ export async function createAmbulanceRequest(user: AuthUser, body: unknown) {
     )
   );
 
+  broadcastAmbulanceEvent(row, "ambulance.created");
   return row;
 }
 
@@ -107,6 +108,7 @@ export async function updateAmbulanceRequest(user: AuthUser, id: number, body: u
       cancelled_reason: (data.cancelled_reason || "Cancelled by patient").trim(),
       completed_at: new Date(),
     });
+    broadcastAmbulanceEvent(updated, "ambulance.updated");
     return updated;
   }
 
@@ -151,5 +153,6 @@ export async function updateAmbulanceRequest(user: AuthUser, id: number, body: u
     await notify(updated.patient_id, "system", statusMsg[data.status], null, "Ambulance update").catch(() => {});
   }
 
+  broadcastAmbulanceEvent(updated, "ambulance.updated");
   return updated;
 }

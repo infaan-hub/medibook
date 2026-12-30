@@ -7,6 +7,7 @@ import { useToast, useSession } from "../state/app-context";
 import { captureFix, directionsUrl, LocationError } from "../lib/location";
 import { nearestAreaName } from "../lib/zanzibar";
 import { formatDateTime as intlDateTime } from "../lib/intl";
+import { useRealtimeSync } from "../realtime/socket";
 import { Ambulance, Phone, MapPin, Clock3, AlertTriangle, CheckCircle2, XCircle, Navigation } from "lucide-react";
 
 const EMERGENCY_TYPES = [
@@ -64,6 +65,7 @@ export function PatientAmbulanceScreen() {
   }, [t]);
 
   useEffect(() => { void load(); }, [load]);
+  useRealtimeSync({ refresh: () => { void load(); }, events: ["ambulance.created", "ambulance.updated"] });
 
   const active = useMemo(() => (items ?? []).find((r) => OPEN.has(r.status)) ?? null, [items]);
 
@@ -124,7 +126,7 @@ export function PatientAmbulanceScreen() {
     }
   }
 
-  const hotline = "112";
+  const hotline = ((import.meta as any).env?.VITE_AMBULANCE_HOTLINE as string | undefined) || "112";
 
   return (
     <div className="page ambulance-page">

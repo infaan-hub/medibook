@@ -203,6 +203,20 @@ export function broadcastPlatformDataUpdated(resource: string): void {
   );
 }
 
+/** Ambulance dispatch events: notify the patient and refresh coordinator dashboards. */
+export function broadcastAmbulanceEvent(
+  request: { id: number; patient_id: number; status: string },
+  event: "ambulance.created" | "ambulance.updated"
+): void {
+  pushEvent(
+    [request.patient_id],
+    event,
+    { id: request.id, status: request.status, patient: request.patient_id },
+    { version: Date.now(), entityId: request.id }
+  );
+  broadcastPlatformDataUpdated("ambulance");
+}
+
 /** Low-level push (used by DELETE /api/appointments/{id}/ → appointment.deleted). */
 export function pushRaw(
   event: string,

@@ -9,6 +9,7 @@ import {
   Baby,
   RefreshCw,
   Siren,
+  Ambulance,
   Stethoscope,
   UserRound,
   Users,
@@ -350,6 +351,11 @@ export function CoordinatorDashboard({
         <Link to="/coordinator/emergency">
           <Siren size={18} />
           <span><b>{t("coordinatorDashboard.emergencyCoordination")}</b><small>{activeEmergency} {activeEmergency === 1 ? t("coordinatorDashboard.activeRequests", { count: activeEmergency }) : t("coordinatorDashboard.activeRequestsPlural", { count: activeEmergency })}</small></span>
+          <ArrowUpRight size={15} />
+        </Link>
+        <Link to="/coordinator/ambulance">
+          <Ambulance size={18} />
+          <span><b>{t("ambulance.dispatchTitle")}</b><small>{t("ambulance.dispatchSubtitle")}</small></span>
           <ArrowUpRight size={15} />
         </Link>
         <Link to="/coordinator/patient">
