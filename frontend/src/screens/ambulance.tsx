@@ -1,0 +1,247 @@
+﻿import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useTranslation } from "react-i18next";
+import { createAmbulanceRequest, listAmbulanceRequests, updateAmbulanceRequest } from "../api/ambulance";
+import type { AmbulanceRequest } from "../api/types";
+import { Button, Card, EmptyState, ErrorState, Skeleton } from "../components/ui";
+import { useToast, useSession } from "../state/app-context";
+import { captureFix, directionsUrl, LocationError } from "../lib/location";
+import { nearestAreaName } from "../lib/zanzibar";
+import { formatDateTime as intlDateTime } from "../lib/intl";
+import { Ambulance, Phone, MapPin, Clock3, AlertTriangle, CheckCircle2, XCircle, Navigation } from "lucide-react";
+
+const EMERGENCY_TYPES = [
+  "accident",
+  "maternity",
+  "breathing",
+  "severe_bleeding",
+  "injury",
+  "transfer",
+  "other",
+] as const;
+
+const OPEN = new Set(["requested", "dispatched", "en_route", "arrived", "transporting"]);
+
+function fmt(iso?: string | null) {
+  if (!iso) return "";
+  return intlDateTime(new Date(iso), { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+}
+
+function labelType(t: (k: string, o?: any) => string, v: string) {
+  const key = `ambulance.types.${v}`;
+  const out = t(key);
+  return out === key ? v.replace(/_/g, " ") : out;
+}
+
+function statusLabel(t: (k: string, o?: any) => string, s: string) {
+  const key = `ambulance.status.${s}`;
+  const out = t(key);
+  return out === key ? s.replace(/_/g, " ") : out;
+}
+
+export function PatientAmbulanceScreen() {
+  const { t } = useTranslation();
+  const { notify } = useToast();
+  const { user } = useSession();
+  const [items, setItems] = useState<AmbulanceRequest[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [locating, setLocating] = useState(false);
+  const [pickup, setPickup] = useState<{ latitude: number; longitude: number } | null>(null);
+  const [pickupAddress, setPickupAddress] = useState("");
+  const [emergencyType, setEmergencyType] = useState<string>("accident");
+  const [notes, setNotes] = useState("");
+  const [patientCount, setPatientCount] = useState(1);
+  const [contactPhone, setContactPhone] = useState(user?.phone || "");
+
+  const load = useCallback(async () => {
+    try {
+      const res = await listAmbulanceRequests();
+      setItems(res.data ?? []);
+      setError(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : t("common.tryAgainError"));
+    }
+  }, [t]);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const active = useMemo(() => (items ?? []).find((r) => OPEN.has(r.status)) ?? null, [items]);
+
+  useEffect(() => {
+    if (!active) return;
+    const id = window.setInterval(() => { void load(); }, 15000);
+    return () => window.clearInterval(id);
+  }, [active, load]);
+
+  async function useMyLocation() {
+    setLocating(true);
+    try {
+      const fix = await captureFix();
+      setPickup({ latitude: fix.latitude, longitude: fix.longitude });
+      const area = nearestAreaName(fix);
+      if (area && !pickupAddress) setPickupAddress(area);
+      notify("success", t("ambulance.locationCaptured"));
+    } catch (e) {
+      notify("error", e instanceof LocationError ? e.message : t("ambulance.locationFailed"));
+    } finally {
+      setLocating(false);
+    }
+  }
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (!pickup) { notify("error", t("ambulance.locationRequired")); return; }
+    setSaving(true);
+    try {
+      await createAmbulanceRequest({
+        emergency_type: emergencyType,
+        notes: notes.trim(),
+        patient_count: patientCount,
+        contact_phone: contactPhone.trim(),
+        pickup_latitude: pickup.latitude,
+        pickup_longitude: pickup.longitude,
+        pickup_address: pickupAddress.trim(),
+      });
+      notify("success", t("ambulance.requested"));
+      setNotes("");
+      await load();
+    } catch (err) {
+      notify("error", err instanceof Error ? err.message : t("common.tryAgainError"));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function cancelRequest() {
+    if (!active) return;
+    if (!window.confirm(t("ambulance.cancelConfirm"))) return;
+    try {
+      await updateAmbulanceRequest(active.id, { status: "cancelled", cancelled_reason: "Cancelled by patient" });
+      notify("success", t("ambulance.cancelled"));
+      await load();
+    } catch (err) {
+      notify("error", err instanceof Error ? err.message : t("common.tryAgainError"));
+    }
+  }
+
+  const hotline = "112";
+
+  return (
+    <div className="page ambulance-page">
+      <div className="ambulance__hero">
+        <span className="ambulance__hero-icon"><Ambulance size={26} /></span>
+        <div>
+          <h1 className="page__title">{t("ambulance.title")}</h1>
+          <p className="page__subtitle">{t("ambulance.subtitle")}</p>
+        </div>
+      </div>
+
+      <Card className="ambulance__callout">
+        <div className="ambulance__callout-row">
+          <AlertTriangle size={18} />
+          <div>
+            <strong>{t("ambulance.callFirstTitle")}</strong>
+            <p>{t("ambulance.callFirstBody")}</p>
+          </div>
+        </div>
+        <a className="btn btn--primary ambulance__call-btn" href={`tel:${hotline}`}>
+          <Phone size={16} /> {t("ambulance.callNow", { number: hotline })}
+        </a>
+      </Card>
+
+      {error && <ErrorState message={error} onRetry={() => void load()} />}
+
+      {items === null ? <Skeleton lines={5} /> : active ? (
+        <Card className="ambulance__status">
+          <div className="ambulance__status-head">
+            <span className={`badge badge--${active.status === "completed" ? "done" : active.status === "cancelled" ? "cancelled" : "pending"}`}>
+              {statusLabel(t, active.status)}
+            </span>
+            <span className="muted"><Clock3 size={14} /> {t("ambulance.requestedAt")} {fmt(active.requested_at)}</span>
+          </div>
+          <h2 className="ambulance__status-title">{labelType(t, active.emergency_type)}</h2>
+          {active.pickup_address && <p className="ambulance__line"><MapPin size={14} /> {active.pickup_address}</p>}
+          {active.contact_phone && <p className="ambulance__line"><Phone size={14} /> {active.contact_phone}</p>}
+          {active.assigned_unit && (
+            <p className="ambulance__line"><Ambulance size={14} /> {t("ambulance.assignedUnit")}: <strong>{active.assigned_unit}</strong>
+              {active.assigned_phone ? <> · <a href={`tel:${active.assigned_phone}`}>{active.assigned_phone}</a></> : null}
+              {active.eta_minutes != null ? <> · {t("ambulance.eta", { minutes: active.eta_minutes })}</> : null}
+            </p>
+          )}
+          {active.pickup_latitude && active.pickup_longitude && (
+            <a className="ambulance__map-link" href={directionsUrl({ latitude: active.pickup_latitude, longitude: active.pickup_longitude }) || "#"} target="_blank" rel="noreferrer">
+              <Navigation size={14} /> {t("ambulance.openMap")}
+            </a>
+          )}
+          <div className="ambulance__steps">
+            {["requested", "dispatched", "en_route", "arrived", "completed"].map((s) => {
+              const order = ["requested", "dispatched", "en_route", "arrived", "transporting", "completed"];
+              const currentIdx = order.indexOf(active.status);
+              const stepIdx = order.indexOf(s);
+              const done = active.status === "cancelled" ? false : stepIdx <= currentIdx;
+              return <span key={s} className={`ambulance__step${done ? " is-done" : ""}`}>{done ? <CheckCircle2 size={14} /> : <span className="ambulance__step-dot" />} {statusLabel(t, s)}</span>;
+            })}
+          </div>
+          {active.status !== "completed" && active.status !== "cancelled" && (
+            <Button variant="secondary" onClick={() => void cancelRequest()}><XCircle size={15} /> {t("ambulance.cancelRequest")}</Button>
+          )}
+        </Card>
+      ) : (
+        <Card>
+          <h2 className="emergency__form-title"><Ambulance size={18} /> {t("ambulance.requestTitle")}</h2>
+          <p className="muted" style={{ marginTop: 0 }}>{t("ambulance.requestHelp")}</p>
+          <form className="form" onSubmit={submit}>
+            <label className="form__label">
+              {t("ambulance.emergencyType")}
+              <select className="input" value={emergencyType} onChange={(e) => setEmergencyType(e.target.value)}>
+                {EMERGENCY_TYPES.map((v) => <option key={v} value={v}>{labelType(t, v)}</option>)}
+              </select>
+            </label>
+            <label className="form__label">
+              {t("ambulance.patientCount")}
+              <input className="input" type="number" min={1} max={20} value={patientCount} onChange={(e) => setPatientCount(Number(e.target.value || 1))} />
+            </label>
+            <label className="form__label">
+              {t("ambulance.contactPhone")}
+              <input className="input" value={contactPhone} onChange={(e) => setContactPhone(e.target.value)} placeholder={t("ambulance.contactPhonePlaceholder")} />
+            </label>
+            <label className="form__label">
+              {t("ambulance.pickupAddress")}
+              <input className="input" value={pickupAddress} onChange={(e) => setPickupAddress(e.target.value)} placeholder={t("ambulance.pickupPlaceholder")} />
+            </label>
+            <div className="ambulance__location-row">
+              <Button type="button" variant="secondary" onClick={() => void useMyLocation()} loading={locating}>
+                <MapPin size={15} /> {pickup ? t("ambulance.locationUpdated") : t("ambulance.useMyLocation")}
+              </Button>
+              {pickup && <span className="muted">{pickup.latitude.toFixed(5)}, {pickup.longitude.toFixed(5)}</span>}
+            </div>
+            <label className="form__label">
+              {t("ambulance.notes")}
+              <textarea className="input" rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={t("ambulance.notesPlaceholder")} />
+            </label>
+            <Button type="submit" loading={saving} disabled={!pickup}>
+              <Ambulance size={16} /> {t("ambulance.submit")}
+            </Button>
+          </form>
+        </Card>
+      )}
+
+      {items && items.length > 0 && (
+        <section className="ambulance__history">
+          <h2 className="section__title">{t("ambulance.recentRequests")}</h2>
+          <div className="ambulance__list">
+            {items.slice(0, 5).map((r) => (
+              <Card key={r.id} className="ambulance__history-card">
+                <div className="ambulance__history-top">
+                  <strong>{labelType(t, r.emergency_type)}</strong>
+                  <span className={`badge badge--${r.status === "completed" ? "done" : r.status === "cancelled" ? "cancelled" : "pending"}`}>{statusLabel(t, r.status)}</span>
+                </div>
+                <p className="muted">{fmt(r.requested_at)}{r.pickup_address ? ` · ${r.pickup_address}` : ""}</p>
+              </Card>
+            ))}
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}

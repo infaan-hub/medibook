@@ -270,6 +270,52 @@ export interface EmergencyEligibility {
   message: string | null;
 }
 
+/* ---- Ambulance (fast-track dispatch) ---- */
+
+export type AmbulanceRequestStatus =
+  | "requested"
+  | "dispatched"
+  | "en_route"
+  | "arrived"
+  | "transporting"
+  | "completed"
+  | "cancelled";
+
+export type AmbulanceEmergencyType =
+  | "accident"
+  | "maternity"
+  | "breathing"
+  | "severe_bleeding"
+  | "injury"
+  | "transfer"
+  | "other";
+
+export interface AmbulanceRequest {
+  id: number;
+  emergency_type: AmbulanceEmergencyType | string;
+  notes: string;
+  patient_count: number;
+  contact_phone: string;
+  pickup_latitude: number;
+  pickup_longitude: number;
+  pickup_address: string;
+  status: AmbulanceRequestStatus;
+  requested_at: string;
+  dispatched_at: string | null;
+  arrived_at: string | null;
+  completed_at: string | null;
+  cancelled_reason: string;
+  assigned_unit: string;
+  assigned_phone: string;
+  eta_minutes: number | null;
+  created_at: string;
+  updated_at: string;
+  patient: number;
+  patient_name: string;
+  patient_email: string;
+  patient_phone: string;
+}
+
 /** Â§28 response envelope: success/message/data on success, errors on failure. */
 export interface Envelope<T = unknown> {
   success: boolean;

@@ -31,6 +31,7 @@ import {
   Brain,
   Baby,
   Activity,
+  Ambulance,
 } from "lucide-react";
 
 /** Radius used by the directory's "Near me" toggle (matches the API default). */
@@ -295,6 +296,10 @@ function PatientHome({ user }: { user: User | null }) {
 
       {/* Quick actions */}
       <div className="home__quick-actions">
+        <Link to="/ambulance" className="home__quick-action home__quick-action--urgent">
+          <Ambulance size={20} />
+          <span>{t("nav.ambulance")}</span>
+        </Link>
         <Link to="/home-visit/doctor" className="home__quick-action">
           <House size={20} />
           <span>{t("nav.homeService")}</span>

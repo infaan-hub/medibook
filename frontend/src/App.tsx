@@ -162,6 +162,7 @@ const BlogArticlePage = lazyWithRetry(() => import("./screens").then((m) => ({ d
 const VisitHistoryPage = lazyWithRetry(() => import("./screens/visit-history").then((m) => ({ default: m.default })));
 const PatientEmergencyScreen = lazyWithRetry(() => import("./screens/emergency").then((m) => ({ default: m.PatientEmergencyScreen })));
 const DoctorEmergencyScreen = lazyWithRetry(() => import("./screens/emergency").then((m) => ({ default: m.DoctorEmergencyScreen })));
+const PatientAmbulanceScreen = lazyWithRetry(() => import("./screens/ambulance").then((m) => ({ default: m.PatientAmbulanceScreen })));
 const DoctorHealthTipsScreen = lazyWithRetry(() => import("./screens/doctor-health-tips").then((m) => ({ default: m.DoctorHealthTipsScreen })));
 
 function PageFallback() {
@@ -387,6 +388,7 @@ export default function App() {
 <Route path="/doctor/physiotherapy/:id" element={<RequireRole role="doctor"><PhysiotherapyDetailScreen basePath="/doctor/physiotherapy" /></RequireRole>} />
                 <Route path="/notifications" element={<NotificationsScreen />} />
           <Route path="/emergency" element={<RequirePatient><PatientEmergencyScreen /></RequirePatient>} />
+          <Route path="/ambulance" element={<RequirePatient><PatientAmbulanceScreen /></RequirePatient>} />
                 <Route path="/profile" element={<ProfileScreen />} />
                 <Route
                   path="/settings"
@@ -400,6 +402,7 @@ export default function App() {
                 <Route path="/coordinator/doctors" element={<RequireRole role="coordinator"><CoordinatorScreen /></RequireRole>} />
                 <Route path="/coordinator/appointment" element={<RequireRole role="coordinator"><CoordinatorScreen /></RequireRole>} />
                 <Route path="/coordinator/emergency" element={<RequireRole role="coordinator"><CoordinatorScreen /></RequireRole>} />
+                <Route path="/coordinator/ambulance" element={<RequireRole role="coordinator"><CoordinatorScreen /></RequireRole>} />
                 <Route path="/coordinator/patient" element={<RequireRole role="coordinator"><CoordinatorScreen /></RequireRole>} />
 <Route path="/coordinator/training" element={<RequireRole role="coordinator"><CoordinatorTrainingScreen /></RequireRole>} />
 <Route path="/coordinator/psychotherapy" element={<RequireRole role="coordinator"><CoordinatorPsychotherapyScreen /></RequireRole>} />

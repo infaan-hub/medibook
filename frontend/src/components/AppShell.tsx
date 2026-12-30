@@ -50,6 +50,7 @@ import {
   GraduationCap,
   Brain,
   Baby,
+  Ambulance,
 } from "lucide-react";
 
 const DESKTOP_BP = 1200;
@@ -94,6 +95,7 @@ export function navItemsFor(user: User | null): NavItem[] {
       { to: "/coordinator/doctors", label: "Doctors", labelKey: "nav.doctors", icon: <Stethoscope size={20} /> },
       { to: "/coordinator/appointment", label: "Appointments", labelKey: "nav.appointments", icon: <Calendar size={20} /> },
       { to: "/coordinator/emergency", label: "Emergency", labelKey: "nav.emergency", icon: <Siren size={20} /> },
+      { to: "/coordinator/ambulance", label: "Ambulance", labelKey: "nav.ambulance", icon: <Ambulance size={20} /> },
       { to: "/coordinator/patient", label: "Patients", labelKey: "nav.patients", icon: <UsersIcon size={20} /> },
       { to: "/coordinator/training", label: "Training", labelKey: "nav.training", icon: <GraduationCap size={20} /> },
       { to: "/coordinator/psychotherapy", label: "Psychotherapy", labelKey: "nav.psychotherapy", icon: <Brain size={20} /> },
@@ -149,6 +151,7 @@ export function bottomNavItemsFor(user: User | null): NavItem[] {
       { to: "/coordinator/doctors", label: "Doctors", labelKey: "nav.doctors", icon: <Stethoscope size={20} /> },
       { to: "/coordinator/appointment", label: "Appointments", labelKey: "nav.appointments", icon: <Calendar size={20} /> },
       { to: "/coordinator/emergency", label: "Emergency", labelKey: "nav.emergency", icon: <Siren size={20} /> },
+      { to: "/coordinator/ambulance", label: "Ambulance", labelKey: "nav.ambulance", icon: <Ambulance size={20} /> },
       { to: "/coordinator/patient", label: "Patients", labelKey: "nav.patients", icon: <UsersIcon size={20} /> },
     ];
   }

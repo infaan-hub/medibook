@@ -61,6 +61,17 @@ enum AppointmentType {
   HOME_SERVICE
 }
 
+/// Fast-track ambulance dispatch lifecycle (Phase 1: request + coordinator dispatch).
+enum AmbulanceRequestStatus {
+  requested
+  dispatched
+  en_route
+  arrived
+  transporting
+  completed
+  cancelled
+}
+
 /// Lifecycle of a lab order (phase 3): ordered → in_progress → resulted,
 /// with cancelled as the bail-out at any point before a result is entered.
 enum LabOrderStatus {
@@ -141,6 +152,7 @@ model User {
   psychotherapy_requests PsychotherapyRequest[] @relation("PsychotherapyRequests")
   rch_requests           RchRequest[]           @relation("RchRequests")
   physiotherapy_requests PhysiotherapyRequest[] @relation("PhysiotherapyRequests")
+  ambulance_requests     AmbulanceRequest[]     @relation("AmbulancePatientRequests")
   treatments             MedicalTreatment[]
   health_records         HealthRecord[]
   prescriptions          Prescription[]
@@ -1397,4 +1409,35 @@ model PhysiotherapyAppointment {
 
   @@index([child_id, appointment_date])
   @@map("physiotherapy_appointment")
+}
+
+/// Fast-track ambulance dispatch request (Phase 1).
+/// Transport/dispatch is separate from clinical Appointment rows; link later if needed.
+model AmbulanceRequest {
+  id               Int                    @id @default(autoincrement())
+  emergency_type   String                 @db.VarChar(40)
+  notes            String                 @default("")
+  patient_count    Int                    @default(1)
+  contact_phone    String                 @default("") @db.VarChar(16)
+  pickup_latitude  Float
+  pickup_longitude Float
+  pickup_address   String                 @default("")
+  status           AmbulanceRequestStatus @default(requested)
+  requested_at     DateTime               @default(now())
+  dispatched_at    DateTime?
+  arrived_at       DateTime?
+  completed_at     DateTime?
+  cancelled_reason String                 @default("")
+  assigned_unit    String                 @default("") @db.VarChar(120)
+  assigned_phone   String                 @default("") @db.VarChar(16)
+  eta_minutes      Int?
+  created_at       DateTime               @default(now())
+  updated_at       DateTime               @updatedAt
+  patient          User                   @relation("AmbulancePatientRequests", fields: [patient_id], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  patient_id       Int                    @map("patient_id")
+
+  @@index([patient_id])
+  @@index([status])
+  @@index([created_at])
+  @@map("ambulance_request")
 }
