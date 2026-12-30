@@ -2,6 +2,7 @@
 import { parse } from "@/validators/base";
 import { ambulanceCreateSchema, ambulanceUpdateSchema } from "@/validators/ambulance";
 import * as repo from "@/repositories/ambulance.repository";
+import * as units from "@/repositories/ambulance-unit.repository";
 import { prisma } from "@/lib/db";
 import { notify, broadcastAmbulanceEvent } from "@/lib/notify";
 import type { AuthUser } from "@/lib/auth";
@@ -128,6 +129,25 @@ export async function updateAmbulanceRequest(user: AuthUser, id: number, body: u
   if (data.assigned_phone !== undefined) patch.assigned_phone = normalizePhone(data.assigned_phone);
   if (data.eta_minutes !== undefined) patch.eta_minutes = data.eta_minutes;
   if (data.cancelled_reason !== undefined) patch.cancelled_reason = data.cancelled_reason.trim();
+  if (data.unit_id !== undefined) {
+    if (data.unit_id === null) {
+      patch.unit_id = null;
+    } else {
+      const unit = await units.findAmbulanceUnitById(data.unit_id);
+      if (!unit) throw badRequest("Selected ambulance unit was not found.");
+      patch.unit_id = unit.id;
+      if (!patch.assigned_unit) patch.assigned_unit = [unit.name, unit.plate_number].filter(Boolean).join(" - ");
+      if (!patch.assigned_phone) patch.assigned_phone = unit.phone || "";
+      // mark unit unavailable when dispatched
+      if ((data.status ?? row.status) === "dispatched" || data.status === "en_route") {
+        await prisma.ambulanceUnit.update({ where: { id: unit.id }, data: { is_available: false } }).catch(() => {});
+      }
+    }
+  }
+  // release unit when completed/cancelled
+  if ((data.status === "completed" || data.status === "cancelled") && (row as any).unit_id) {
+    await prisma.ambulanceUnit.update({ where: { id: (row as any).unit_id }, data: { is_available: true } }).catch(() => {});
+  }
 
   const now = new Date();
   if (data.status === "dispatched") patch.dispatched_at = row.dispatched_at ?? now;

@@ -86,6 +86,7 @@ export function navItemsFor(user: User | null): NavItem[] {
       { to: "/admin/rch", label: "RCH Service", labelKey: "nav.rchService", icon: <Baby size={20} /> },
       { to: "/admin/physiotherapy", label: "Physiotherapy", labelKey: "nav.physiotherapy", icon: <Activity size={20} /> },
       { to: "/notifications", label: "Notifications", labelKey: "nav.notifications", icon: <Bell size={20} /> },
+      { to: "/admin/ambulance-units", label: "Ambulance units", labelKey: "nav.ambulanceUnits", icon: <Ambulance size={20} /> },
       { to: "/admin/audit", label: "Audit log", labelKey: "nav.auditLog", icon: <Activity size={20} /> },
     ];
   }
@@ -141,6 +142,7 @@ export function bottomNavItemsFor(user: User | null): NavItem[] {
       { to: "/admin", label: "Overview", labelKey: "nav.overview", icon: <LayoutDashboard size={20} /> },
       { to: "/admin/users", label: "Users", labelKey: "nav.users", icon: <UsersIcon size={20} /> },
       { to: "/admin/doctors", label: "Doctors", labelKey: "nav.doctors", icon: <Stethoscope size={20} /> },
+      { to: "/admin/ambulance-units", label: "Ambulance units", labelKey: "nav.ambulanceUnits", icon: <Ambulance size={20} /> },
       { to: "/admin/audit", label: "Audit log", labelKey: "nav.auditLog", icon: <Activity size={20} /> },
       { to: "/profile", label: "Profile", labelKey: "nav.profile", icon: <UserIcon size={20} /> },
     ];

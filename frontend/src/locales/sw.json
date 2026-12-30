@@ -25,6 +25,7 @@
     "homeService": "Huduma ya Nyumbani",
     "emergency": "Dharura",
     "ambulance": "Ambulensi",
+    "ambulanceUnits": "Vifaa vya ambulensi",
     "training": "Mafunzo",
     "psychotherapy": "Huduma ya Saikolojia",
     "psychologyService": "Huduma ya Saikolojia",
@@ -1129,6 +1130,9 @@
     "unitPlaceholder": "Gari / dereva / jina",
     "driverPhonePlaceholder": "Simu ya dereva",
     "etaPlaceholder": "Muda (dak)",
+    "selectUnit": "Chagua gari la ambulensi",
+    "unavailable": "haipatikani",
+    "avgDispatch": "wastani wa kutuma dk {{minutes}}",
     "filter": {
       "active": "Hai",
       "requested": "Imeombwa",

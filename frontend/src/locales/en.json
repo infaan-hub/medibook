@@ -25,6 +25,7 @@
     "homeService": "Home Service",
     "emergency": "Emergency",
     "ambulance": "Ambulance",
+    "ambulanceUnits": "Ambulance units",
     "training": "Training",
     "psychotherapy": "Psychotherapy",
     "psychologyService": "Psychology service",
@@ -1129,6 +1130,9 @@
     "unitPlaceholder": "Unit / vehicle / driver name",
     "driverPhonePlaceholder": "Driver phone",
     "etaPlaceholder": "ETA (min)",
+    "selectUnit": "Select ambulance unit",
+    "unavailable": "unavailable",
+    "avgDispatch": "avg dispatch {{minutes}} min",
     "filter": {
       "active": "Active",
       "requested": "Requested",

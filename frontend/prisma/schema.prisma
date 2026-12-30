@@ -1411,7 +1411,7 @@ model PhysiotherapyAppointment {
   @@map("physiotherapy_appointment")
 }
 
-/// Fast-track ambulance dispatch request (Phase 1).
+/// Fast-track ambulance dispatch request (Phase 1+2b).
 /// Transport/dispatch is separate from clinical Appointment rows; link later if needed.
 model AmbulanceRequest {
   id               Int                    @id @default(autoincrement())
@@ -1435,9 +1435,33 @@ model AmbulanceRequest {
   updated_at       DateTime               @updatedAt
   patient          User                   @relation("AmbulancePatientRequests", fields: [patient_id], references: [id], onDelete: Cascade, onUpdate: Cascade)
   patient_id       Int                    @map("patient_id")
+  unit             AmbulanceUnit?         @relation(fields: [unit_id], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  unit_id          Int?                   @map("unit_id")
 
   @@index([patient_id])
   @@index([status])
   @@index([created_at])
+  @@index([unit_id])
   @@map("ambulance_request")
+}
+
+/// Admin-managed ambulance unit/driver registry (Phase 2b).
+model AmbulanceUnit {
+  id           Int                @id @default(autoincrement())
+  name         String             @db.VarChar(120)
+  plate_number String             @default("") @db.VarChar(40)
+  driver_name  String             @default("") @db.VarChar(120)
+  phone        String             @default("") @db.VarChar(16)
+  unit_type    String             @default("basic") @db.VarChar(30)
+  base_name    String             @default("") @db.VarChar(120)
+  latitude     Float?
+  longitude    Float?
+  is_active    Boolean            @default(true)
+  is_available Boolean            @default(true)
+  created_at   DateTime           @default(now())
+  updated_at   DateTime           @updatedAt
+  requests     AmbulanceRequest[]
+
+  @@index([is_active, is_available])
+  @@map("ambulance_unit")
 }

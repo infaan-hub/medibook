@@ -24,4 +24,5 @@ export const ambulanceUpdateSchema = z.object({
   assigned_phone: z.string().max(16).optional(),
   eta_minutes: z.coerce.number().int().min(0).max(600).nullable().optional(),
   cancelled_reason: z.string().max(500).optional(),
+  unit_id: z.coerce.number().int().positive().nullable().optional(),
 }).passthrough();

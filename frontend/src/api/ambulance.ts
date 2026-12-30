@@ -17,6 +17,21 @@ export interface AmbulanceUpdatePayload {
   assigned_phone?: string;
   eta_minutes?: number | null;
   cancelled_reason?: string;
+  unit_id?: number | null;
+}
+
+export interface AmbulanceUnit {
+  id: number;
+  name: string;
+  plate_number: string;
+  driver_name: string;
+  phone: string;
+  unit_type: string;
+  base_name: string;
+  latitude: number | null;
+  longitude: number | null;
+  is_active: boolean;
+  is_available: boolean;
 }
 
 export function listAmbulanceRequests(): Promise<Envelope<AmbulanceRequest[]>> {
@@ -38,4 +53,15 @@ export function updateAmbulanceRequest(
   payload: AmbulanceUpdatePayload
 ): Promise<Envelope<AmbulanceRequest>> {
   return apiPatch<AmbulanceRequest>(`/ambulance/${id}/`, payload);
+}
+export function listAmbulanceUnits(onlyAvailable = false): Promise<Envelope<AmbulanceUnit[]>> {
+  return apiGet<AmbulanceUnit[]>(`/ambulance/units/${onlyAvailable ? "?available=1" : ""}`);
+}
+
+export function createAmbulanceUnit(payload: Partial<AmbulanceUnit> & { name: string }): Promise<Envelope<AmbulanceUnit>> {
+  return apiPost<AmbulanceUnit>("/ambulance/units/", payload);
+}
+
+export function updateAmbulanceUnit(id: number, payload: Partial<AmbulanceUnit>): Promise<Envelope<AmbulanceUnit>> {
+  return apiPatch<AmbulanceUnit>(`/ambulance/units/${id}/`, payload);
 }

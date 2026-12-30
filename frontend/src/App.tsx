@@ -163,6 +163,7 @@ const VisitHistoryPage = lazyWithRetry(() => import("./screens/visit-history").t
 const PatientEmergencyScreen = lazyWithRetry(() => import("./screens/emergency").then((m) => ({ default: m.PatientEmergencyScreen })));
 const DoctorEmergencyScreen = lazyWithRetry(() => import("./screens/emergency").then((m) => ({ default: m.DoctorEmergencyScreen })));
 const PatientAmbulanceScreen = lazyWithRetry(() => import("./screens/ambulance").then((m) => ({ default: m.PatientAmbulanceScreen })));
+const AdminAmbulanceUnitsScreen = lazyWithRetry(() => import("./screens/admin-ambulance").then((m) => ({ default: m.AdminAmbulanceUnitsScreen })));
 const DoctorHealthTipsScreen = lazyWithRetry(() => import("./screens/doctor-health-tips").then((m) => ({ default: m.DoctorHealthTipsScreen })));
 
 function PageFallback() {
@@ -421,6 +422,7 @@ export default function App() {
                 <Route path="/admin/doctors/:id" element={<RequireRole role="admin"><AdminDoctorDetailScreen /></RequireRole>} />
                 <Route path="/admin/users/new" element={<RequireRole role="admin"><AdminCreateUserScreen /></RequireRole>} />
                 <Route path="/admin/doctors/new" element={<RequireRole role="admin"><AdminCreateDoctorScreen /></RequireRole>} />
+                <Route path="/admin/ambulance-units" element={<RequireRole role="admin"><AdminAmbulanceUnitsScreen /></RequireRole>} />
                 <Route path="/admin/audit" element={<RequireRole role="admin"><AdminAuditScreen /></RequireRole>} />
                 <Route path="/admin/training" element={<RequireRole role="admin"><AdminTrainingScreen /></RequireRole>} />
                 <Route path="/admin/psychotherapy" element={<RequireRole role="admin"><AdminPsychotherapyScreen /></RequireRole>} />
