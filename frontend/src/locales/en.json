@@ -1103,6 +1103,7 @@
     "useMyLocation": "Use my location",
     "locationUpdated": "Location updated",
     "locationCaptured": "Location captured.",
+    "locationConfirmed": "Pickup location confirmed and shared for dispatch.",
     "locationFailed": "Could not read your location.",
     "locationRequired": "Please capture your pickup location before requesting an ambulance.",
     "notes": "Notes (optional)",

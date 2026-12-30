@@ -5,7 +5,7 @@ import type { AmbulanceRequest } from "../api/types";
 import { Button, Card, EmptyState, ErrorState, Skeleton } from "../components/ui";
 import { useToast, useSession } from "../state/app-context";
 import { captureFix, directionsUrl, LocationError } from "../lib/location";
-import { nearestAreaName } from "../lib/zanzibar";
+import { nearestAreaName, searchZanzibarAreas, type ZanzibarArea } from "../lib/zanzibar";
 import { formatDateTime as intlDateTime } from "../lib/intl";
 import { useRealtimeSync } from "../realtime/socket";
 import { Ambulance, Phone, MapPin, Clock3, AlertTriangle, CheckCircle2, XCircle, Navigation } from "lucide-react";
@@ -49,6 +49,8 @@ export function PatientAmbulanceScreen() {
   const [locating, setLocating] = useState(false);
   const [pickup, setPickup] = useState<{ latitude: number; longitude: number } | null>(null);
   const [pickupAddress, setPickupAddress] = useState("");
+  const [pickupSuggestions, setPickupSuggestions] = useState<ZanzibarArea[]>([]);
+  const [showPickupSuggestions, setShowPickupSuggestions] = useState(false);
   const [emergencyType, setEmergencyType] = useState<string>("accident");
   const [notes, setNotes] = useState("");
   const [patientCount, setPatientCount] = useState(1);
@@ -81,13 +83,33 @@ export function PatientAmbulanceScreen() {
       const fix = await captureFix();
       setPickup({ latitude: fix.latitude, longitude: fix.longitude });
       const area = nearestAreaName(fix);
-      if (area && !pickupAddress) setPickupAddress(area);
+      if (area) setPickupAddress(area);
+      setPickupSuggestions([]);
+      setShowPickupSuggestions(false);
       notify("success", t("ambulance.locationCaptured"));
     } catch (e) {
       notify("error", e instanceof LocationError ? e.message : t("ambulance.locationFailed"));
     } finally {
       setLocating(false);
     }
+  }
+
+  function onPickupAddressChange(value: string) {
+    setPickupAddress(value);
+    const matches = searchZanzibarAreas(value, 6);
+    setPickupSuggestions(matches);
+    setShowPickupSuggestions(matches.length > 0);
+    // typing manually invalidates the previously selected/captured coordinates
+    // unless the text still exactly matches the selected place (handled on select)
+    setPickup(null);
+  }
+
+  function selectPickupSuggestion(area: ZanzibarArea) {
+    const label = `${area.name}, ${area.district}`;
+    setPickupAddress(label);
+    setPickup({ latitude: area.latitude, longitude: area.longitude });
+    setPickupSuggestions([]);
+    setShowPickupSuggestions(false);
   }
 
   async function submit(e: FormEvent) {
@@ -217,17 +239,50 @@ export function PatientAmbulanceScreen() {
                 <input className="input ambulance__input" value={contactPhone} onChange={(e) => setContactPhone(e.target.value)} placeholder={t("ambulance.contactPhonePlaceholder")} />
               </label>
 
-              <label className="form__label ambulance__field">
+              <label className="form__label ambulance__field ambulance__field--pickup">
                 <span className="ambulance__label">{t("ambulance.pickupAddress")}</span>
-                <input className="input ambulance__input" value={pickupAddress} onChange={(e) => setPickupAddress(e.target.value)} placeholder={t("ambulance.pickupPlaceholder")} />
+                <div className="ambulance__pickup-wrap">
+                  <input
+                    className="input ambulance__input"
+                    value={pickupAddress}
+                    onChange={(e) => onPickupAddressChange(e.target.value)}
+                    onFocus={() => { if (pickupSuggestions.length > 0) setShowPickupSuggestions(true); }}
+                    onBlur={() => { window.setTimeout(() => setShowPickupSuggestions(false), 120); }}
+                    placeholder={t("ambulance.pickupPlaceholder")}
+                    autoComplete="off"
+                  />
+                  {showPickupSuggestions && pickupSuggestions.length > 0 && (
+                    <div className="ambulance__suggestions" role="listbox">
+                      {pickupSuggestions.map((area) => (
+                        <button
+                          key={`${area.name}-${area.latitude}-${area.longitude}`}
+                          type="button"
+                          className="ambulance__suggestion"
+                          onMouseDown={(e) => e.preventDefault()}
+                          onClick={() => selectPickupSuggestion(area)}
+                        >
+                          <MapPin size={14} />
+                          <span className="ambulance__suggestion-main">
+                            <strong>{area.name}</strong>
+                            <small>{area.district}, {area.region}</small>
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </label>
             </div>
 
             <div className={`ambulance__location-box${pickup ? " is-ready" : ""}`}>
               <div className="ambulance__location-box-top">
                 <div>
-                  <strong><MapPin size={15} /> {t("ambulance.useMyLocation")}</strong>
-                  <p className="muted" style={{ margin: "4px 0 0" }}>{pickup ? `${pickup.latitude.toFixed(5)}, ${pickup.longitude.toFixed(5)}` : t("ambulance.locationRequired")}</p>
+                  <strong><MapPin size={15} /> {pickup ? (pickupAddress || nearestAreaName(pickup) || t("ambulance.locationUpdated")) : t("ambulance.useMyLocation")}</strong>
+                  <p className="muted" style={{ margin: "4px 0 0" }}>
+                    {pickup
+                      ? (pickupAddress ? t("ambulance.locationConfirmed") : t("ambulance.locationCaptured"))
+                      : t("ambulance.locationRequired")}
+                  </p>
                 </div>
                 <Button type="button" variant={pickup ? "secondary" : "primary"} onClick={() => void useMyLocation()} loading={locating}>
                   <MapPin size={15} /> {pickup ? t("ambulance.locationUpdated") : t("ambulance.useMyLocation")}

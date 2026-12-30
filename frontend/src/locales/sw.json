@@ -1103,6 +1103,7 @@
     "useMyLocation": "Tumia eneo langu",
     "locationUpdated": "Eneo limesasishwa",
     "locationCaptured": "Eneo limepatikana.",
+    "locationConfirmed": "Eneo la kuchukuliwa limethibitishwa na kushirikiwa kwa usafirishaji.",
     "locationFailed": "Imeshindikana kupata eneo lako.",
     "locationRequired": "Tafadhali chukua eneo lako kabla ya kuomba ambulensi.",
     "notes": "Maelezo (hiari)",
