@@ -152,26 +152,9 @@ export async function checkLoginCredentials(body: unknown): Promise<void> {
 export async function login(body: unknown): Promise<LoginResult> {
   const input = parse(loginSchema, body) as LoginInput;
   const user = await authenticateLogin(input);
-  // Doctors sign in to the doctor section with username + password only: no
-  // one-time code is issued, so the login screen never shows them the OTP step.
-  if (user.role === "doctor") {
-    return { otpRequired: false, user, pair: await issuePair(user.id) };
-  }
-  // The login screen has no session, so the authenticated subscription-sync
-  // endpoint cannot run before the code goes out. The password request itself
-  // carries the requesting browser's subscription; store it BEFORE notify()
-  // so the web-push leg has this device to deliver to. Only reachable with a
-  // CORRECT password, and a malformed payload never blocks the login.
-  await registerLoginPush(user, (input as { push?: unknown }).push);
-  const { challenge, emailSent, pushSent } = await issueLoginOtp(user);
-  return {
-    otpRequired: true,
-    challenge,
-    expiresInSeconds: LOGIN_OTP_TTL_MS / 1000,
-    emailSent,
-    emailHint: emailSent ? maskEmail(user.email) : null,
-    pushSent,
-  };
+  // OTP login step paused by product decision for now: sign in directly after
+  // password verification. (Re-enable by restoring the OTP challenge flow.)
+  return { otpRequired: false, user, pair: await issuePair(user.id) };
 }
 
 /** Best-effort registration of the browser that is signing in right now. */
