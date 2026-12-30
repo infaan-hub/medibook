@@ -1,4 +1,4 @@
-﻿-- CreateTable
+-- CreateTable
 CREATE TABLE "ambulance_unit" (
     "id" SERIAL NOT NULL,
     "name" VARCHAR(120) NOT NULL,

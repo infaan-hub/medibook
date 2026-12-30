@@ -1,4 +1,4 @@
-﻿-- CreateEnum
+-- CreateEnum
 CREATE TYPE "AmbulanceRequestStatus" AS ENUM ('requested', 'dispatched', 'en_route', 'arrived', 'transporting', 'completed', 'cancelled');
 
 -- CreateTable
