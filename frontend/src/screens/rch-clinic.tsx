@@ -19,6 +19,7 @@ import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft, ChevronRight, Search, UserPlus } from "lucide-react";
 import { apiGet } from "../api/client";
+import { fetchRchCard } from "../api/reports";
 import { getCoordinatorDoctors } from "../api/coordinator";
 import { Card, EmptyState, ErrorState, Skeleton } from "../components/ui";
 import { useSession } from "../state/app-context";
@@ -595,6 +596,64 @@ export function RchClinicAncScreen({
           onChanged={() => void load(true)}
         />
       </Card>
+    </div>
+  );
+}
+
+
+export function RchClinicCardScreen({ basePath, directRecord }: { basePath: string; directRecord?: boolean }) {
+  const { t } = useTranslation();
+  const params = useParams();
+  const requestId = Number(params.id);
+  const [url, setUrl] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let objectUrl: string | null = null;
+    if (!Number.isInteger(requestId) || requestId <= 0) {
+      setError(t("rch.recordLoadError"));
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    setError("");
+    fetchRchCard(requestId)
+      .then(({ blob }) => {
+        objectUrl = URL.createObjectURL(blob);
+        setUrl(objectUrl);
+      })
+      .catch((e: any) => setError(e?.message || t("rch.cardOpenError")))
+      .finally(() => setLoading(false));
+    return () => {
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [requestId, t]);
+
+  const detailPath = directRecord ? `${basePath}/${requestId}` : `${basePath}/clinic/${requestId}`;
+  if (!Number.isInteger(requestId) || requestId <= 0) return <Navigate to={basePath} replace />;
+
+  return (
+    <div className="page admin-form-page">
+      <div className="doctor-page-header">
+        <div>
+          <p className="doctor-eyebrow">{t("rch.eyebrow")}</p>
+          <h1>{t("rch.viewCard")}</h1>
+          <p>{t("rch.caseNumber", { id: requestId })}</p>
+        </div>
+        <div className="doctor-header-actions">
+          <Link to={detailPath} className="page-back">
+            <ArrowLeft size={16} /> {t("common.back", { defaultValue: "Back" })}
+          </Link>
+        </div>
+      </div>
+      {loading && <Skeleton lines={8} />}
+      {error && <ErrorState message={error} onRetry={() => window.location.reload()} />}
+      {url && (
+        <Card className="admin-table-card">
+          <iframe src={url} title={t("rch.viewCard")} style={{ width: "100%", minHeight: "80vh", border: "none", borderRadius: 8 }} />
+        </Card>
+      )}
     </div>
   );
 }

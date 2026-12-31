@@ -238,3 +238,8 @@ export function downloadRchCard(requestId: number): Promise<ReportResult> {
 export function viewRchCard(requestId: number): Promise<ReportResult> {
   return view("/reports/rch/", { id: requestId }, "MediBook-Zanzibar-RCH4-Card.pdf");
 }
+
+/** Fetch the RCH4 card PDF blob (for in-page preview). */
+export function fetchRchCard(requestId: number): Promise<ReportResult & { blob: Blob }> {
+  return fetchReport("/reports/rch/", { id: requestId }, "MediBook-Zanzibar-RCH4-Card.pdf");
+}

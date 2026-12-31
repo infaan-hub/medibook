@@ -617,9 +617,15 @@ export function RchRequestCard({
         )}
         {r.status !== "pending" && (
           <>
-            <Button variant="secondary" onClick={() => void viewCard()}>
-              <FileText size={16} /> {t("rch.viewCard")}
-            </Button>
+            {sectionsBase ? (
+              <Link to={`${sectionsBase}/card`} className="btn btn--secondary">
+                <FileText size={16} /> {t("rch.viewCard")}
+              </Link>
+            ) : (
+              <Button variant="secondary" onClick={() => void viewCard()}>
+                <FileText size={16} /> {t("rch.viewCard")}
+              </Button>
+            )}
             <Button variant="secondary" onClick={() => void downloadCard()}>
               <Download size={16} /> {t("rch.downloadCard")}
             </Button>
