@@ -77,7 +77,7 @@ export function AdminTrainingScreen() {
           <h1>{t("admin.training")}</h1>
           <p>{t("admin.trainingDesc")}</p>
         </div>
-        <Link to="/admin" className="admin-outline-button"><ArrowLeft size={16} /> {t("admin.backToOverview")}</Link>
+        <Link to="/admin" className="page-back"><ArrowLeft size={16} /> {t("admin.backToOverview")}</Link>
       </div>
       <Card className="admin-table-card">
         <div className="admin-table-toolbar">

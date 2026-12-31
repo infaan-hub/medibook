@@ -496,7 +496,7 @@ export function BookingScreen() {
   if (openAppointment) {
     return (
       <div className="page">
-        <Link to={isHomeService ? `/home-visit/doctors/${id}` : `/doctors/${id}`}><ArrowLeft size={16} /> {t("booking.backToDoctor")}</Link>
+        <Link to={isHomeService ? `/home-visit/doctors/${id}` : `/doctors/${id}`} className="page-back"><ArrowLeft size={16} /> {t("booking.backToDoctor")}</Link>
         <Card className="card--fit">
           <h1 className="page__title">{isHomeService ? t("booking.bookHomeVisit") : t("booking.title")}</h1>
           <p className="page__subtitle">
@@ -529,7 +529,7 @@ export function BookingScreen() {
 
   return (
     <div className="page">
-      <Link to={isHomeService ? `/home-visit/doctors/${id}` : `/doctors/${id}`}><ArrowLeft size={16} /> {t("booking.backToDoctor")}</Link>
+      <Link to={isHomeService ? `/home-visit/doctors/${id}` : `/doctors/${id}`} className="page-back"><ArrowLeft size={16} /> {t("booking.backToDoctor")}</Link>
 
       <Card className="card--fit">
         <h1 className="page__title">{isHomeService ? t("booking.bookHomeVisit") : t("booking.title")}</h1>
@@ -1085,7 +1085,7 @@ export function RescheduleScreen() {
   if (!canReschedule) {
     return (
       <div className="page">
-        <Link to={`/appointments/${id}`}><ArrowLeft size={16} /> {t("appointments.backToAppointment")}</Link>
+        <Link to={`/appointments/${id}`} className="page-back"><ArrowLeft size={16} /> {t("appointments.backToAppointment")}</Link>
         <Card className="card--fit">
           <EmptyState title={t("appointments.cannotReschedule")} description={t("appointments.cannotRescheduleDesc")} />
         </Card>
@@ -1095,7 +1095,7 @@ export function RescheduleScreen() {
 
   return (
     <div className="page">
-      <Link to={`/appointments/${id}`}><ArrowLeft size={16} /> {t("appointments.backToAppointment")}</Link>
+      <Link to={`/appointments/${id}`} className="page-back"><ArrowLeft size={16} /> {t("appointments.backToAppointment")}</Link>
 
       <Card className="card--fit">
         <h1 className="page__title">{t("appointments.rescheduleTitle")}</h1>
@@ -1498,7 +1498,7 @@ export function AppointmentDetailScreen() {
 
   return (
     <div className="page">
-      <Link to={isDoctor ? "/doctor/appointments" : "/appointments"}><ArrowLeft size={16} /> {t("appointments.back")}</Link>
+      <Link to={isDoctor ? "/doctor/appointments" : "/appointments"} className="page-back"><ArrowLeft size={16} /> {t("appointments.back")}</Link>
 
       <Card>
         <div className="appt-detail__header">

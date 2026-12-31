@@ -21,6 +21,7 @@ import {
   Leaf,
   Newspaper,
   type LucideIcon,
+  ArrowLeft,
 } from "lucide-react";
 
 const CATEGORIES = [
@@ -308,7 +309,7 @@ export function BlogArticlePage() {
 
   return (
     <div className="page blog-article">
-      <Link to="/blog" className="btn btn--ghost blog-article__back">
+      <Link to="/blog" className="page-back">
         <ChevronLeft size={16} /> {t("blog.backToList")}
       </Link>
 

@@ -289,7 +289,7 @@ export function RchClinicDetailScreen({
           <p>{t("rch.clinicDetailDesc")}</p>
         </div>
         <div className="doctor-header-actions">
-          <Link to={basePath} className="doctor-outline-button">
+          <Link to={basePath} className="page-back">
             <ArrowLeft size={16} /> {t("rch.backToClinic")}
           </Link>
         </div>
@@ -376,7 +376,7 @@ export function RchClinicRecordDetailsScreen({
           <p>{rchPatientName(request)}</p>
         </div>
         <div className="doctor-header-actions">
-          <Link to={recordBaseOf(basePath, request.id, directRecord)} className="doctor-outline-button">
+          <Link to={recordBaseOf(basePath, request.id, directRecord)} className="page-back">
             <ArrowLeft size={16} /> {t("rch.backToRecord")}
           </Link>
         </div>
@@ -480,7 +480,7 @@ export function RchClinicSectionScreen({
           <p>{rchPatientName(request)}</p>
         </div>
         <div className="doctor-header-actions">
-          <Link to={recordBaseOf(basePath, request.id, directRecord)} className="doctor-outline-button">
+          <Link to={recordBaseOf(basePath, request.id, directRecord)} className="page-back">
             <ArrowLeft size={16} /> {t("rch.backToRecord")}
           </Link>
         </div>
@@ -581,7 +581,7 @@ export function RchClinicAncScreen({
           <p>{rchPatientName(request)}</p>
         </div>
         <div className="doctor-header-actions">
-          <Link to={recordBaseOf(basePath, request.id, directRecord)} className="doctor-outline-button">
+          <Link to={recordBaseOf(basePath, request.id, directRecord)} className="page-back">
             <ArrowLeft size={16} /> {t("rch.backToRecord")}
           </Link>
         </div>

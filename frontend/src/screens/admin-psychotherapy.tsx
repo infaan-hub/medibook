@@ -81,7 +81,7 @@ export function AdminPsychotherapyScreen() {
           <h1>{t("admin.psychologyService")}</h1>
           <p>{t("admin.psychologyServiceDesc")}</p>
         </div>
-        <Link to="/admin" className="admin-outline-button"><ArrowLeft size={16} /> {t("admin.backToOverview")}</Link>
+        <Link to="/admin" className="page-back"><ArrowLeft size={16} /> {t("admin.backToOverview")}</Link>
       </div>
       <Card className="admin-table-card">
         <div className="admin-table-toolbar">

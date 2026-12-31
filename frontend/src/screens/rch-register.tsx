@@ -379,7 +379,7 @@ export function RchRegisterScreen() {
           <p>{t("rch.wizard.subtitle")}</p>
         </div>
         <div className="doctor-header-actions">
-          <Link to="/rch" className="doctor-outline-button">
+          <Link to="/rch" className="page-back">
             <ArrowLeft size={16} /> {t("rch.backToRch")}
           </Link>
         </div>

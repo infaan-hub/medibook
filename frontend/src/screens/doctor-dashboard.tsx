@@ -930,7 +930,7 @@ export function DoctorAppointmentsScreen() {
 
   return (
     <div className="page">
-      <Link to="/doctor/dashboard"><ArrowLeft size={16} /> {t("nav.dashboard")}</Link>
+      <Link to="/doctor/dashboard" className="page-back"><ArrowLeft size={16} /> {t("common.back", { defaultValue: "Back" })}</Link>
       <h1 className="page__title">{isHomeVisitPage ? t("nav.homeService") : t("nav.appointments")}</h1>
 
       {/* Tabs */}

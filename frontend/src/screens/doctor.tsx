@@ -72,7 +72,7 @@ export function DoctorProfileScreen() {
   const specialties = (doctor.specialties ?? []).map((s) => localizeSpecialty(s, i18n.language));
   return (
     <div className="page">
-      <Link to={isHomeVisit ? "/home-visit/doctor" : "/doctors"}><ArrowLeft size={16} /> {isHomeVisit ? t("doctor.backToHomeDoctors") : t("doctor.backToDoctors")}</Link>
+      <Link to={isHomeVisit ? "/home-visit/doctor" : "/doctors"} className="page-back"><ArrowLeft size={16} /> {isHomeVisit ? t("doctor.backToHomeDoctors") : t("doctor.backToDoctors")}</Link>
       <Card className="card--fit">
         <DoctorImage
           src={doctor.profile_image}
@@ -405,7 +405,7 @@ export function DoctorPersonalScreen() {
   if (!profile) return <div className="page"><Skeleton lines={6} /></div>;
   return (
     <div className="page">
-      <Link to="/doctor/dashboard"><ArrowLeft size={16} /> {t("nav.dashboard")}</Link>
+      <Link to="/doctor/dashboard" className="page-back"><ArrowLeft size={16} /> {t("common.back", { defaultValue: "Back" })}</Link>
       <h1 className="page__title">{t("doctor.myCard")}</h1>
       <p className="page__subtitle">{t("doctor.cardSubtitle")}</p>
       {/* First-login setup routed this doctor here to complete step 4 — hand
@@ -413,8 +413,8 @@ export function DoctorPersonalScreen() {
           the guard only allows this page until setup is finished). */}
       {user && doctorOnboardingIncomplete(user) && (
         <p className="onboarding__return">
-          <Link to="/doctor/onboarding" className="btn btn--secondary">
-            {t("doctor.backToSetup")}
+          <Link to="/doctor/onboarding" className="page-back">
+            <ArrowLeft size={16} /> {t("doctor.backToSetup")}
           </Link>
         </p>
       )}
@@ -784,7 +784,7 @@ export function DoctorAvailabilityScreen() {
 
   return (
     <div className="page">
-      <Link to="/doctor/dashboard"><ArrowLeft size={16} /> {t("nav.dashboard")}</Link>
+      <Link to="/doctor/dashboard" className="page-back"><ArrowLeft size={16} /> {t("common.back", { defaultValue: "Back" })}</Link>
       <h1 className="page__title">{t("nav.availability")}</h1>
       <p className="page__subtitle">{t("doctor.availabilitySubtitle")}</p>
 

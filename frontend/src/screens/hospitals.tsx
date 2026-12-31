@@ -12,7 +12,7 @@ import i18n from "../i18n";
 import { getHospital, listHospitals } from "../api/specialties";
 import type { Hospital } from "../api/types";
 import { Button, Card, EmptyState, ErrorState, Skeleton, TextField } from "../components/ui";
-import { Hospital as HospitalIcon, Phone, Search } from "lucide-react";
+import { Hospital as HospitalIcon, Phone, Search , ArrowLeft} from "lucide-react";
 
 export function HospitalListPage() {
   const { t } = useTranslation();

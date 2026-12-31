@@ -719,7 +719,7 @@ export function PhysiotherapyRegisterScreen() {
           <p>Register a child in the clinic, reusing the child's existing hospital registration.</p>
         </div>
         <div className="doctor-header-actions">
-          <Link to={staffBasePath(user?.role)} className="doctor-outline-button">
+          <Link to={staffBasePath(user?.role)} className="page-back">
             <ArrowLeft size={16} /> Back to Physiotherapy Clinic
           </Link>
         </div>
@@ -907,7 +907,7 @@ export function PhysiotherapyDetailScreen({ basePath }: { basePath: string }) {
           </p>
         </div>
         <div className="doctor-header-actions">
-          <Link to={basePath} className="doctor-outline-button">
+          <Link to={basePath} className="page-back">
             <ArrowLeft size={16} /> Back to Physiotherapy Clinic
           </Link>
         </div>
@@ -1127,7 +1127,7 @@ export function PhysiotherapyInfoScreen({
           <p>{patientName(request)}</p>
         </div>
         <div className="doctor-header-actions">
-          <Link to={readOnly ? basePath : `${basePath}/${request.id}`} className="doctor-outline-button">
+          <Link to={readOnly ? basePath : `${basePath}/${request.id}`} className="page-back">
             <ArrowLeft size={16} /> {readOnly ? "Back" : "Back to record"}
           </Link>
         </div>
@@ -1244,7 +1244,7 @@ export function PhysiotherapySubScreen({
           <p>{patientName(request)}</p>
         </div>
         <div className="doctor-header-actions">
-          <Link to={readOnly ? basePath : `${basePath}/${request.id}`} className="doctor-outline-button">
+          <Link to={readOnly ? basePath : `${basePath}/${request.id}`} className="page-back">
             <ArrowLeft size={16} /> {readOnly ? "Back" : "Back to record"}
           </Link>
         </div>

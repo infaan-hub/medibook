@@ -678,7 +678,7 @@ function PatientHistoryView({
           </p>
         </div>
         <div className="doctor-header-actions">
-          <Link to="/coordinator/patient" className="doctor-outline-button">
+          <Link to="/coordinator/patient" className="page-back">
             <ArrowLeft size={16} /> All patients
           </Link>
         </div>
@@ -692,7 +692,7 @@ function PatientHistoryView({
             icon={<UserRound size={28} />}
             title="Patient record unavailable"
             description="This patient record could not be loaded."
-            action={<Link to="/coordinator/patient" className="doctor-outline-button">Back to patients</Link>}
+            action={<Link to="/coordinator/patient" className="page-back"> <ArrowLeft size={16} /> Back to patients</Link>}
           />
         )
       ) : (

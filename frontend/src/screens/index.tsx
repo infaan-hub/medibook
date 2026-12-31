@@ -32,6 +32,7 @@ import {
   Baby,
   Activity,
   Ambulance,
+  ArrowLeft,
 } from "lucide-react";
 
 /** Radius used by the directory's "Near me" toggle (matches the API default). */
@@ -631,8 +632,8 @@ export function ListDoctorsPage() {
 
   return (
     <div className="page home-page doctors-page">
-      <Link to="/" className="home__back-link">
-        <ChevronRight size={16} style={{ transform: "rotate(180deg)" }} /> {t("common.back", { defaultValue: "Back" })}
+      <Link to="/" className="page-back">
+        <ArrowLeft size={16} /> {t("common.back", { defaultValue: "Back" })}
       </Link>
       <Card className="doctors__filters">
         <div className="field">

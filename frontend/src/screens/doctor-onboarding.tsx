@@ -631,10 +631,10 @@ export function DoctorOnboardingScreen() {
       {activeIndex > 0 && (
         <button
           type="button"
-          className="onboarding__back"
+          className="page-back"
           onClick={() => openStep(activeIndex - 1)}
         >
-          <ArrowLeft size={15} /> Back
+          <ArrowLeft size={16} /> {t("common.back", { defaultValue: "Back" })}
         </button>
       )}
     </div>

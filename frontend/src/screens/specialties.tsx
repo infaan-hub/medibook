@@ -12,7 +12,7 @@ import { getSpecialty, listSpecialties } from "../api/specialties";
 import type { Specialty } from "../api/types";
 import { Button, Card, EmptyState, ErrorState, Skeleton } from "../components/ui";
 import { localizeSpecialty } from "../lib/specialty-translations";
-import { Stethoscope, Search } from "lucide-react";
+import { Stethoscope, Search , ArrowLeft} from "lucide-react";
 
 function formatSpecialties(
   specialties: Specialty[],
