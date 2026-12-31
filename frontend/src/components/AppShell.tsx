@@ -106,7 +106,10 @@ export function navItemsFor(user: User | null): NavItem[] {
   }
   if (user?.role === "driver") {
     return [
+      { to: "/driver/dashboard", label: "Dashboard", labelKey: "nav.dashboard", icon: <LayoutDashboard size={20} /> },
+      { to: "/driver/emergency", label: "Emergency requests", labelKey: "nav.emergencyRequests", icon: <Siren size={20} /> },
       { to: "/driver/dispatches", label: "Dispatches", labelKey: "nav.driverDispatches", icon: <Ambulance size={20} /> },
+      { to: "/driver/emergency-track", label: "Ambulance history", labelKey: "nav.ambulanceHistory", icon: <Activity size={20} /> },
       { to: "/notifications", label: "Notifications", labelKey: "nav.notifications", icon: <Bell size={20} /> },
     ];
   }
@@ -165,7 +168,10 @@ export function bottomNavItemsFor(user: User | null): NavItem[] {
   }
   if (user?.role === "driver") {
     return [
+      { to: "/driver/dashboard", label: "Dashboard", labelKey: "nav.dashboard", icon: <LayoutDashboard size={20} /> },
+      { to: "/driver/emergency", label: "Emergency requests", labelKey: "nav.emergencyRequests", icon: <Siren size={20} /> },
       { to: "/driver/dispatches", label: "Dispatches", labelKey: "nav.driverDispatches", icon: <Ambulance size={20} /> },
+      { to: "/driver/emergency-track", label: "Ambulance history", labelKey: "nav.ambulanceHistory", icon: <Activity size={20} /> },
       { to: "/notifications", label: "Notifications", labelKey: "nav.notifications", icon: <Bell size={20} /> },
     ];
   }

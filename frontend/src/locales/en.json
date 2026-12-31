@@ -27,6 +27,8 @@
     "ambulance": "Ambulance",
     "ambulanceUnits": "Ambulance units",
     "driverDispatches": "Dispatches",
+    "emergencyRequests": "Emergency requests",
+    "ambulanceHistory": "Ambulance history",
     "training": "Training",
     "psychotherapy": "Psychotherapy",
     "psychologyService": "Psychology service",

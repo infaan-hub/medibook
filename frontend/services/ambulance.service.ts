@@ -77,16 +77,37 @@ export async function createAmbulanceRequest(user: AuthUser, body: unknown) {
   return row;
 }
 
-export async function listAmbulanceRequests(user: AuthUser) {
+export async function listAmbulanceRequests(user: AuthUser, scope?: string) {
   if (user.role === "patient") return repo.listAmbulanceForPatient(user.id);
   if (canManage(user)) return repo.listAmbulanceQueue();
   if (user.role === "driver") {
     const unit = await prisma.ambulanceUnit.findFirst({ where: { driver_user_id: user.id }, select: { id: true } });
+    const include = { patient: { select: { id: true, first_name: true, last_name: true, email: true, phone: true, profile_image_id: true } } } as const;
+
+    // Pool: unassigned requests waiting for coordinator to assign a driver/unit.
+    if (scope === "pool" || scope === "emergency") {
+      return prisma.ambulanceRequest.findMany({
+        where: { unit_id: null, status: "requested" },
+        orderBy: { created_at: "desc" },
+        include,
+      }) as any;
+    }
+
+    // History: all requests/assigns (for tracking).
+    if (scope === "history" || scope === "track") {
+      return prisma.ambulanceRequest.findMany({
+        orderBy: { created_at: "desc" },
+        take: 200,
+        include,
+      }) as any;
+    }
+
+    // Mine/dispatches: requests assigned to this driver's unit.
     if (!unit) return [];
     return prisma.ambulanceRequest.findMany({
       where: { unit_id: unit.id },
       orderBy: [{ status: "asc" }, { created_at: "desc" }],
-      include: { patient: { select: { id: true, first_name: true, last_name: true, email: true, phone: true, profile_image_id: true } } },
+      include,
     }) as any;
   }
   throw forbidden("You do not have access to ambulance requests.");

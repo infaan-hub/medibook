@@ -83,7 +83,7 @@ export function homeForRole(user: RoleUser): string {
   if (doctorOnboardingIncomplete(user)) return DOCTOR_ONBOARDING_PATH;
   if (user.role === "doctor") return "/doctor/dashboard";
   if (user.role === "coordinator") return "/coordinator/dashboard";
-  if (user.role === "driver") return "/driver/dispatches";
+  if (user.role === "driver") return "/driver/dashboard";
   if (user.role === "admin" && user.is_superuser) return "/admin";
   // Admin without superuser (or patient) — shared profile is always safe
   // and never loops through RequirePatient.

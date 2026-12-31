@@ -32,7 +32,9 @@ function serialize(row: any) {
 
 export const GET = handler(async ({ req }) => {
   const user = await requireAuth(req);
-  const rows = await listAmbulanceRequests(user);
+  const url = new URL(req.url);
+  const scope = url.searchParams.get("scope") || undefined;
+  const rows = await listAmbulanceRequests(user, scope);
   return ok(rows.map(serialize));
 });
 

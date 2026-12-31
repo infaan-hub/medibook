@@ -38,8 +38,8 @@ export interface AmbulanceUnit {
   driver_user_id?: number | null;
 }
 
-export function listAmbulanceRequests(): Promise<Envelope<AmbulanceRequest[]>> {
-  return apiGet<AmbulanceRequest[]>("/ambulance/");
+export function listAmbulanceRequests(scope?: string): Promise<Envelope<AmbulanceRequest[]>> {
+  return apiGet<AmbulanceRequest[]>(scope ? `/ambulance/?scope=${encodeURIComponent(scope)}` : "/ambulance/");
 }
 
 export function getAmbulanceRequest(id: number): Promise<Envelope<AmbulanceRequest>> {
