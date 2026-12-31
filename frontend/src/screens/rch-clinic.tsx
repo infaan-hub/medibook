@@ -621,7 +621,7 @@ export function RchClinicCardScreen({ basePath, directRecord }: { basePath: stri
     fetchRchCard(requestId)
       .then(({ blob }) => {
         objectUrl = URL.createObjectURL(blob);
-        setUrl(objectUrl);
+        setUrl(`${objectUrl}#toolbar=0&navpanes=0&scrollbar=1`);
       })
       .catch((e: any) => setError(e?.message || t("rch.cardOpenError")))
       .finally(() => setLoading(false));
