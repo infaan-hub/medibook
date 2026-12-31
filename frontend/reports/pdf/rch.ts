@@ -122,22 +122,6 @@ function checkMark(d: ReportDoc, x: number, y: number, size: number): void {
  */
 function drawEmblem(d: ReportDoc, x: number, y: number, size = 26): void {
   box(d, x, y, size, size, { fill: WHITE, stroke: RULE, lineWidth: 0.5 });
-  text(d, x + 1.5, y + 5, "NEMBO YA SERIKALI", {
-    size: 3.9,
-    font: "semibold",
-    color: MUTED,
-    width: size - 3,
-    align: "center",
-    lineGap: 0.3,
-  });
-  text(d, x + 1.5, y + size - 5.5, "(PLACEHOLDER)", {
-    size: 3.4,
-    font: "regular",
-    color: MUTED,
-    width: size - 3,
-    align: "center",
-    lineBreak: false,
-  });
 }
 
 function drawOfficialHeader(d: ReportDoc, data: RchReportData): void {
@@ -148,19 +132,13 @@ function drawOfficialHeader(d: ReportDoc, data: RchReportData): void {
 
   drawEmblem(d, LEFT, 10, 30);
 
-  centered(4, "JAMHURI YA MUUNGANO WA TANZANIA", {
-    size: 6.4,
-    font: "bold",
-    color: INK,
-    characterSpacing: 0.3,
-  });
   centered(11, "SERIKALI YA MAPINDUZI YA ZANZIBAR", {
     size: 5,
     font: "semibold",
     color: MUTED,
     characterSpacing: 0.2,
   });
-  centered(17, "WIZARA YA AFYA NA USTAWI WA JAMII — ZANZIBAR", {
+  centered(17, "WIZARA YA AFYA ZANZIBAR", {
     size: 5.8,
     font: "bold",
     color: INK,
@@ -177,12 +155,6 @@ function drawOfficialHeader(d: ReportDoc, data: RchReportData): void {
     font: "bold",
     color: INK,
     characterSpacing: 0.3,
-  });
-  centered(48, "RCH 4 · ANTENATAL CARE RECORD · KADI YA UCHUNGU WA MIMBA", {
-    size: 5.2,
-    font: "semibold",
-    color: INK,
-    characterSpacing: 0.2,
   });
   centered(54.5, "Jaza au weka (✓) panapohusika.  ·  Toleo 2015  ·  KADI HAIUZWI", {
     size: 4.6,
