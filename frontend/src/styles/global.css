@@ -1,4 +1,4 @@
-/* MediBook base styles + component primitives (§21, §47).
+﻿/* MediBook base styles + component primitives (Â§21, Â§47).
    Design tokens: ../design/tokens.css. Shell/prompts/splash: shell.css. */
 
 * { box-sizing: border-box; }
@@ -77,10 +77,26 @@ a { color: var(--color-primary); }
   max-width: 640px;
   margin: 0 auto;
 }
+.card__title { font-size: var(--text-lg); }
+
 @media (max-width: 599px) {
   .card--fit, .review-card { width: 100%; max-width: 100%; margin: 0; }
+  h1 { font-size: var(--text-2xl); }
+  h2 { font-size: var(--text-lg); }
+  .page { gap: var(--space-4); }
+  .card { padding: var(--space-4); }
+  .page__subtitle { font-size: var(--text-sm); }
 }
-.card__title { font-size: var(--text-lg); }
+@media (max-width: 560px) {
+  .page { gap: var(--space-4); }
+  .card { padding: var(--space-4); border-radius: 12px; }
+  .card__title { font-size: var(--text-md); }
+}
+@media (max-width: 420px) {
+  .page { gap: var(--space-3); }
+  .card { padding: 12px; border-radius: 10px; }
+  .card__title { font-size: var(--text-sm); }
+}
 
 /* ---- Buttons ---- */
 .btn {
@@ -148,7 +164,7 @@ a { color: var(--color-primary); }
 .field__hint { font-size: 11px; color: #9cb8b7; margin: 0; }
 .field__error { font-size: 11px; color: #da1e28; margin: 0; }
 
-/* ---- Badge (§9 status colours) ---- */
+/* ---- Badge (Â§9 status colours) ---- */
 .badge {
   display: inline-flex; align-items: center;
   padding: 2px var(--space-2);
@@ -166,7 +182,7 @@ a { color: var(--color-primary); }
 .badge--expired { background: var(--color-status-expired); color: #fff; }
 .badge--no-show { background: var(--color-status-no-show); color: #fff; }
 
-/* ---- Empty / Error / Skeleton (§21 states) ---- */
+/* ---- Empty / Error / Skeleton (Â§21 states) ---- */
 .empty, .error-state {
   text-align: center;
   padding: var(--space-8) var(--space-4);
@@ -265,7 +281,7 @@ a { color: var(--color-primary); }
   .splash { transition: none; }
 }
 
-/* ---- Forms (PHASE 5 — auth screens) ---- */
+/* ---- Forms (PHASE 5 â€” auth screens) ---- */
 .form { display: flex; flex-direction: column; gap: var(--space-4); }
 .form__row {
   display: grid;
@@ -295,7 +311,7 @@ a { color: var(--color-primary); }
   font-weight: 500;
 }
 
-/* ---- Header user chip (§54 role-aware shell) ---- */
+/* ---- Header user chip (Â§54 role-aware shell) ---- */
 .profile-avatar {
   display: inline-flex;
   align-items: center;
@@ -422,7 +438,7 @@ a { color: var(--color-primary); }
 .role-pill--admin { background: var(--color-status-cancelled-soft, rgba(218, 30, 40, 0.1)); color: var(--color-error); }
 .role-pill--doctor { background: var(--color-status-done-soft, rgba(21, 122, 61, 0.1)); color: var(--color-success, #157a3d); }
 
-/* ---- PHASE 8 — Specialty & Hospital catalog ---- */
+/* ---- PHASE 8 â€” Specialty & Hospital catalog ---- */
 
 /* Specialties grid */
 .specialties-grid {
@@ -512,7 +528,7 @@ a { color: var(--color-primary); }
 }
 
 .specialty-detail__description {
-  font-size: var(--text-base);
+  font-size: var(--text-md);
   color: var(--color-text-muted);
   margin: 0;
 }
@@ -590,7 +606,7 @@ a { color: var(--color-primary); }
   line-height: 1.45;
 }
 
-/* Specialty picker on /doctor/personal — all specialties with meanings */
+/* Specialty picker on /doctor/personal â€” all specialties with meanings */
 .specialty-picker {
   margin-top: var(--space-2);
 }
@@ -685,7 +701,7 @@ a { color: var(--color-primary); }
 }
 
 .specialty-detail__full-description {
-  font-size: var(--text-base);
+  font-size: var(--text-md);
   line-height: 1.7;
   color: var(--color-text);
   white-space: pre-wrap;
@@ -836,7 +852,7 @@ a { color: var(--color-primary); }
 }
 
 .hospital-detail__value {
-  font-size: var(--text-base);
+  font-size: var(--text-md);
   color: var(--color-text);
   margin: 0;
 }
@@ -897,7 +913,7 @@ a { color: var(--color-primary); }
 @media (max-width: 359px) {
 }
 
-/* ---- PHASE 10 — Appointment Engine ---- */
+/* ---- PHASE 10 â€” Appointment Engine ---- */
 
 /* Slot picker grid */
 .slot-grid {
@@ -927,7 +943,7 @@ a { color: var(--color-primary); }
   font-weight: var(--weight-semibold);
 }
 
-/* Emergency merged grid — distance + Zanzibar area under each free time. */
+/* Emergency merged grid â€” distance + Zanzibar area under each free time. */
 .slot-btn small {
   display: block;
   font-size: var(--text-xs);
@@ -1030,7 +1046,7 @@ a { color: var(--color-primary); }
 .coordinator-service-list { display: grid; gap: 19px; }
 .coordinator-service { display: grid; gap: 7px; }
 .coordinator-service__top { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: #405563; font-size: var(--text-sm); }
-.coordinator-service__top b { color: #17384a; font-size: var(--text-base); }
+.coordinator-service__top b { color: #17384a; font-size: var(--text-md); }
 .coordinator-service__track { height: 10px; overflow: hidden; border-radius: 99px; background: #edf3f4; }
 .coordinator-service__track span { display: block; height: 100%; border-radius: inherit; transition: width .35s ease; }
 .coordinator-service__meta { color: #82909d; font-size: 11px; }
@@ -1161,7 +1177,7 @@ a { color: var(--color-primary); }
   .coordinator-appointment-card__when { gap: 6px 10px; }
 }
 
-/* Coordinator training cards — same shell as coordinator appointment cards */
+/* Coordinator training cards â€” same shell as coordinator appointment cards */
 .coordinator-training-card__person small {
   overflow: hidden;
   color: #82909d;
@@ -1364,7 +1380,7 @@ a { color: var(--color-primary); }
   border: none;
   background: none;
   cursor: pointer;
-  font-size: var(--text-base);
+  font-size: var(--text-md);
   font-weight: var(--weight-medium);
   color: var(--color-text-muted);
   border-bottom: 2px solid transparent;
@@ -1516,7 +1532,7 @@ a { color: var(--color-primary); }
   text-decoration: none;
 }
 
-/* Doctor-side training cards — same shell, typography and spacing as .appt-card */
+/* Doctor-side training cards â€” same shell, typography and spacing as .appt-card */
 .training-card__facts {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1809,7 +1825,7 @@ a { color: var(--color-primary); }
 }
 
 /* ------------------------------------------------------------------
-   My reviews (patient) — 1-in-row feed of the patient's own reviews.
+   My reviews (patient) â€” 1-in-row feed of the patient's own reviews.
    Uses .card--fit: full width up to the standard readable cap (centered),
    so rows never stretch across a desktop browser.
    ------------------------------------------------------------------ */
@@ -2303,7 +2319,7 @@ a { color: var(--color-primary); }
   transition: background 0.15s;
 }
 .ab-onboarding__skip:active { background: rgba(9,169,158,0.08); }
-/* Top row: "Download app" (A2HS, §69) on the left, Skip on the right. */
+/* Top row: "Download app" (A2HS, Â§69) on the left, Skip on the right. */
 .ab-onboarding__top {
   display: flex;
   align-items: center;
@@ -2501,7 +2517,7 @@ a { color: var(--color-primary); }
   .ab-onboarding__art { width: min(65vw, 240px); height: auto; }
 }
 
-/* Raster illustration paths — show actual images. */
+/* Raster illustration paths â€” show actual images. */
 .ab-onboarding__art > img { display: block; }
 
 /* Reference onboarding: clean white canvas, compact medical illustrations and
@@ -2618,7 +2634,7 @@ a { color: var(--color-primary); }
   margin-inline: -24px;
   min-height: 0;
   touch-action: pan-y;
-  /* NOTE: no overflow:hidden here — the clip must stay on .ab-onboarding,
+  /* NOTE: no overflow:hidden here â€” the clip must stay on .ab-onboarding,
      otherwise the clip box translates with the track and hides slides 2+. */
   transition: transform 0.3s ease;
 }
@@ -3130,7 +3146,7 @@ a { color: var(--color-primary); }
   padding: 0;
   overflow: hidden;
 }
-/* Doctor personal card preview — stylish */
+/* Doctor personal card preview â€” stylish */
 .doc-preview-card { position: relative; }
 .doc-preview-card__photo-wrap {
   position: relative;
@@ -3224,7 +3240,7 @@ a { color: var(--color-primary); }
 }
 .doctor-profile__location svg { flex: 0 0 auto; color: var(--color-primary); }
 
-/* Admin-managed service fees — shown on the doctor's own card and the
+/* Admin-managed service fees â€” shown on the doctor's own card and the
    patient-facing profile. Read-only for doctors. */
 .doc-preview-card__fees,
 .doctor-profile__fees {
@@ -3270,7 +3286,7 @@ a { color: var(--color-primary); }
   .doctor-profile__fees { grid-template-columns: 1fr; }
 }
 
-/* Admin doctor detail — read-only profile summary + editable fee card. */
+/* Admin doctor detail â€” read-only profile summary + editable fee card. */
 .admin-doctor-detail {
   display: grid;
   grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr);
@@ -3308,7 +3324,7 @@ a { color: var(--color-primary); }
   .admin-detail-grid__wide { grid-column: auto; }
 }
 
-/* Location picker — the typed-area method. Input and Find button read as one
+/* Location picker â€” the typed-area method. Input and Find button read as one
    control; the ward matches drop down beneath it. */
 .location-search { display: flex; align-items: center; gap: var(--space-3, 8px); margin-top: 4px; }
 .location-search .field__input { flex: 1 1 auto; min-width: 0; }
@@ -3356,7 +3372,7 @@ a { color: var(--color-primary); }
   margin: 0 auto var(--space-4);
   display: block;
 }
-/* "No image" — the state shown when a doctor has no uploaded photo (or the
+/* "No image" â€” the state shown when a doctor has no uploaded photo (or the
    file failed to load). Same footprint as the picture it stands in for, honest
    text instead of a borrowed/random face. Placed after the photo rules so its
    display/background win at equal specificity. */
@@ -3374,19 +3390,19 @@ a { color: var(--color-primary); }
   text-transform: uppercase;
   text-align: center;
 }
-/* Card grid footprint — mirrors .home__doctor-card > img. */
+/* Card grid footprint â€” mirrors .home__doctor-card > img. */
 .home__doctor-card > .doctor-photo-empty { height: 126px; }
-/* Profile box footprint — pairs with .doctor-profile__photo's auto margins. */
+/* Profile box footprint â€” pairs with .doctor-profile__photo's auto margins. */
 .doctor-photo-empty--profile {
   background: var(--color-surface-2, rgba(15, 34, 44, 0.06));
 }
-/* Card preview footprint — mirrors .doc-preview-card__photo inside its wrap. */
+/* Card preview footprint â€” mirrors .doc-preview-card__photo inside its wrap. */
 .doc-preview-card__photo-empty {
   background: var(--color-surface-2, rgba(15, 34, 44, 0.06));
 }
 
 /* ---------------- Doctor first-login setup (/doctor/onboarding) --------------
-   A progress list (✓ done · → current · ○ not started) plus one panel for the
+   A progress list (âœ“ done Â· â†’ current Â· â—‹ not started) plus one panel for the
    step in front of the doctor. No skip control exists anywhere here. */
 .onboarding__steps {
   display: grid;
@@ -3414,7 +3430,7 @@ a { color: var(--color-primary); }
   -webkit-tap-highlight-color: rgba(9, 169, 158, 0.14);
 }
 .onboarding__step-btn:disabled { cursor: default; opacity: 0.7; }
-/* Press feedback — a tap has to look like it did something on touch. */
+/* Press feedback â€” a tap has to look like it did something on touch. */
 .onboarding__step-btn:active:not(:disabled) {
   background: var(--color-primary-soft, rgba(9, 169, 158, 0.1));
   transform: translateY(1px);
@@ -3557,7 +3573,7 @@ a { color: var(--color-primary); }
   .home__doctor-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
-/* Health Tips card on the home dashboard — the markup is structurally the
+/* Health Tips card on the home dashboard â€” the markup is structurally the
    same as .home__doctor-card (image + info + chevron), so it reuses that
    card system: 2-in-row grid, surface/border/shadow shell, clipped image,
    matching responsive behaviour on phones. */
@@ -4209,7 +4225,7 @@ button.treat-rec-link:disabled { opacity: 0.55; cursor: not-allowed; }
   flex-shrink: 0;
 }
 .modal__close:hover { background: var(--color-border); color: var(--color-text); }
-/* The header and footer never scroll away — only the body does, so the
+/* The header and footer never scroll away â€” only the body does, so the
    primary action (Allow / Use my location / Save) is always on screen. */
 .modal__body {
   flex: 1 1 auto;
@@ -4234,8 +4250,8 @@ button.treat-rec-link:disabled { opacity: 0.55; cursor: not-allowed; }
 
 /* ---- Prompt content (location + notifications) ---- */
 .prompt { display: flex; flex-direction: column; gap: var(--space-3); }
-/* shell.css ALSO ships a bare `.prompt` — the fixed bottom toast used by the
-   splash screen and `.prompt-stack` — and it loads after this file. Unchecked
+/* shell.css ALSO ships a bare `.prompt` â€” the fixed bottom toast used by the
+   splash screen and `.prompt-stack` â€” and it loads after this file. Unchecked
    it turns a modal's content wrapper into a viewport-anchored bar (left/right
    16px, 380px wide at >=1200px) that floats over the modal's action buttons,
    which is what hid "Allow" / "Use my current location" on a phone.
@@ -4284,7 +4300,7 @@ button.treat-rec-link:disabled { opacity: 0.55; cursor: not-allowed; }
 }
 .prompt__actions-row { display: flex; gap: var(--space-3); flex-wrap: wrap; }
 /* Phone: never let a search field + button (or the location action pair) get
-   squeezed into an unreadable row — stack them into full-width tap targets. */
+   squeezed into an unreadable row â€” stack them into full-width tap targets. */
 @media (max-width: 480px) {
   .location-search { flex-wrap: wrap; }
   .location-search .field__input { flex: 1 1 160px; }
@@ -4329,7 +4345,7 @@ button.treat-rec-link:disabled { opacity: 0.55; cursor: not-allowed; }
 }
 
 
-/* Health Tips (blog) cards — same card system as .home__doctor-card */
+/* Health Tips (blog) cards â€” same card system as .home__doctor-card */
 .blog__categories { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 var(--space-3); }
 .blog__grid {
   display: grid;
@@ -4397,7 +4413,7 @@ button.treat-rec-link:disabled { opacity: 0.55; cursor: not-allowed; }
   .blog__card { flex: none; }
 }
 .blog-article__meta { display: flex; align-items: center; gap: 12px; margin: 6px 0 14px; color: #536b7a; font-size: 13px; }
-/* Medium-sized image inside a health tip — centered, not a full-width banner. */
+/* Medium-sized image inside a health tip â€” centered, not a full-width banner. */
 .blog-article__image {
   display: block;
   width: 100%;
@@ -4441,7 +4457,7 @@ button.treat-rec-link:disabled { opacity: 0.55; cursor: not-allowed; }
 .blog__card { position: relative; }
 /* Stretched link: the title's invisible overlay makes the whole card open
    the tip, while the like button (z-indexed above) stays its own tap
-   target — a <button> inside the old <a class="blog__card"> was invalid
+   target â€” a <button> inside the old <a class="blog__card"> was invalid
    HTML and swallowed the like tap into a navigation. */
 .blog__card-title-link { color: inherit; text-decoration: none; }
 .blog__card-title-link::after { content: ""; position: absolute; inset: 0; z-index: 1; }
@@ -4489,7 +4505,7 @@ button.treat-rec-link:disabled { opacity: 0.55; cursor: not-allowed; }
 
 /* Edit / delete affordances on the doctor Health Tips screen */
 .health-tips-page__form-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: var(--space-3); }
-.health-tips-page__form-head h2 { margin: 0; color: var(--color-text); font-size: var(--text-base, 15px); font-weight: var(--weight-semibold); }
+.health-tips-page__form-head h2 { margin: 0; color: var(--color-text); font-size: var(--text-md, 15px); font-weight: var(--weight-semibold); }
 .health-tips-card-actions { display: flex; gap: 8px; margin-top: var(--space-3); }
 .blog__card-status { align-self: flex-start; padding: 2px 8px; border-radius: var(--radius-full); background: #fff7ed; color: #9a3412; font-size: 11px; font-weight: var(--weight-semibold); }
 
@@ -5070,4 +5086,27 @@ button.treat-rec-link:disabled { opacity: 0.55; cursor: not-allowed; }
   .ambulance__metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ambulance__dispatch-box .ambulance__dispatch-form { grid-template-columns: 1fr; }
   .ambulance__hero-badge { width: 100%; justify-content: center; }
+}
+
+/* Responsive compacting - role pages (phased) */
+@media (max-width: 599px) {
+  .home__stats, .doctor-metric-grid, .admin-stats-grid, .coordinator-stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .admin-form-grid, .ambulance__form-grid { grid-template-columns: 1fr; }
+  .home__stat, .doctor-metric, .admin-stat-card, .coordinator-stat-card { padding: 14px; }
+}
+@media (max-width: 560px) {
+  .doctor-form-grid, .form-grid, .booking-grid { grid-template-columns: 1fr; }
+  .home__stat strong, .doctor-metric strong, .admin-stat-card strong { font-size: 1.2rem; }
+  .doctor-quick-actions a, .admin-quick-actions a { padding: 12px; }
+}
+@media (max-width: 420px) {
+  .home__stats, .doctor-metric-grid, .admin-stats-grid, .coordinator-stats-grid { gap: 8px; }
+  .home__stat, .doctor-metric, .admin-stat-card, .coordinator-stat-card { padding: 12px; border-radius: 10px; }
+  .home__stat strong, .doctor-metric strong, .admin-stat-card strong { font-size: 1.05rem; }
+  .home__stat span, .doctor-metric span, .admin-stat-card span { font-size: 11px; }
+  .page__title { font-size: 1.35rem; }
+  .btn { min-height: 40px; padding: 0 14px; }
+  .btn--sm { min-height: 34px; }
+  .ambulance__hero { padding: 14px; }
+  .ambulance__hero-icon { width: 42px; height: 42px; }
 }
