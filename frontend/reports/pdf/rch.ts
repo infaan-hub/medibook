@@ -120,8 +120,8 @@ function checkMark(d: ReportDoc, x: number, y: number, size: number): void {
  * Emblem placeholder: the official government emblem is never redrawn. A
  * clearly marked placeholder is printed until an authorised asset is used.
  */
-function drawEmblem(d: ReportDoc, x: number, y: number, size = 26): void {
-  box(d, x, y, size, size, { fill: WHITE, stroke: RULE, lineWidth: 0.5 });
+function drawEmblem(_d: ReportDoc, _x: number, _y: number, _size = 26): void {
+  // Emblem placeholder intentionally removed.
 }
 
 function drawOfficialHeader(d: ReportDoc, data: RchReportData): void {
@@ -790,7 +790,7 @@ export async function renderRch4Card(data: RchReportData, generatedAt: Date = ne
     // Replace margins while stamping so header/footer text may sit inside the
     // reserved bands without PDFKit inserting a page.
     target.doc.page.margins = { top: 0, bottom: 0, left: original.left, right: original.right };
-    drawOfficialHeader(target, data);
+    if (pageIndex === 0) drawOfficialHeader(target, data);
     drawOfficialFooter(target, data, pageIndex, pageCount);
     target.doc.page.margins = original;
   });
