@@ -148,6 +148,15 @@ export async function updateAmbulanceRequest(user: AuthUser, id: number, body: u
       cancelled_reason: (data.cancelled_reason || "Cancelled by patient").trim(),
       completed_at: new Date(),
     });
+    // Notify coordinators/admins that patient cancelled.
+    const staff = await prisma.user.findMany({ where: { role: { in: ["admin", "coordinator"] }, is_active: true }, select: { id: true } });
+    await Promise.allSettled(staff.map((s) => notify(s.id, "system", `Ambulance request #${updated.id} was cancelled by the patient.${updated.cancelled_reason ? ` Reason: ${updated.cancelled_reason}` : ""}`, null, "Ambulance cancelled")));
+    // Also notify assigned driver if any.
+    if ((updated as any).unit_id) {
+      const unit = await units.findAmbulanceUnitById((updated as any).unit_id);
+      const driverId = (unit as any)?.driver_user_id;
+      if (driverId) await notify(driverId, "system", `Ambulance request #${updated.id} was cancelled by the patient.`, null, "Ambulance cancelled").catch(() => {});
+    }
     broadcastAmbulanceEvent(updated, "ambulance.updated");
     return updated;
   }
@@ -180,6 +189,7 @@ export async function updateAmbulanceRequest(user: AuthUser, id: number, body: u
   if (data.assigned_phone !== undefined) patch.assigned_phone = normalizePhone(data.assigned_phone);
   if (data.eta_minutes !== undefined) patch.eta_minutes = data.eta_minutes;
   if (data.cancelled_reason !== undefined) patch.cancelled_reason = data.cancelled_reason.trim();
+  let assignedDriverUserId: number | null = null;
   if (data.unit_id !== undefined) {
     if (data.unit_id === null) {
       patch.unit_id = null;
@@ -187,6 +197,7 @@ export async function updateAmbulanceRequest(user: AuthUser, id: number, body: u
       const unit = await units.findAmbulanceUnitById(data.unit_id);
       if (!unit) throw badRequest("Selected ambulance unit was not found.");
       patch.unit_id = unit.id;
+      assignedDriverUserId = (unit as any).driver_user_id ?? null;
       if (!patch.assigned_unit) patch.assigned_unit = [unit.name, unit.plate_number].filter(Boolean).join(" - ");
       if (!patch.assigned_phone) patch.assigned_phone = unit.phone || "";
       // mark unit unavailable when dispatched
@@ -194,6 +205,9 @@ export async function updateAmbulanceRequest(user: AuthUser, id: number, body: u
         await prisma.ambulanceUnit.update({ where: { id: unit.id }, data: { is_available: false } }).catch(() => {});
       }
     }
+  } else if ((row as any).unit_id) {
+    const unit = await units.findAmbulanceUnitById((row as any).unit_id);
+    assignedDriverUserId = (unit as any)?.driver_user_id ?? null;
   }
   // release unit when completed/cancelled
   if ((data.status === "completed" || data.status === "cancelled") && (row as any).unit_id) {
@@ -222,6 +236,21 @@ export async function updateAmbulanceRequest(user: AuthUser, id: number, body: u
   };
   if (data.status && statusMsg[data.status]) {
     await notify(updated.patient_id, "system", statusMsg[data.status], null, "Ambulance update").catch(() => {});
+  }
+
+  // Notify assigned driver when coordinator assigns/dispatches or updates.
+  if (assignedDriverUserId) {
+    if (data.status === "dispatched" || (data.unit_id !== undefined && data.unit_id !== null)) {
+      await notify(assignedDriverUserId, "system", `New ambulance dispatch assigned to you (#${updated.id}, ${String(updated.emergency_type).replace(/_/g, " ")}). Open Dispatches to view route and details.`, null, "Ambulance assigned").catch(() => {});
+    } else if (data.status === "cancelled") {
+      await notify(assignedDriverUserId, "system", `Ambulance request #${updated.id} was cancelled.`, null, "Ambulance cancelled").catch(() => {});
+    }
+  }
+
+  // If cancelled by staff/driver, notify coordinators/admins.
+  if (data.status === "cancelled") {
+    const staff = await prisma.user.findMany({ where: { role: { in: ["admin", "coordinator"] }, is_active: true }, select: { id: true } });
+    await Promise.allSettled(staff.map((s) => notify(s.id, "system", `Ambulance request #${updated.id} was cancelled.${updated.cancelled_reason ? ` Reason: ${updated.cancelled_reason}` : ""}`, null, "Ambulance cancelled")));
   }
 
   broadcastAmbulanceEvent(updated, "ambulance.updated");
