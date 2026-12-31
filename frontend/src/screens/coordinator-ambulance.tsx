@@ -103,28 +103,59 @@ function Row({ item, units, onChanged }: { item: AmbulanceRequest; units: Ambula
   }
 
   return (
-    <Card className="ambulance__queue-card">
+    <Card className="ambulance__queue-card ambulance__queue-card--dispatch">
       <div className="ambulance__queue-head">
-        <div className="ambulance__queue-title"><Ambulance size={16} /> <strong>#{item.id} · {labelType(t, item.emergency_type)}</strong></div>
+        <div className="ambulance__queue-title-wrap">
+          <span className="ambulance__queue-icon"><Ambulance size={16} /></span>
+          <div>
+            <div className="ambulance__queue-title"><strong>#{item.id} · {labelType(t, item.emergency_type)}</strong></div>
+            <div className="ambulance__queue-sub">{fmt(item.requested_at)}</div>
+          </div>
+        </div>
         <span className={`badge badge--${item.status === "completed" ? "done" : item.status === "cancelled" ? "cancelled" : "pending"}`}>{statusLabel(t, item.status)}</span>
       </div>
+
       <div className="ambulance__queue-meta">
-        <span><Clock3 size={14} /> {fmt(item.requested_at)}</span>
         <span><MapPin size={14} /> {item.pickup_address || `${item.pickup_latitude.toFixed(4)}, ${item.pickup_longitude.toFixed(4)}`}</span>
         <span><Phone size={14} /> {item.contact_phone || item.patient_phone || "-"}</span>
+        <span><Clock3 size={14} /> {t("ambulance.requestedAt")} {fmt(item.requested_at)}</span>
       </div>
-      <p className="ambulance__queue-patient"><strong>{item.patient_name || item.patient_email || `Patient #${item.patient}`}</strong>{item.notes ? ` — ${item.notes}` : ""}</p>
+
+      <div className="ambulance__queue-patient">
+        <strong>{item.patient_name || item.patient_email || `Patient #${item.patient}`}</strong>
+        {item.notes ? <p className="ambulance__queue-notes">{item.notes}</p> : null}
+      </div>
+
       {item.status !== "completed" && item.status !== "cancelled" && (
-        <div className="ambulance__dispatch-form">
-          <select className="input" value={unitId} onChange={(e) => pickUnit(e.target.value)}>
-            <option value="">{t("ambulance.selectUnit")}</option>
-            {rankedUnits.map((u) => <option key={u.id} value={u.id} disabled={!u.is_available}>{u.name}{u.plate_number ? ` (${u.plate_number})` : ""}{u._km != null ? ` · ${formatDistance(u._km)}` : ""}{!u.is_available ? ` — ${t("ambulance.unavailable")}` : ""}</option>)}
-          </select>
-          <input className="input" placeholder={t("ambulance.unitPlaceholder")} value={unit} onChange={(e) => setUnit(e.target.value)} />
-          <input className="input" placeholder={t("ambulance.driverPhonePlaceholder")} value={phone} onChange={(e) => setPhone(e.target.value)} />
-          <input className="input" placeholder={t("ambulance.etaPlaceholder")} value={eta} onChange={(e) => setEta(e.target.value)} type="number" min={0} />
+        <div className="ambulance__dispatch-box">
+          <div className="ambulance__dispatch-box-head">
+            <strong>Assignment</strong>
+            <span className="muted">Nearest available units are shown first</span>
+          </div>
+          <div className="ambulance__dispatch-form">
+            <label className="ambulance__field">
+              <span className="ambulance__label">{t("ambulance.selectUnit")}</span>
+              <select className="input ambulance__input" value={unitId} onChange={(e) => pickUnit(e.target.value)}>
+                <option value="">{t("ambulance.selectUnit")}</option>
+                {rankedUnits.map((u) => <option key={u.id} value={u.id} disabled={!u.is_available}>{u.name}{u.plate_number ? ` (${u.plate_number})` : ""}{u._km != null ? ` · ${formatDistance(u._km)}` : ""}{!u.is_available ? ` — ${t("ambulance.unavailable")}` : ""}</option>)}
+              </select>
+            </label>
+            <label className="ambulance__field">
+              <span className="ambulance__label">Unit / driver</span>
+              <input className="input ambulance__input" placeholder={t("ambulance.unitPlaceholder")} value={unit} onChange={(e) => setUnit(e.target.value)} />
+            </label>
+            <label className="ambulance__field">
+              <span className="ambulance__label">Driver phone</span>
+              <input className="input ambulance__input" placeholder={t("ambulance.driverPhonePlaceholder")} value={phone} onChange={(e) => setPhone(e.target.value)} />
+            </label>
+            <label className="ambulance__field">
+              <span className="ambulance__label">ETA (minutes)</span>
+              <input className="input ambulance__input" placeholder={t("ambulance.etaPlaceholder")} value={eta} onChange={(e) => setEta(e.target.value)} type="number" min={0} />
+            </label>
+          </div>
         </div>
       )}
+
       <div className="ambulance__queue-actions">
         {actions.map((a) => (
           <Button key={a.status} onClick={() => void act(a.status)} loading={saving === a.status} disabled={!!saving}>{t(a.labelKey)}</Button>
@@ -167,27 +198,38 @@ export function CoordinatorAmbulance({ items, loading, error, onRetry, onChanged
 
   return (
     <div className="page ambulance-page">
-      <div className="page__header">
-        <div>
-          <h1 className="page__title"><Ambulance size={22} /> {t("ambulance.dispatchTitle")}</h1>
+      <div className="ambulance__hero ambulance__hero--dispatch">
+        <span className="ambulance__hero-icon"><Ambulance size={26} /></span>
+        <div className="ambulance__hero-copy">
+          <h1 className="page__title">{t("ambulance.dispatchTitle")}</h1>
           <p className="page__subtitle">{t("ambulance.dispatchSubtitle")}</p>
         </div>
-        <div className="ambulance__count"><CheckCircle2 size={16} /> {activeCount} {t("ambulance.active")}</div>
+        <div className="ambulance__hero-badge"><span className="ambulance__hero-badge-dot" />{activeCount} {t("ambulance.active")}</div>
       </div>
 
-      <div className="home__stats" style={{ marginBottom: 12 }}>
-        <Card className="home__stat"><strong>{metrics.total}</strong><span>Total requests</span></Card>
-        <Card className="home__stat"><strong>{metrics.completed}</strong><span>Completed</span></Card>
-        <Card className="home__stat"><strong>{metrics.avgDispatch != null ? `${metrics.avgDispatch} min` : "—"}</strong><span>Avg dispatch</span></Card>
-        <Card className="home__stat"><strong>{metrics.avgArrival != null ? `${metrics.avgArrival} min` : "—"}</strong><span>Avg arrival</span></Card>
-        <Card className="home__stat"><strong>{metrics.avgCompletion != null ? `${metrics.avgCompletion} min` : "—"}</strong><span>Avg completion</span></Card>
-        <Card className="home__stat"><strong>{metrics.cancelled}</strong><span>Cancelled</span></Card>
+      <div className="ambulance__metrics">
+        <div className="ambulance__metric-card"><span className="ambulance__metric-label">Total requests</span><strong className="ambulance__metric-value">{metrics.total}</strong></div>
+        <div className="ambulance__metric-card"><span className="ambulance__metric-label">Completed</span><strong className="ambulance__metric-value is-good">{metrics.completed}</strong></div>
+        <div className="ambulance__metric-card"><span className="ambulance__metric-label">Avg dispatch</span><strong className="ambulance__metric-value">{metrics.avgDispatch != null ? `${metrics.avgDispatch} min` : "—"}</strong></div>
+        <div className="ambulance__metric-card"><span className="ambulance__metric-label">Avg arrival</span><strong className="ambulance__metric-value">{metrics.avgArrival != null ? `${metrics.avgArrival} min` : "—"}</strong></div>
+        <div className="ambulance__metric-card"><span className="ambulance__metric-label">Avg completion</span><strong className="ambulance__metric-value">{metrics.avgCompletion != null ? `${metrics.avgCompletion} min` : "—"}</strong></div>
+        <div className="ambulance__metric-card"><span className="ambulance__metric-label">Cancelled</span><strong className="ambulance__metric-value is-warn">{metrics.cancelled}</strong></div>
       </div>
-      <div className="ambulance__filters">
-        {["active", "requested", "dispatched", "en_route", "completed", "cancelled", "all"].map((f) => (
-          <button key={f} className={`chip${filter === f ? " chip--active" : ""}`} onClick={() => setFilter(f)}>{t(`ambulance.filter.${f}`)}</button>
-        ))}
+
+      <div className="ambulance__panel">
+        <div className="ambulance__panel-head">
+          <div>
+            <h2 className="ambulance__panel-title">Dispatch queue</h2>
+            <p className="muted" style={{ margin: 0 }}>Assign units, update status, and track active emergency requests.</p>
+          </div>
+        </div>
+        <div className="ambulance__filters">
+          {["active", "requested", "dispatched", "en_route", "completed", "cancelled", "all"].map((f) => (
+            <button key={f} className={`ambulance__filter${filter === f ? " is-active" : ""}`} onClick={() => setFilter(f)}>{t(`ambulance.filter.${f}`)}</button>
+          ))}
+        </div>
       </div>
+
       {error && <ErrorState message={error} onRetry={onRetry} />}
       {loading ? <Skeleton lines={5} /> : filtered.length === 0 ? <EmptyState title={t("ambulance.noRequests")} description={t("ambulance.noRequestsDesc")} /> : (
         <div className="ambulance__queue">{filtered.map((item) => <Row key={item.id} item={item} units={units} onChanged={onChanged} />)}</div>
